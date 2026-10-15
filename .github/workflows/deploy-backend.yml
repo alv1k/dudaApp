@@ -27,5 +27,6 @@ jobs:
           script: |
             cd ~/lifepantry-server
             git pull origin main
+            cd server || true
             docker compose up -d --build
             docker compose ps
