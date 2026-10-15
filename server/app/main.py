@@ -27,10 +27,32 @@ app.include_router(pantry.router, prefix="/api")
 app.include_router(shopping.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
 
+import os
+from fastapi.responses import FileResponse, HTTPException
+
 @app.get("/")
 def root():
     return {
         "status": "online",
         "service": "Life & Pantry Manager API",
         "docs": "/docs",
+        "download_apk": "/download/app.apk"
     }
+
+@app.get("/download/app.apk")
+def download_apk():
+    # Ищем APK файл в папке /app/data/LifePantry.apk или локальной data/LifePantry.apk
+    candidates = [
+        os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "LifePantry.apk"),
+        "/app/data/LifePantry.apk",
+        os.path.join(os.getcwd(), "data", "LifePantry.apk")
+    ]
+    for apk_path in candidates:
+        if os.path.exists(apk_path):
+            return FileResponse(
+                path=apk_path,
+                filename="LifePantry.apk",
+                media_type="application/vnd.android.package-archive"
+            )
+    raise HTTPException(status_code=404, detail="Файл APK еще не загружен на сервер")
+
