@@ -1,12 +1,47 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, StatusBar } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  SafeAreaView,
+  StatusBar,
+  Linking,
+} from 'react-native';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
 import { KitchenScreen } from './src/screens/KitchenScreen';
 import { ShoppingScreen } from './src/screens/ShoppingScreen';
+import { QuickCaptureModal } from './src/components/QuickCaptureModal';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'kitchen' | 'shopping'>('inbox');
+  const [quickModalMode, setQuickModalMode] = useState<'voice' | 'text' | null>(null);
+  const [isFromWidget, setIsFromWidget] = useState(false);
+
+  useEffect(() => {
+    // 1. Обработка открытия из закрытого состояния
+    Linking.getInitialURL().then((url) => {
+      if (url) handleDeepLink(url);
+    });
+
+    // 2. Обработка вызова из виджета, когда приложение свернуто в фоне
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      handleDeepLink(url);
+    });
+
+    return () => sub.remove();
+  }, []);
+
+  const handleDeepLink = (url: string) => {
+    if (url.includes('quick-voice')) {
+      setIsFromWidget(true);
+      setQuickModalMode('voice');
+    } else if (url.includes('quick-text')) {
+      setIsFromWidget(true);
+      setQuickModalMode('text');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -62,6 +97,14 @@ export default function App() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Мгновенный всплывающий диалог быстрого ввода (поверх экрана) */}
+        <QuickCaptureModal
+          visible={!!quickModalMode}
+          mode={quickModalMode}
+          isFromWidget={isFromWidget}
+          onClose={() => setQuickModalMode(null)}
+        />
       </View>
     </SafeAreaView>
   );

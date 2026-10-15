@@ -8,7 +8,7 @@ interface QuickCaptureWidgetProps {
 /**
  * Виджет рабочего стола Android: "Быстрый ввод" (4x1)
  * Размещается на домашнем экране.
- * Содержит кнопки быстрого открытия ввода и индикатор буфера неразобранного.
+ * Содержит кнопки мгновенной записи текста, голоса и счетчик буфера.
  */
 export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps) {
   return (
@@ -16,22 +16,24 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: '#1E293B',
+        backgroundColor: '#0F172A',
         borderRadius: 20,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 16,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
       }}
     >
-      {/* Кнопка текстовой заметки */}
+      {/* Кнопка текстовой заметки: открывает быстрый floating ввод */}
       <FlexWidget
-        clickAction="OPEN_APP"
+        clickAction="OPEN_URI"
+        clickActionData={{ uri: 'lifepantry://quick-text' }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: '#334155',
-          borderRadius: 14,
+          backgroundColor: '#1E293B',
+          borderRadius: 12,
           paddingHorizontal: 14,
           paddingVertical: 10,
           flex: 1,
@@ -47,9 +49,10 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
         />
       </FlexWidget>
 
-      {/* Кнопка записи голоса (Аудио / Микрофон) */}
+      {/* Кнопка записи голоса: мгновенно начинает слушать и отправляет в бэк */}
       <FlexWidget
-        clickAction="OPEN_APP"
+        clickAction="OPEN_URI"
+        clickActionData={{ uri: 'lifepantry://quick-voice' }}
         style={{
           width: 44,
           height: 44,
@@ -68,14 +71,14 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
         />
       </FlexWidget>
 
-      {/* Бейдж-счетчик буфера */}
+      {/* Бейдж-счетчик буфера неразобранного */}
       <FlexWidget
         clickAction="OPEN_APP"
         style={{
           height: 44,
           paddingHorizontal: 12,
-          borderRadius: 14,
-          backgroundColor: pendingCount > 0 ? '#F59E0B' : '#334155',
+          borderRadius: 12,
+          backgroundColor: pendingCount > 0 ? '#F59E0B' : '#1E293B',
           alignItems: 'center',
           justifyContent: 'center',
         }}
