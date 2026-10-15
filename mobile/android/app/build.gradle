@@ -105,6 +105,14 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
+
+    packaging {
+        resources {
+            pickFirsts += [
+                'META-INF/androidx.appcompat_appcompat.version',
+            ]
+        }
+    }
 }
 
 dependencies {
