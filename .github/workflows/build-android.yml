@@ -44,6 +44,8 @@ jobs:
 
       - name: Build Debug APK
         working-directory: mobile/android
+        env:
+          GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
