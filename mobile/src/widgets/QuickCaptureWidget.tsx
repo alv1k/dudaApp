@@ -2,93 +2,68 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 interface QuickCaptureWidgetProps {
-  pendingCount: number;
+  pendingCount?: number;
 }
 
 /**
- * Виджет рабочего стола Android: "Быстрый ввод" (4x1)
- * Размещается на домашнем экране.
- * Содержит кнопки мгновенной записи текста, голоса и счетчик буфера.
+ * Виджет рабочего стола Android: "Быстрый ввод" (2x1)
+ * Компактный виджет с двумя кнопками: Карандаш (текст) и Микрофон (голос)
  */
-export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps) {
+export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
   return (
     <FlexWidget
       style={{
         height: 'match_parent',
         width: 'match_parent',
         backgroundColor: '#0F172A',
-        borderRadius: 20,
+        borderRadius: 16,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 6,
       }}
     >
-      {/* Кнопка текстовой заметки: открывает быстрый floating ввод */}
+      {/* Кнопка карандаша (Текстовая заметка) */}
       <FlexWidget
         clickAction="OPEN_URI"
         clickActionData={{ uri: 'lifepantry://quick-text' }}
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
+          flex: 1,
+          height: 'match_parent',
           backgroundColor: '#1E293B',
           borderRadius: 12,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          flex: 1,
-          marginRight: 10,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: 4,
         }}
       >
         <TextWidget
-          text="✏️ Записать мысль..."
+          text="✏️"
           style={{
-            fontSize: 14,
-            color: '#94A3B8',
+            fontSize: 22,
           }}
         />
       </FlexWidget>
 
-      {/* Кнопка записи голоса: мгновенно начинает слушать и отправляет в бэк */}
+      {/* Кнопка микрофона (Мгновенная голосовая запись) */}
       <FlexWidget
         clickAction="OPEN_URI"
         clickActionData={{ uri: 'lifepantry://quick-voice' }}
         style={{
-          width: 44,
-          height: 44,
-          borderRadius: 22,
+          flex: 1,
+          height: 'match_parent',
           backgroundColor: '#3B82F6',
+          borderRadius: 12,
           alignItems: 'center',
           justifyContent: 'center',
-          marginRight: 10,
+          marginLeft: 4,
         }}
       >
         <TextWidget
           text="🎙️"
           style={{
-            fontSize: 20,
-          }}
-        />
-      </FlexWidget>
-
-      {/* Бейдж-счетчик буфера неразобранного */}
-      <FlexWidget
-        clickAction="OPEN_APP"
-        style={{
-          height: 44,
-          paddingHorizontal: 12,
-          borderRadius: 12,
-          backgroundColor: pendingCount > 0 ? '#F59E0B' : '#1E293B',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <TextWidget
-          text={`📥 ${pendingCount}`}
-          style={{
-            fontSize: 14,
-            color: '#FFFFFF',
-            fontWeight: 'bold',
+            fontSize: 22,
           }}
         />
       </FlexWidget>

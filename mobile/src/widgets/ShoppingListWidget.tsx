@@ -27,7 +27,7 @@ export function ShoppingListWidget({ items = [] }: ShoppingListWidgetProps) {
         height: 'match_parent',
         width: 'match_parent',
         backgroundColor: '#0F172A',
-        borderRadius: 20,
+        borderRadius: 10,
         padding: 16,
         flexDirection: 'column',
       }}
