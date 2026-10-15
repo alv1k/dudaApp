@@ -1,0 +1,63 @@
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.models.entities import ShoppingItem
+from app.schemas.dto import ShoppingItemCreate, ShoppingItemUpdate, ShoppingItemResponse
+
+router = APIRouter(prefix="/shopping", tags=["Shopping"])
+
+@router.get("", response_model=List[ShoppingItemResponse])
+def get_shopping_items(bought: Optional[bool] = None, db: Session = Depends(get_db)):
+    query = db.query(ShoppingItem)
+    if bought is not None:
+        query = query.filter(ShoppingItem.is_bought == bought)
+    return query.order_by(ShoppingItem.is_bought.asc(), ShoppingItem.created_at.desc()).all()
+
+@router.post("", response_model=ShoppingItemResponse)
+def create_shopping_item(payload: ShoppingItemCreate, db: Session = Depends(get_db)):
+    item = ShoppingItem(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+@router.patch("/{item_id}", response_model=ShoppingItemResponse)
+def update_shopping_item(item_id: int, payload: ShoppingItemUpdate, db: Session = Depends(get_db)):
+    item = db.query(ShoppingItem).filter(ShoppingItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    data = payload.model_dump(exclude_unset=True)
+    for key, value in data.items():
+        setattr(item, key, value)
+
+    db.commit()
+    db.refresh(item)
+    return item
+
+@router.post("/{item_id}/toggle", response_model=ShoppingItemResponse)
+def toggle_shopping_item(item_id: int, db: Session = Depends(get_db)):
+    item = db.query(ShoppingItem).filter(ShoppingItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    item.is_bought = not item.is_bought
+    db.commit()
+    db.refresh(item)
+    return item
+
+@router.delete("/{item_id}")
+def delete_shopping_item(item_id: int, db: Session = Depends(get_db)):
+    item = db.query(ShoppingItem).filter(ShoppingItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    db.delete(item)
+    db.commit()
+    return {"status": "deleted"}
+
+@router.post("/clear-bought")
+def clear_bought_items(db: Session = Depends(get_db)):
+    db.query(ShoppingItem).filter(ShoppingItem.is_bought == True).delete()
+    db.commit()
+    return {"status": "cleared"}

@@ -1,0 +1,533 @@
+// API клиент с поддержкой оффлайн-кэша, очереди синхронизации и обновления нативных виджетов
+import { LocalStorage } from './storage';
+import { updateAppWidgets } from './widgetSync';
+
+// Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
+const CANDIDATE_URLS = [
+  'http://91.132.161.112:8020/api',
+  'http://10.0.2.2:8000/api',
+  'http://127.0.0.1:8000/api',
+  'http://localhost:8000/api',
+];
+
+let workingBaseUrl = CANDIDATE_URLS[0];
+let isServerReachable = true;
+
+// Быстрый таймаут для запроса, чтобы оффлайн-режим не подвисал
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 2500) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(id);
+    return res;
+  } catch (err) {
+    clearTimeout(id);
+    throw err;
+  }
+}
+
+async function request(endpoint: string, options: RequestInit = {}) {
+  // Проверяем текущий базовый URL
+  try {
+    const res = await fetchWithTimeout(`${workingBaseUrl}${endpoint}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      ...options,
+    });
+    if (res.ok) {
+      isServerReachable = true;
+      return await res.json();
+    }
+  } catch {
+    // Пробуем альтернативные URL (например при переключении между эмулятором и кабелем USB)
+    for (const url of CANDIDATE_URLS) {
+      if (url === workingBaseUrl) continue;
+      try {
+        const res = await fetchWithTimeout(`${url}${endpoint}`, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...options.headers,
+          },
+          ...options,
+        });
+        if (res.ok) {
+          workingBaseUrl = url;
+          isServerReachable = true;
+          return await res.json();
+        }
+      } catch {
+        // continue trying
+      }
+    }
+  }
+
+  isServerReachable = false;
+  throw new Error('Server unreachable, switching to offline cache');
+}
+
+// Фоновая отправка очереди изменений
+export async function syncOfflineMutations() {
+  const queue = await LocalStorage.getQueue();
+  if (queue.length === 0) return;
+
+  const remaining = [];
+  for (const action of queue) {
+    try {
+      await request(action.endpoint, {
+        method: action.method,
+        body: action.body ? JSON.stringify(action.body) : undefined,
+      });
+    } catch {
+      remaining.push(action);
+    }
+  }
+
+  if (remaining.length === 0) {
+    await LocalStorage.clearQueue();
+  }
+}
+
+// 1. Буфер входящих
+export const InboxAPI = {
+  getAll: async (onlyPending = true) => {
+    try {
+      const data = await request(`/inbox?only_pending=${onlyPending}`);
+      await LocalStorage.setInbox(data);
+      return data;
+    } catch {
+      return await LocalStorage.getInbox(onlyPending);
+    }
+  },
+
+  add: async (raw_text: string, source: 'voice' | 'text' = 'text') => {
+    const localItems = await LocalStorage.getInbox(false);
+    const newItem = {
+      id: Date.now(),
+      raw_text,
+      source,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    await LocalStorage.setInbox([newItem, ...localItems]);
+    updateAppWidgets();
+
+    try {
+      const res = await request('/inbox', {
+        method: 'POST',
+        body: JSON.stringify({ raw_text, source }),
+      });
+      return res;
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'INBOX_ADD',
+        endpoint: '/inbox',
+        method: 'POST',
+        body: { raw_text, source },
+      });
+      return newItem;
+    }
+  },
+
+  convert: async (
+    id: number,
+    data: {
+      target_type: string;
+      timeframe?: string;
+      category?: string;
+      quantity?: number;
+      unit?: string;
+      title?: string;
+    }
+  ) => {
+    const items = await LocalStorage.getInbox(false);
+    const target = items.find((i: any) => i.id === id);
+    if (target) {
+      target.status = 'converted';
+      await LocalStorage.setInbox(items);
+    }
+
+    // Если конвертируем в задачу или покупки — сразу добавляем локально
+    if (data.target_type === 'task') {
+      const title = data.title || target?.raw_text || 'Новая задача';
+      await TasksAPI.create(title, data.timeframe || 'today');
+    } else if (data.target_type === 'shopping') {
+      const name = data.title || target?.raw_text || 'Новый товар';
+      await ShoppingAPI.create(name, data.quantity || 1, data.unit || 'шт');
+    }
+
+    updateAppWidgets();
+
+    try {
+      return await request(`/inbox/${id}/convert`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'INBOX_CONVERT',
+        endpoint: `/inbox/${id}/convert`,
+        method: 'POST',
+        body: data,
+      });
+      return { success: true, offline: true };
+    }
+  },
+
+  delete: async (id: number) => {
+    const items = await LocalStorage.getInbox(false);
+    await LocalStorage.setInbox(items.filter((i: any) => i.id !== id));
+    updateAppWidgets();
+
+    try {
+      return await request(`/inbox/${id}`, { method: 'DELETE' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'INBOX_DELETE',
+        endpoint: `/inbox/${id}`,
+        method: 'DELETE',
+      });
+      return { success: true };
+    }
+  },
+};
+
+// 2. Задачи
+export const TasksAPI = {
+  getAll: async (timeframe?: string) => {
+    try {
+      const data = await request(`/tasks${timeframe ? `?timeframe=${timeframe}` : ''}`);
+      if (timeframe) {
+        const allLocal = await LocalStorage.getTasks();
+        const otherTasks = allLocal.filter((t: any) => t.timeframe !== timeframe);
+        await LocalStorage.setTasks([...otherTasks, ...data]);
+      } else {
+        await LocalStorage.setTasks(data);
+      }
+      return data;
+    } catch {
+      return await LocalStorage.getTasks(timeframe);
+    }
+  },
+
+  create: async (title: string, timeframe = 'today', description?: string) => {
+    const all = await LocalStorage.getTasks();
+    const newTask = {
+      id: Date.now(),
+      title,
+      timeframe,
+      description: description || '',
+      is_completed: false,
+    };
+    await LocalStorage.setTasks([newTask, ...all]);
+    updateAppWidgets();
+
+    try {
+      const res = await request('/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ title, timeframe, description }),
+      });
+      return res;
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'TASK_CREATE',
+        endpoint: '/tasks',
+        method: 'POST',
+        body: { title, timeframe, description },
+      });
+      return newTask;
+    }
+  },
+
+  toggle: async (id: number) => {
+    const all = await LocalStorage.getTasks();
+    const target = all.find((t: any) => t.id === id);
+    if (target) {
+      target.is_completed = !target.is_completed;
+      await LocalStorage.setTasks([...all]);
+    }
+    updateAppWidgets();
+
+    try {
+      return await request(`/tasks/${id}/toggle`, { method: 'POST' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'TASK_TOGGLE',
+        endpoint: `/tasks/${id}/toggle`,
+        method: 'POST',
+      });
+      return target;
+    }
+  },
+
+  delete: async (id: number) => {
+    const all = await LocalStorage.getTasks();
+    await LocalStorage.setTasks(all.filter((t: any) => t.id !== id));
+    updateAppWidgets();
+
+    try {
+      return await request(`/tasks/${id}`, { method: 'DELETE' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'TASK_DELETE',
+        endpoint: `/tasks/${id}`,
+        method: 'DELETE',
+      });
+      return { success: true };
+    }
+  },
+};
+
+// 3. Кладовая
+export const PantryAPI = {
+  getAll: async (category?: string) => {
+    try {
+      const data = await request(`/pantry${category ? `?category=${category}` : ''}`);
+      await LocalStorage.setPantry(data);
+      return data;
+    } catch {
+      return await LocalStorage.getPantry(category);
+    }
+  },
+
+  create: async (item: {
+    name: string;
+    category: string;
+    quantity: number;
+    unit: string;
+    min_threshold?: number;
+  }) => {
+    const all = await LocalStorage.getPantry();
+    const newItem = { id: Date.now(), ...item };
+    await LocalStorage.setPantry([...all, newItem]);
+
+    try {
+      return await request('/pantry', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'PANTRY_CREATE',
+        endpoint: '/pantry',
+        method: 'POST',
+        body: item,
+      });
+      return newItem;
+    }
+  },
+
+  adjust: async (id: number, delta: number) => {
+    const all = await LocalStorage.getPantry();
+    const item = all.find((p: any) => p.id === id);
+    if (item) {
+      item.quantity = Math.max(0, item.quantity + delta);
+      await LocalStorage.setPantry([...all]);
+    }
+
+    try {
+      return await request(`/pantry/${id}/adjust`, {
+        method: 'POST',
+        body: JSON.stringify({ delta }),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'PANTRY_ADJUST',
+        endpoint: `/pantry/${id}/adjust`,
+        method: 'POST',
+        body: { delta },
+      });
+      return item;
+    }
+  },
+
+  delete: async (id: number) => {
+    const all = await LocalStorage.getPantry();
+    await LocalStorage.setPantry(all.filter((p: any) => p.id !== id));
+
+    try {
+      return await request(`/pantry/${id}`, { method: 'DELETE' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'PANTRY_DELETE',
+        endpoint: `/pantry/${id}`,
+        method: 'DELETE',
+      });
+      return { success: true };
+    }
+  },
+};
+
+// 4. Список покупок
+export const ShoppingAPI = {
+  getAll: async (bought?: boolean) => {
+    try {
+      const data = await request(`/shopping${bought !== undefined ? `?bought=${bought}` : ''}`);
+      if (bought === undefined) {
+        await LocalStorage.setShopping(data);
+      }
+      return data;
+    } catch {
+      return await LocalStorage.getShopping(bought);
+    }
+  },
+
+  create: async (name: string, quantity = 1, unit = 'шт', category = 'Разное') => {
+    const all = await LocalStorage.getShopping();
+    const newItem = {
+      id: Date.now(),
+      name,
+      quantity,
+      unit,
+      category,
+      is_bought: false,
+      from_pantry: false,
+    };
+    await LocalStorage.setShopping([...all, newItem]);
+    updateAppWidgets();
+
+    try {
+      return await request('/shopping', {
+        method: 'POST',
+        body: JSON.stringify({ name, quantity, unit, category }),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'SHOPPING_CREATE',
+        endpoint: '/shopping',
+        method: 'POST',
+        body: { name, quantity, unit, category },
+      });
+      return newItem;
+    }
+  },
+
+  toggle: async (id: number) => {
+    const all = await LocalStorage.getShopping();
+    const item = all.find((s: any) => s.id === id);
+    if (item) {
+      item.is_bought = !item.is_bought;
+      await LocalStorage.setShopping([...all]);
+    }
+    updateAppWidgets();
+
+    try {
+      return await request(`/shopping/${id}/toggle`, { method: 'POST' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'SHOPPING_TOGGLE',
+        endpoint: `/shopping/${id}/toggle`,
+        method: 'POST',
+      });
+      return item;
+    }
+  },
+
+  delete: async (id: number) => {
+    const all = await LocalStorage.getShopping();
+    await LocalStorage.setShopping(all.filter((s: any) => s.id !== id));
+    updateAppWidgets();
+
+    try {
+      return await request(`/shopping/${id}`, { method: 'DELETE' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'SHOPPING_DELETE',
+        endpoint: `/shopping/${id}`,
+        method: 'DELETE',
+      });
+      return { success: true };
+    }
+  },
+
+  clearBought: async () => {
+    const all = await LocalStorage.getShopping();
+    await LocalStorage.setShopping(all.filter((s: any) => !s.is_bought));
+    updateAppWidgets();
+
+    try {
+      return await request('/shopping/clear-bought', { method: 'POST' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'SHOPPING_CLEAR_BOUGHT',
+        endpoint: '/shopping/clear-bought',
+        method: 'POST',
+      });
+      return { success: true };
+    }
+  },
+};
+
+// 5. Рецепты
+export const RecipesAPI = {
+  getAll: async (canCookOnly = false) => {
+    try {
+      const data = await request(`/recipes?can_cook_only=${canCookOnly}`);
+      await LocalStorage.setRecipes(data);
+      return data;
+    } catch {
+      return await LocalStorage.getRecipes(canCookOnly);
+    }
+  },
+
+  create: async (recipe: {
+    title: string;
+    description?: string;
+    prep_time_minutes?: number;
+    ingredients: Array<{ name: string; quantity: number; unit: string }>;
+  }) => {
+    const all = await LocalStorage.getRecipes();
+    const newRecipe = { id: Date.now(), ...recipe, can_cook: true };
+    await LocalStorage.setRecipes([...all, newRecipe]);
+
+    try {
+      return await request('/recipes', {
+        method: 'POST',
+        body: JSON.stringify(recipe),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'RECIPE_CREATE',
+        endpoint: '/recipes',
+        method: 'POST',
+        body: recipe,
+      });
+      return newRecipe;
+    }
+  },
+
+  cook: async (id: number) => {
+    try {
+      return await request(`/recipes/${id}/cook`, { method: 'POST' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'RECIPE_COOK',
+        endpoint: `/recipes/${id}/cook`,
+        method: 'POST',
+      });
+      return { success: true };
+    }
+  },
+
+  delete: async (id: number) => {
+    const all = await LocalStorage.getRecipes();
+    await LocalStorage.setRecipes(all.filter((r: any) => r.id !== id));
+
+    try {
+      return await request(`/recipes/${id}`, { method: 'DELETE' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'RECIPE_DELETE',
+        endpoint: `/recipes/${id}`,
+        method: 'DELETE',
+      });
+      return { success: true };
+    }
+  },
+};
+
+export function getServerStatus() {
+  return isServerReachable;
+}

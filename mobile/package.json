@@ -1,0 +1,30 @@
+{
+  "name": "life-pantry-mobile",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "react-native start",
+    "android": "react-native run-android"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^1.24.0",
+    "@react-native-voice/voice": "^3.2.4",
+    "lucide-react-native": "^0.453.0",
+    "react": "18.3.1",
+    "react-native": "0.76.1",
+    "react-native-android-widget": "^0.13.0",
+    "react-native-svg": "^15.8.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "^15.0.1",
+    "@react-native-community/cli-platform-android": "^15.0.1",
+    "@react-native-community/cli-server-api": "^15.0.1",
+    "@react-native/babel-preset": "^0.76.1",
+    "@react-native/metro-config": "^0.76.1",
+    "@types/react": "^18.3.11",
+    "typescript": "^5.0.4"
+  }
+}

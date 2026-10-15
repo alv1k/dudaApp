@@ -1,0 +1,27 @@
+# Node / React Native
+mobile/node_modules/
+mobile/.expo/
+mobile/.cache/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/src/main/assets/index.android.bundle
+mobile/android/app/src/main/res/drawable-*
+mobile/android/app/src/main/res/raw/
+*.apk
+
+# Python / FastAPI
+server/venv/
+server/__pycache__/
+server/*.pyc
+server/data/
+server/app.db
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+screen.png
+com.testrn_preferences.xml

@@ -1,0 +1,132 @@
+from datetime import datetime
+from typing import Optional, List
+from pydantic import BaseModel, ConfigDict
+
+# --- Inbox Schemas ---
+class InboxItemBase(BaseModel):
+    raw_text: str
+    source: Optional[str] = "text"
+
+class InboxItemCreate(InboxItemBase):
+    pass
+
+class InboxItemResponse(InboxItemBase):
+    id: int
+    is_processed: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class InboxItemConvert(BaseModel):
+    target_type: str  # "task", "pantry", "shopping", "recipe"
+    # Для задачи:
+    timeframe: Optional[str] = "today"
+    # Для продукта:
+    category: Optional[str] = "other"
+    quantity: Optional[float] = 1.0
+    unit: Optional[str] = "шт"
+    title: Optional[str] = None
+
+# --- Task Schemas ---
+class TaskBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    timeframe: Optional[str] = "today"  # "today", "soon", "1_6_months"
+    due_date: Optional[datetime] = None
+    is_completed: Optional[bool] = False
+    category: Optional[str] = None
+
+class TaskCreate(TaskBase):
+    pass
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    timeframe: Optional[str] = None
+    due_date: Optional[datetime] = None
+    is_completed: Optional[bool] = None
+    category: Optional[str] = None
+
+class TaskResponse(TaskBase):
+    id: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+# --- Pantry Schemas ---
+class PantryItemBase(BaseModel):
+    name: str
+    category: str  # "meat", "grains", "sugar", "oil", "spices", "other"
+    quantity: float = 0.0
+    unit: str = "кг"
+    min_threshold: float = 1.0
+
+class PantryItemCreate(PantryItemBase):
+    pass
+
+class PantryItemUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    min_threshold: Optional[float] = None
+
+class PantryItemAdjust(BaseModel):
+    delta: float  # +0.5 или -0.2
+
+class PantryItemResponse(PantryItemBase):
+    id: int
+    updated_at: Optional[datetime] = None
+    is_low: bool = False
+    model_config = ConfigDict(from_attributes=True)
+
+# --- Shopping Schemas ---
+class ShoppingItemBase(BaseModel):
+    name: str
+    quantity: float = 1.0
+    unit: str = "шт"
+    is_bought: bool = False
+    category: Optional[str] = "Разное"
+    from_pantry: bool = False
+
+class ShoppingItemCreate(ShoppingItemBase):
+    pass
+
+class ShoppingItemUpdate(BaseModel):
+    name: Optional[str] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    is_bought: Optional[bool] = None
+    category: Optional[str] = None
+
+class ShoppingItemResponse(ShoppingItemBase):
+    id: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+# --- Recipe Schemas ---
+class RecipeIngredientBase(BaseModel):
+    name: str
+    quantity: float = 1.0
+    unit: str = "г"
+
+class RecipeIngredientCreate(RecipeIngredientBase):
+    pass
+
+class RecipeIngredientResponse(RecipeIngredientBase):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+class RecipeBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    instructions: Optional[str] = None
+    prep_time_minutes: int = 30
+
+class RecipeCreate(RecipeBase):
+    ingredients: List[RecipeIngredientCreate] = []
+
+class RecipeResponse(RecipeBase):
+    id: int
+    created_at: datetime
+    ingredients: List[RecipeIngredientResponse] = []
+    can_cook: bool = False  # Вычисляемое свойство: хватает ли продуктов в Pantry
+    model_config = ConfigDict(from_attributes=True)

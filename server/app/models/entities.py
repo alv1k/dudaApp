@@ -1,0 +1,71 @@
+from datetime import datetime
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy.orm import relationship
+from app.database import Base
+
+class InboxItem(Base):
+    __tablename__ = "inbox_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    raw_text = Column(String, nullable=False)
+    source = Column(String, default="text")  # "voice" or "text"
+    is_processed = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    timeframe = Column(String, default="today")  # "today", "soon", "1_6_months"
+    due_date = Column(DateTime, nullable=True)
+    is_completed = Column(Boolean, default=False)
+    category = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class PantryItem(Base):
+    __tablename__ = "pantry_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False, index=True)
+    category = Column(String, nullable=False)  # "meat", "grains", "sugar", "oil", "spices", "other"
+    quantity = Column(Float, default=0.0)
+    unit = Column(String, default="кг")  # "кг", "г", "шт", "л", "мл", "пачка"
+    min_threshold = Column(Float, default=1.0)  # Порог, ниже которого подсвечивается как "заканчивается"
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class ShoppingItem(Base):
+    __tablename__ = "shopping_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    quantity = Column(Float, default=1.0)
+    unit = Column(String, default="шт")
+    is_bought = Column(Boolean, default=False)
+    category = Column(String, default="Разное")
+    from_pantry = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class Recipe(Base):
+    __tablename__ = "recipes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    instructions = Column(Text, nullable=True)
+    prep_time_minutes = Column(Integer, default=30)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    ingredients = relationship("RecipeIngredient", back_populates="recipe", cascade="all, delete-orphan")
+
+class RecipeIngredient(Base):
+    __tablename__ = "recipe_ingredients"
+
+    id = Column(Integer, primary_key=True, index=True)
+    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False)
+    name = Column(String, nullable=False)  # Например "Говяжий фарш"
+    quantity = Column(Float, default=1.0)
+    unit = Column(String, default="г")
+
+    recipe = relationship("Recipe", back_populates="ingredients")
