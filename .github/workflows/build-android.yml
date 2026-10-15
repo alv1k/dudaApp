@@ -32,6 +32,10 @@ jobs:
         working-directory: mobile
         run: npm ci
 
+      - name: Patch Native Dependencies
+        working-directory: mobile
+        run: node patch-widget.js
+
       - name: Generate React Native Bundle
         working-directory: mobile
         run: |

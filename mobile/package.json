@@ -4,7 +4,8 @@
   "main": "index.js",
   "scripts": {
     "start": "react-native start",
-    "android": "react-native run-android"
+    "android": "react-native run-android",
+    "postinstall": "node patch-widget.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^1.24.0",
