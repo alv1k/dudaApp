@@ -12,6 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
     steps:
       - name: Checkout repository
@@ -84,7 +91,7 @@ jobs:
 
       - name: Deploy APK to VPS
         uses: appleboy/scp-action@v0.1.7
-        if: ${{ secrets.SSH_HOST != '' }}
+        if: env.SSH_HOST != ''
         with:
           host: ${{ secrets.SSH_HOST }}
           port: ${{ secrets.SSH_PORT }}
@@ -96,7 +103,7 @@ jobs:
 
       - name: Setup APK on VPS
         uses: appleboy/ssh-action@v1.0.3
-        if: ${{ secrets.SSH_HOST != '' }}
+        if: env.SSH_HOST != ''
         with:
           host: ${{ secrets.SSH_HOST }}
           port: ${{ secrets.SSH_PORT }}
@@ -109,10 +116,8 @@ jobs:
       - name: Send Telegram Notification
         if: always() && steps.build-apk.outcome == 'success'
         run: |
-          TOKEN="${{ secrets.TELEGRAM_BOT_TOKEN }}"
-          TOKEN="${TOKEN:-8380828296:AAGt3yRnI1WPYOKw-LcyFG_94uHeCibv5G8}"
-          CHAT_ID="${{ secrets.TELEGRAM_CHAT_ID }}"
-          CHAT_ID="${CHAT_ID:-364224373}"
+          TOKEN="${TELEGRAM_BOT_TOKEN:-8380828296:AAGt3yRnI1WPYOKw-LcyFG_94uHeCibv5G8}"
+          CHAT_ID="${TELEGRAM_CHAT_ID:-364224373}"
           TAG="${{ github.ref_name }}"
 
           MESSAGE="🚀 <b>Новая сборка LifePantry готова!</b>%0A%0A📱 Версия: <code>${TAG}</code>%0A%0A⬇️ <a href=\"http://91.132.161.112:8020/download/app.apk\">Скачать APK прямо с сервера</a>%0A📦 <a href=\"https://github.com/alv1k/lifepantry-/releases\">Страница релизов GitHub</a>"
