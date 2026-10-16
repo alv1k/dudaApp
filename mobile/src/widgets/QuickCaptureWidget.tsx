@@ -6,10 +6,10 @@ interface QuickCaptureWidgetProps {
 }
 
 /**
- * Виджет рабочего стола Android: "Быстрый ввод" (занимает 2 ячейки)
- * Содержит 2 интерактивные ячейки-кнопки:
- * - 1-я ячейка: Текстовая запись (✏️ Заметка)
- * - 2-я ячейка: Мгновенная голосовая запись (🎙️ Голос) со счетчиком неразобранного буфера
+ * Виджет рабочего стола Android: "Быстрый ввод" (компактный 1x1)
+ * Содержит 2 интерактивные кнопки только с иконками:
+ * - 1-я: Текстовая запись (✏️)
+ * - 2-я: Мгновенная голосовая запись (🎙️) с индикатором неразобранного буфера
  */
 export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps = {}) {
   return (
@@ -18,14 +18,14 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
         height: 'match_parent',
         width: 'match_parent',
         backgroundColor: '#0B0F19',
-        borderRadius: 16,
+        borderRadius: 5,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 5,
+        padding: 3,
       }}
     >
-      {/* 1-я ячейка: Текстовая заметка */}
+      {/* 1-я ячейка: Текстовая заметка (только иконка) */}
       <FlexWidget
         clickAction="OPEN_URI"
         clickActionData={{ uri: 'lifepantry://quick-text' }}
@@ -33,32 +33,21 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
           flex: 1,
           height: 'match_parent',
           backgroundColor: '#1E293B',
-          borderRadius: 12,
-          flexDirection: 'row',
+          borderRadius: 5,
           alignItems: 'center',
           justifyContent: 'center',
-          marginRight: 3,
-          paddingHorizontal: 6,
+          marginRight: 2,
         }}
       >
         <TextWidget
           text="✏️"
           style={{
             fontSize: 18,
-            marginRight: 6,
-          }}
-        />
-        <TextWidget
-          text="Заметка"
-          style={{
-            fontSize: 13,
-            fontWeight: 'bold',
-            color: '#E2E8F0',
           }}
         />
       </FlexWidget>
 
-      {/* 2-я ячейка: Голосовая запись */}
+      {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
       <FlexWidget
         clickAction="OPEN_URI"
         clickActionData={{ uri: 'lifepantry://quick-voice' }}
@@ -66,43 +55,33 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
           flex: 1,
           height: 'match_parent',
           backgroundColor: '#2563EB',
-          borderRadius: 12,
+          borderRadius: 5,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          marginLeft: 3,
-          paddingHorizontal: 6,
+          marginLeft: 2,
         }}
       >
         <TextWidget
           text="🎙️"
           style={{
             fontSize: 18,
-            marginRight: 6,
-          }}
-        />
-        <TextWidget
-          text="Голос"
-          style={{
-            fontSize: 13,
-            fontWeight: 'bold',
-            color: '#FFFFFF',
           }}
         />
         {pendingCount > 0 && (
           <FlexWidget
             style={{
               backgroundColor: '#EF4444',
-              borderRadius: 8,
-              paddingHorizontal: 5,
+              borderRadius: 5,
+              paddingHorizontal: 4,
               paddingVertical: 1,
-              marginLeft: 6,
+              marginLeft: 2,
             }}
           >
             <TextWidget
-              text={pendingCount.toString()}
+              text={pendingCount > 9 ? '9+' : pendingCount.toString()}
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: 'bold',
                 color: '#FFFFFF',
               }}

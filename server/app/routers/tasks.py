@@ -19,19 +19,32 @@ def get_tasks(
         query = query.filter(Task.timeframe == timeframe)
     if completed is not None:
         query = query.filter(Task.is_completed == completed)
-    return query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
+    tasks = query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
+
+    # Исключение дублирующихся записей
+    seen = set()
+    unique_tasks = []
+    for t in tasks:
+        key = (t.title.strip().lower(), t.timeframe, t.is_completed)
+        if key not in seen:
+            seen.add(key)
+            unique_tasks.append(t)
+    return unique_tasks
 
 @router.post("", response_model=TaskResponse)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
-    # Защита от дублирования: если такое же дело создано менее 2 секунд назад, возвращаем его
-    recent = (
+    # Защита от дублирования: если такое же незавершенное дело уже существует
+    existing = (
         db.query(Task)
-        .filter(Task.title == payload.title, Task.timeframe == payload.timeframe)
-        .order_by(Task.created_at.desc())
+        .filter(
+            Task.title == payload.title.strip(),
+            Task.timeframe == payload.timeframe,
+            Task.is_completed == False,
+        )
         .first()
     )
-    if recent and (datetime.utcnow() - recent.created_at).total_seconds() < 2:
-        return recent
+    if existing:
+        return existing
 
     task = Task(**payload.model_dump())
     db.add(task)

@@ -14,7 +14,6 @@ type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
-  const [targetTimeframe, setTargetTimeframe] = useState<'today' | 'soon' | '1_6_months'>('today');
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,21 +21,32 @@ export function TasksScreen() {
 
   useEffect(() => {
     loadTasks();
-    if (activeTab !== 'all') {
-      setTargetTimeframe(activeTab);
-    }
   }, [activeTab]);
 
   const loadTasks = async () => {
     try {
       setLoading(true);
       const data = await TasksAPI.getAll(activeTab);
-      setTasks(data);
+      // Исключение дубликатов по ID и по (название + категория + статус)
+      const seen = new Set<string>();
+      const unique = data.filter((item: any) => {
+        const key = `${(item.title || '').trim().toLowerCase()}_${item.timeframe}_${item.is_completed}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      setTasks(unique);
     } catch (e) {
       console.warn('Error loading tasks:', e);
     } finally {
       setLoading(false);
     }
+  };
+
+  const getTargetTimeframe = (): 'today' | 'soon' | '1_6_months' => {
+    if (activeTab === 'soon') return 'soon';
+    if (activeTab === '1_6_months') return '1_6_months';
+    return 'today';
   };
 
   const handleAddTask = async () => {
@@ -46,18 +56,11 @@ export function TasksScreen() {
       return;
     }
 
-    // Мгновенное оптимистичное добавление в UI (0 мс)
-    const tempTask = {
-      id: Date.now(),
-      title,
-      timeframe: targetTimeframe,
-      is_completed: false,
-    };
+    const timeframe = getTargetTimeframe();
     setNewTitle('');
-    setTasks((prev) => [tempTask, ...prev]);
 
     try {
-      await TasksAPI.create(title, targetTimeframe);
+      await TasksAPI.create(title, timeframe);
       await loadTasks();
     } catch (e) {
       console.warn('Error creating task:', e);
@@ -141,46 +144,17 @@ export function TasksScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Выбор горизонта планирования для нового дела */}
-      <View style={styles.timeframeSelector}>
-        <Text style={styles.selectorLabel}>Срок:</Text>
-        <TouchableOpacity
-          style={[styles.chip, targetTimeframe === 'today' && styles.chipToday]}
-          onPress={() => setTargetTimeframe('today')}
-        >
-          <Text style={[styles.chipText, targetTimeframe === 'today' && styles.chipTextActive]}>
-            Сегодня
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.chip, targetTimeframe === 'soon' && styles.chipSoon]}
-          onPress={() => setTargetTimeframe('soon')}
-        >
-          <Text style={[styles.chipText, targetTimeframe === 'soon' && styles.chipTextActive]}>
-            Скоро
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.chip, targetTimeframe === '1_6_months' && styles.chipLong]}
-          onPress={() => setTargetTimeframe('1_6_months')}
-        >
-          <Text style={[styles.chipText, targetTimeframe === '1_6_months' && styles.chipTextActive]}>
-            В долгую
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* Строка быстрого ввода */}
       <View style={styles.inputRow}>
         <TextInput
           ref={inputRef}
           style={styles.input}
           placeholder={
-            targetTimeframe === 'today'
-              ? 'Новое дело на сегодня...'
-              : targetTimeframe === 'soon'
+            activeTab === 'soon'
               ? 'Дело на ближайшие дни (скоро)...'
-              : 'Долгосрочная цель (в долгую)...'
+              : activeTab === '1_6_months'
+              ? 'Долгосрочная цель (в долгую)...'
+              : 'Новое дело на сегодня...'
           }
           placeholderTextColor="#94A3B8"
           value={newTitle}
@@ -257,26 +231,6 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: '#3B82F6' },
   tabText: { color: '#94A3B8', fontSize: 12, fontWeight: '600' },
   tabTextActive: { color: '#FFFFFF', fontWeight: 'bold' },
-  timeframeSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-    gap: 6,
-  },
-  selectorLabel: { color: '#64748B', fontSize: 12, marginRight: 2 },
-  chip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  chipToday: { backgroundColor: '#1E3A8A', borderColor: '#3B82F6' },
-  chipSoon: { backgroundColor: '#78350F', borderColor: '#F59E0B' },
-  chipLong: { backgroundColor: '#581C87', borderColor: '#A855F7' },
-  chipText: { color: '#94A3B8', fontSize: 11, fontWeight: '500' },
-  chipTextActive: { color: '#FFFFFF', fontWeight: 'bold' },
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
