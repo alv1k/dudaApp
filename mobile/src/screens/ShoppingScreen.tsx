@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ export function ShoppingScreen() {
   const [items, setItems] = useState<any[]>([]);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
+  const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     loadShopping();
@@ -32,10 +33,27 @@ export function ShoppingScreen() {
   };
 
   const handleAdd = async () => {
-    if (!name.trim()) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      inputRef.current?.focus();
+      return;
+    }
+
+    // Оптимистичное добавление в UI (0 мс)
+    const tempItem = {
+      id: Date.now(),
+      name: trimmed,
+      quantity: 1,
+      unit: 'шт',
+      category: 'Разное',
+      is_bought: false,
+      from_pantry: false,
+    };
+    setName('');
+    setItems((prev) => [tempItem, ...prev]);
+
     try {
-      await ShoppingAPI.create(name.trim());
-      setName('');
+      await ShoppingAPI.create(trimmed);
       await loadShopping();
     } catch (e) {
       console.warn('Error adding shopping item:', e);
@@ -43,6 +61,9 @@ export function ShoppingScreen() {
   };
 
   const handleToggle = async (id: number) => {
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, is_bought: !i.is_bought } : i))
+    );
     try {
       await ShoppingAPI.toggle(id);
       await loadShopping();
@@ -52,6 +73,7 @@ export function ShoppingScreen() {
   };
 
   const handleClearBought = async () => {
+    setItems((prev) => prev.filter((i) => !i.is_bought));
     try {
       await ShoppingAPI.clearBought();
       await loadShopping();
@@ -72,6 +94,7 @@ export function ShoppingScreen() {
       {/* Быстрое добавление товара */}
       <View style={styles.inputRow}>
         <TextInput
+          ref={inputRef}
           style={styles.input}
           placeholder="Что нужно купить (например, молоко, сахар)..."
           placeholderTextColor="#94A3B8"
@@ -84,12 +107,14 @@ export function ShoppingScreen() {
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <ActivityIndicator size="large" color="#10B981" style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id.toString()}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>Список покупок пуст! 🎉</Text>
@@ -126,44 +151,48 @@ export function ShoppingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0F19', padding: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC' },
   clearBtn: { backgroundColor: '#1E293B', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   clearBtnText: { color: '#94A3B8', fontSize: 11 },
-  inputRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
     backgroundColor: '#1E293B',
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     color: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#334155',
+    fontSize: 13,
   },
   addBtn: {
     backgroundColor: '#10B981',
-    borderRadius: 12,
+    borderRadius: 10,
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  addBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 },
+  addBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#1E293B',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
+    borderRadius: 10,
+    paddingVertical: 5, // Маленький вертикальный паддинг
+    paddingHorizontal: 10,
+    marginBottom: 6,
     borderWidth: 1,
     borderColor: '#334155',
   },
   cardBought: { opacity: 0.5 },
-  checkbox: { fontSize: 18, marginRight: 10 },
-  name: { color: '#F1F5F9', fontSize: 15, fontWeight: '500' },
+  checkbox: { fontSize: 16, marginRight: 8 },
+  name: { color: '#F1F5F9', fontSize: 13, fontWeight: '500' },
   nameBought: { textDecorationLine: 'line-through', color: '#64748B' },
-  qty: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
-  pantryBadge: { fontSize: 11, color: '#F59E0B', backgroundColor: '#451A03', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  qty: { color: '#94A3B8', fontSize: 11, marginTop: 1 },
+  pantryBadge: { color: '#F59E0B', fontSize: 11, marginLeft: 6 },
   emptyBox: { alignItems: 'center', marginTop: 40 },
-  emptyText: { color: '#64748B', fontSize: 14 },
+  emptyText: { color: '#64748B', fontSize: 13 },
 });

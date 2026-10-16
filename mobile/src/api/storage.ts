@@ -78,12 +78,13 @@ export const LocalStorage = {
   async getTasks(timeframe?: string) {
     try {
       const raw = await AsyncStorage.getItem(KEYS.TASKS);
+      const isFiltered = timeframe && timeframe !== 'all';
       if (!raw) {
         await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(INITIAL_TASKS));
-        return timeframe ? INITIAL_TASKS.filter((t) => t.timeframe === timeframe) : INITIAL_TASKS;
+        return isFiltered ? INITIAL_TASKS.filter((t) => t.timeframe === timeframe) : INITIAL_TASKS;
       }
       const all = JSON.parse(raw);
-      return timeframe ? all.filter((t: any) => t.timeframe === timeframe) : all;
+      return isFiltered ? all.filter((t: any) => t.timeframe === timeframe) : all;
     } catch {
       return INITIAL_TASKS;
     }

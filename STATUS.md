@@ -52,8 +52,12 @@
 
 ---
 
-### 1.4. Голосовой ввод (Speech-to-Text)
-- **Интеграция `@react-native-voice/voice` в `mobile/src/screens/InboxScreen.tsx`**:
+### 1.4. Голосовой ввод и Быстрый сбор (Inbox & QuickCapture)
+- **Управление буфером (`mobile/src/screens/InboxScreen.tsx`)**:
+  - Быстрое удаление записей из буфера прямо с карточки (`🗑️`) и из диалога распределения.
+  - Компактный вертикальный паддинг карточек для комфортного чтения.
+  - Мгновенное открытие клавиатуры при нажатии на карандаш виджета (`QuickCaptureModal.tsx`).
+- **Интеграция `@react-native-voice/voice`**:
   - Runtime-запрос разрешения на микрофон `PermissionsAndroid.PERMISSIONS.RECORD_AUDIO`.
   - Корректная обработка `onSpeechStart`, `onSpeechEnd`, `onSpeechResults`, `onSpeechError`.
   - Статус-бейдж сети (`🟢 Онлайн` / `🟡 Оффлайн-кэш`) и кнопка ручной синхронизации.
