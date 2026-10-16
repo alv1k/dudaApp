@@ -14,7 +14,7 @@ let workingBaseUrl = CANDIDATE_URLS[0];
 let isServerReachable = true;
 
 // Быстрый таймаут для запроса, чтобы оффлайн-режим не подвисал
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 2500) {
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 7000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -149,13 +149,29 @@ export const InboxAPI = {
       await LocalStorage.setInbox(items);
     }
 
-    // Если конвертируем в задачу или покупки — сразу добавляем локально
+    // Если конвертируем в задачу или покупки — сразу добавляем локально в хранилище без дублирующего POST-запроса
     if (data.target_type === 'task') {
       const title = data.title || target?.raw_text || 'Новая задача';
-      await TasksAPI.create(title, data.timeframe || 'today');
+      const allTasks = await LocalStorage.getTasks();
+      const newTask = {
+        id: Date.now(),
+        title,
+        timeframe: data.timeframe || 'today',
+        description: '',
+        is_completed: false,
+      };
+      await LocalStorage.setTasks([newTask, ...allTasks]);
     } else if (data.target_type === 'shopping') {
       const name = data.title || target?.raw_text || 'Новый товар';
-      await ShoppingAPI.create(name, data.quantity || 1, data.unit || 'шт');
+      const allShopping = await LocalStorage.getShopping();
+      const newItem = {
+        id: Date.now(),
+        name,
+        quantity: data.quantity || 1,
+        unit: data.unit || 'шт',
+        is_bought: false,
+      };
+      await LocalStorage.setShopping([newItem, ...allShopping]);
     }
 
     updateAppWidgets();

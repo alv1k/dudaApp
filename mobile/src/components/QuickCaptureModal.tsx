@@ -27,6 +27,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const [statusMessage, setStatusMessage] = useState('Слушаю вас...');
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const isSavingRef = React.useRef(false);
 
   useEffect(() => {
     if (!visible) {
@@ -66,6 +67,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     setIsRecording(false);
     setSaving(false);
     setSavedSuccess(false);
+    isSavingRef.current = false;
     setStatusMessage('Слушаю вас...');
     try {
       Voice.stop();
@@ -94,7 +96,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   };
 
   const handleVoiceResults = async (e: any) => {
-    if (e.value && e.value[0]) {
+    if (e.value && e.value[0] && !isSavingRef.current) {
       const phrase = e.value[0];
       setText(phrase);
       setStatusMessage(`«${phrase}»`);
@@ -103,11 +105,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   };
 
   const saveNote = async (content: string, source: 'voice' | 'text') => {
-    if (!content.trim() || saving) return;
+    const textToSave = content.trim();
+    if (!textToSave || isSavingRef.current) return;
+    isSavingRef.current = true;
     try {
       setSaving(true);
       setStatusMessage('Сохраняю в буфер...');
-      await InboxAPI.add(content.trim(), source);
+      await InboxAPI.add(textToSave, source);
       setSavedSuccess(true);
       setStatusMessage('✅ Сохранено в буфер!');
 
@@ -123,6 +127,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       console.warn('Error saving quick note:', e);
       setStatusMessage('Ошибка сохранения');
       setSaving(false);
+      isSavingRef.current = false;
     }
   };
 

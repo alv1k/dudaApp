@@ -40,6 +40,12 @@ export default function App() {
     } else if (url.includes('quick-text')) {
       setIsFromWidget(true);
       setQuickModalMode('text');
+    } else if (url.includes('tasks')) {
+      setCurrentTab('tasks');
+    } else if (url.includes('shopping')) {
+      setCurrentTab('shopping');
+    } else if (url.includes('inbox')) {
+      setCurrentTab('inbox');
     }
   };
 

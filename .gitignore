@@ -12,8 +12,8 @@ mobile/android/app/src/main/res/raw/
 
 # Python / FastAPI
 server/venv/
-server/__pycache__/
-server/*.pyc
+**/__pycache__/
+*.pyc
 server/data/
 server/app.db
 

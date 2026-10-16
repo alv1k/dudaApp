@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -20,6 +21,16 @@ def get_inbox_items(only_pending: bool = True, db: Session = Depends(get_db)):
 
 @router.post("", response_model=InboxItemResponse)
 def create_inbox_item(payload: InboxItemCreate, db: Session = Depends(get_db)):
+    # Защита от дублирования: если такая же запись создана менее 2 секунд назад, возвращаем ее
+    recent = (
+        db.query(InboxItem)
+        .filter(InboxItem.raw_text == payload.raw_text, InboxItem.source == payload.source)
+        .order_by(InboxItem.created_at.desc())
+        .first()
+    )
+    if recent and (datetime.utcnow() - recent.created_at).total_seconds() < 2:
+        return recent
+
     item = InboxItem(raw_text=payload.raw_text, source=payload.source)
     db.add(item)
     db.commit()

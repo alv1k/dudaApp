@@ -222,4 +222,22 @@ export const LocalStorage = {
       console.warn('Clear queue error:', e);
     }
   },
+
+  // 6. Активная вкладка комбинированного виджета
+  async getWidgetTab(widgetName: string = 'default'): Promise<string> {
+    try {
+      const val = await AsyncStorage.getItem(`@lifepantry:widget_tab_${widgetName}`);
+      return val || 'all';
+    } catch {
+      return 'all';
+    }
+  },
+
+  async setWidgetTab(tab: string, widgetName: string = 'default') {
+    try {
+      await AsyncStorage.setItem(`@lifepantry:widget_tab_${widgetName}`, tab);
+    } catch (e) {
+      console.warn('LocalStorage.setWidgetTab error:', e);
+    }
+  },
 };
