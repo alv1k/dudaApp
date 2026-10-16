@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
@@ -10,6 +9,7 @@ import {
   Platform,
   PermissionsAndroid,
   BackHandler,
+  KeyboardAvoidingView,
 } from 'react-native';
 import Voice from '@react-native-voice/voice';
 import { InboxAPI } from '../api/client';
@@ -31,6 +31,15 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const inputRef = React.useRef<TextInput>(null);
 
   useEffect(() => {
+    if (!visible) return;
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => backHandler.remove();
+  }, [visible, onClose]);
+
+  useEffect(() => {
     if (!visible) {
       resetState();
       return;
@@ -42,7 +51,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       // Надежное открытие клавиатуры на Android при показе модального окна
       const timer = setTimeout(() => {
         inputRef.current?.focus();
-      }, 150);
+      }, 80);
       return () => clearTimeout(timer);
     }
 
@@ -141,18 +150,11 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   if (!visible || !mode) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      onShow={() => {
-        if (mode === 'text') {
-          setTimeout(() => inputRef.current?.focus(), 80);
-        }
-      }}
-    >
-      <View style={styles.overlay}>
+    <View style={styles.absoluteContainer}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.overlay}
+      >
         <View style={styles.card}>
           {/* Заголовок */}
           <View style={styles.header}>
@@ -230,12 +232,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
             </View>
           )}
         </View>
-      </View>
-    </Modal>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  absoluteContainer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
+  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
