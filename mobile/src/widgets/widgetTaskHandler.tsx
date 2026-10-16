@@ -115,7 +115,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
         shopping = await LocalStorage.getShopping(false);
       }
 
-      const defaultTab = widgetInfo.widgetName === 'ShoppingListWidget' ? 'shopping' : 'all';
+      const defaultTab = widgetInfo.widgetName === 'ShoppingListWidget' ? 'shopping' : 'today';
       const storedTab = await LocalStorage.getWidgetTab(widgetInfo.widgetName);
       const activeTab = storedTab || defaultTab;
 
