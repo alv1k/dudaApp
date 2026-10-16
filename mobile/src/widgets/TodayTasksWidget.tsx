@@ -59,7 +59,7 @@ export function TodayTasksWidget({
         width: 'match_parent',
         backgroundColor: '#0F172A',
         borderRadius: 5,
-        padding: 10,
+        padding: 6,
         flexDirection: 'column',
       }}
     >
