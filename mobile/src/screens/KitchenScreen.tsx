@@ -154,6 +154,8 @@ export function KitchenScreen() {
             <FlatList
               data={pantryItems}
               keyExtractor={(item) => item.id.toString()}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 30 }}
               renderItem={({ item }) => (
                 <View style={styles.pantryCard}>
                   <View style={{ flex: 1 }}>
@@ -243,9 +245,10 @@ const styles = StyleSheet.create({
   pantryCard: {
     flexDirection: 'row',
     backgroundColor: '#1E293B',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 10,
+    paddingVertical: 5, // Маленький вертикальный паддинг
+    paddingHorizontal: 10,
+    marginBottom: 6,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#334155',

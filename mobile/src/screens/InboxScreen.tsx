@@ -22,6 +22,7 @@ export function InboxScreen() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const inputRef = React.useRef<TextInput>(null);
   const isSavingVoiceRef = React.useRef(false);
   const isAddingTextRef = React.useRef(false);
 
@@ -145,9 +146,24 @@ export function InboxScreen() {
 
   const handleManualAdd = async () => {
     const text = inputText.trim();
-    if (!text || isAddingTextRef.current) return;
+    if (!text) {
+      inputRef.current?.focus();
+      return;
+    }
+    if (isAddingTextRef.current) return;
     isAddingTextRef.current = true;
     setInputText('');
+
+    // Оптимистичное добавление (0 мс)
+    const tempItem = {
+      id: Date.now(),
+      raw_text: text,
+      source: 'text',
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    setItems((prev) => [tempItem, ...prev]);
+
     try {
       await InboxAPI.add(text, 'text');
       await loadInbox();
@@ -155,6 +171,19 @@ export function InboxScreen() {
       console.warn('Add text error:', e);
     } finally {
       isAddingTextRef.current = false;
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+    }
+    try {
+      await InboxAPI.delete(id);
+    } catch (e) {
+      console.warn('Delete inbox item error:', e);
+      await loadInbox();
     }
   };
 
@@ -202,6 +231,7 @@ export function InboxScreen() {
       {/* Поле ввода + кнопка микрофона */}
       <View style={styles.inputContainer}>
         <TextInput
+          ref={inputRef}
           style={styles.textInput}
           placeholder="Напишите задачу, продукт или мысль..."
           placeholderTextColor="#94A3B8"
@@ -215,20 +245,19 @@ export function InboxScreen() {
         >
           <Text style={styles.voiceBtnText}>{isRecording ? '🔴' : '🎙️'}</Text>
         </TouchableOpacity>
-        {inputText.length > 0 && (
-          <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
-            <Text style={styles.sendBtnText}>➔</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
+          <Text style={styles.sendBtnText}>➔</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Список неразобранного */}
-      {loading ? (
+      {loading && items.length === 0 ? (
         <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id.toString()}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
@@ -237,19 +266,29 @@ export function InboxScreen() {
           }
           renderItem={({ item }) => (
             <View style={styles.card}>
-              <View style={styles.cardInfo}>
+              <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardSource}>
                   {item.source === 'voice' ? '🎙️ Голос' : '✏️ Текст'} •{' '}
                   {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </Text>
-                <Text style={styles.cardText}>{item.raw_text}</Text>
+                <TouchableOpacity
+                  style={styles.deleteCardBtn}
+                  onPress={() => handleDelete(item.id)}
+                >
+                  <Text style={styles.deleteCardBtnText}>🗑️</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                style={styles.triageBtn}
-                onPress={() => setSelectedItem(item)}
-              >
-                <Text style={styles.triageBtnText}>Распределить ➔</Text>
-              </TouchableOpacity>
+
+              <Text style={styles.cardText}>{item.raw_text}</Text>
+
+              <View style={styles.cardBottomRow}>
+                <TouchableOpacity
+                  style={styles.triageBtn}
+                  onPress={() => setSelectedItem(item)}
+                >
+                  <Text style={styles.triageBtnText}>Распределить ➔</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         />
@@ -304,6 +343,14 @@ export function InboxScreen() {
               >
                 <Text style={styles.actionBtnText}>🍳 Идея рецепта</Text>
               </TouchableOpacity>
+
+              {/* Кнопка удаления прямо из модалки */}
+              <TouchableOpacity
+                style={[styles.actionBtn, { backgroundColor: '#EF4444', marginTop: 4 }]}
+                onPress={() => handleDelete(selectedItem.id)}
+              >
+                <Text style={styles.actionBtnText}>🗑️ Удалить из буфера</Text>
+              </TouchableOpacity>
             </View>
 
             <TouchableOpacity
@@ -320,11 +367,11 @@ export function InboxScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0F19', padding: 16 },
-  header: { marginBottom: 16 },
+  container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
+  header: { marginBottom: 12 },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#F8FAFC' },
-  headerSubtitle: { fontSize: 13, color: '#94A3B8', marginTop: 4 },
+  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC' },
+  headerSubtitle: { fontSize: 12, color: '#94A3B8', marginTop: 3 },
   syncBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   syncOnline: { backgroundColor: '#064E3B' },
   syncOffline: { backgroundColor: '#78350F' },
@@ -332,61 +379,73 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     backgroundColor: '#1E293B',
-    borderRadius: 16,
-    padding: 6,
+    borderRadius: 12,
+    padding: 4,
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: '#334155',
   },
   textInput: {
     flex: 1,
     color: '#FFFFFF',
-    fontSize: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    fontSize: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
   voiceBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#334155',
     justifyContent: 'center',
     alignItems: 'center',
   },
   voiceBtnActive: { backgroundColor: '#EF4444' },
-  voiceBtnText: { fontSize: 18 },
+  voiceBtnText: { fontSize: 16 },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#3B82F6',
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 6,
+    marginLeft: 4,
   },
-  sendBtnText: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
+  sendBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
   card: {
     backgroundColor: '#1E293B',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 10,
+    paddingVertical: 5, // Маленький вертикальный паддинг
+    paddingHorizontal: 10,
+    marginBottom: 6,
     borderWidth: 1,
     borderColor: '#334155',
   },
-  cardInfo: { marginBottom: 10 },
-  cardSource: { fontSize: 11, color: '#64748B', marginBottom: 4 },
-  cardText: { fontSize: 15, color: '#F1F5F9', lineHeight: 20 },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 3,
+  },
+  cardSource: { fontSize: 10, color: '#64748B' },
+  deleteCardBtn: { padding: 2 },
+  deleteCardBtnText: { fontSize: 13 },
+  cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17, marginBottom: 5 },
+  cardBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+  },
   triageBtn: {
     backgroundColor: '#334155',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
-  triageBtnText: { color: '#38BDF8', fontSize: 12, fontWeight: '600' },
-  emptyBox: { alignItems: 'center', marginTop: 60 },
-  emptyText: { color: '#64748B', fontSize: 14 },
+  triageBtnText: { color: '#38BDF8', fontSize: 11, fontWeight: '600' },
+  emptyBox: { alignItems: 'center', marginTop: 40 },
+  emptyText: { color: '#64748B', fontSize: 13 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -395,16 +454,16 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: '#1E293B',
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#334155',
   },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 6 },
-  modalItemText: { fontSize: 14, color: '#94A3B8', marginBottom: 18, fontStyle: 'italic' },
-  actionGrid: { gap: 8 },
-  actionBtn: { paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  actionBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
-  cancelBtn: { marginTop: 14, paddingVertical: 10, alignItems: 'center' },
-  cancelBtnText: { color: '#94A3B8', fontSize: 14 },
+  modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 4 },
+  modalItemText: { fontSize: 13, color: '#94A3B8', marginBottom: 14, fontStyle: 'italic' },
+  actionGrid: { gap: 6 },
+  actionBtn: { paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
+  actionBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
+  cancelBtn: { marginTop: 10, paddingVertical: 8, alignItems: 'center' },
+  cancelBtnText: { color: '#94A3B8', fontSize: 13 },
 });

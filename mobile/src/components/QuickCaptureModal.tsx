@@ -28,6 +28,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const isSavingRef = React.useRef(false);
+  const inputRef = React.useRef<TextInput>(null);
 
   useEffect(() => {
     if (!visible) {
@@ -37,6 +38,12 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
     if (mode === 'voice') {
       startVoiceSession();
+    } else if (mode === 'text') {
+      // Надежное открытие клавиатуры на Android при показе модального окна
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
     }
 
     Voice.onSpeechStart = () => {
@@ -134,7 +141,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   if (!visible || !mode) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      onShow={() => {
+        if (mode === 'text') {
+          setTimeout(() => inputRef.current?.focus(), 80);
+        }
+      }}
+    >
       <View style={styles.overlay}>
         <View style={styles.card}>
           {/* Заголовок */}
@@ -178,12 +195,14 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           {mode === 'text' && (
             <View style={styles.textContainer}>
               <TextInput
+                ref={inputRef}
                 style={styles.input}
                 placeholder="Напишите задачу, мысль или покупку..."
                 placeholderTextColor="#94A3B8"
                 value={text}
                 onChangeText={setText}
                 autoFocus={true}
+                showSoftInputOnFocus={true}
                 multiline={true}
                 onSubmitEditing={() => saveNote(text, 'text')}
               />

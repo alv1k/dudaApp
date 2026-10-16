@@ -14,7 +14,7 @@ let workingBaseUrl = CANDIDATE_URLS[0];
 let isServerReachable = true;
 
 // Быстрый таймаут для запроса, чтобы оффлайн-режим не подвисал
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 7000) {
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 4000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -36,13 +36,13 @@ async function request(endpoint: string, options: RequestInit = {}) {
         ...options.headers,
       },
       ...options,
-    });
+    }, 4000);
     if (res.ok) {
       isServerReachable = true;
       return await res.json();
     }
   } catch {
-    // Пробуем альтернативные URL (например при переключении между эмулятором и кабелем USB)
+    // Пробуем альтернативные URL с коротким таймаутом (1 сек), чтобы интерфейс не зависал
     for (const url of CANDIDATE_URLS) {
       if (url === workingBaseUrl) continue;
       try {
@@ -52,7 +52,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
             ...options.headers,
           },
           ...options,
-        });
+        }, 1000);
         if (res.ok) {
           workingBaseUrl = url;
           isServerReachable = true;
@@ -213,9 +213,10 @@ export const InboxAPI = {
 // 2. Задачи
 export const TasksAPI = {
   getAll: async (timeframe?: string) => {
+    const isFiltered = timeframe && timeframe !== 'all';
     try {
-      const data = await request(`/tasks${timeframe ? `?timeframe=${timeframe}` : ''}`);
-      if (timeframe) {
+      const data = await request(`/tasks${isFiltered ? `?timeframe=${timeframe}` : ''}`);
+      if (isFiltered) {
         const allLocal = await LocalStorage.getTasks();
         const otherTasks = allLocal.filter((t: any) => t.timeframe !== timeframe);
         await LocalStorage.setTasks([...otherTasks, ...data]);
