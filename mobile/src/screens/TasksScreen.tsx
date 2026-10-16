@@ -15,6 +15,7 @@ export function TasksScreen() {
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     loadTasks();
@@ -33,13 +34,17 @@ export function TasksScreen() {
   };
 
   const handleAddTask = async () => {
-    if (!newTitle.trim()) return;
+    const title = newTitle.trim();
+    if (!title || submitting) return;
+    setSubmitting(true);
+    setNewTitle('');
     try {
-      await TasksAPI.create(newTitle.trim(), activeTab);
-      setNewTitle('');
+      await TasksAPI.create(title, activeTab);
       await loadTasks();
     } catch (e) {
       console.warn('Error creating task:', e);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -108,8 +113,13 @@ export function TasksScreen() {
           value={newTitle}
           onChangeText={setNewTitle}
           onSubmitEditing={handleAddTask}
+          editable={!submitting}
         />
-        <TouchableOpacity style={styles.addBtn} onPress={handleAddTask}>
+        <TouchableOpacity
+          style={[styles.addBtn, (submitting || !newTitle.trim()) && { opacity: 0.5 }]}
+          onPress={handleAddTask}
+          disabled={submitting || !newTitle.trim()}
+        >
           <Text style={styles.addBtnText}>+ Добавить</Text>
         </TouchableOpacity>
       </View>

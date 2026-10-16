@@ -11,8 +11,15 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
 
   // 1. Обработка кликов по элементам виджетов
   if (widgetAction === 'WIDGET_CLICK' && clickAction) {
+    // Переключение вкладок (Все / Сегодня / Нераспределенные / Покупки)
+    if (clickAction === 'SELECT_TAB') {
+      const tab = props.clickActionData?.tab as string;
+      if (tab) {
+        await LocalStorage.setWidgetTab(tab, widgetInfo.widgetName);
+      }
+    }
     // Вычёркивание/отметка задачи
-    if (clickAction === 'TOGGLE_TASK' || clickAction.startsWith('TOGGLE_TASK_')) {
+    else if (clickAction === 'TOGGLE_TASK' || clickAction.startsWith('TOGGLE_TASK_')) {
       const taskId =
         (props.clickActionData?.taskId as number) ??
         (clickAction.startsWith('TOGGLE_TASK_')
@@ -60,25 +67,66 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       break;
     }
 
-    case 'TodayTasksWidget': {
+    case 'TodayTasksWidget':
+    case 'ShoppingListWidget': {
       let tasks: any[] = [];
+      let unallocated: any[] = [];
+      let shopping: any[] = [];
+
+      // Загрузка дел на сегодня
       try {
         tasks = await TasksAPI.getAll('today');
       } catch {
         tasks = await LocalStorage.getTasks('today');
       }
-      renderWidget(<TodayTasksWidget tasks={tasks} />);
-      break;
-    }
 
-    case 'ShoppingListWidget': {
-      let items: any[] = [];
+      // Загрузка нераспределенных дел (буфер входящих + дела "скоро")
       try {
-        items = await ShoppingAPI.getAll(false);
+        const inbox = await InboxAPI.getAll(true);
+        const soon = await TasksAPI.getAll('soon');
+        unallocated = [
+          ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
+          ...soon.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            isInbox: false,
+            is_completed: t.is_completed,
+          })),
+        ];
       } catch {
-        items = await LocalStorage.getShopping(false);
+        const inbox = await LocalStorage.getInbox(true);
+        const allLocal = await LocalStorage.getTasks();
+        const soon = allLocal.filter((t: any) => t.timeframe === 'soon');
+        unallocated = [
+          ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
+          ...soon.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            isInbox: false,
+            is_completed: t.is_completed,
+          })),
+        ];
       }
-      renderWidget(<ShoppingListWidget items={items} />);
+
+      // Загрузка списка покупок
+      try {
+        shopping = await ShoppingAPI.getAll(false);
+      } catch {
+        shopping = await LocalStorage.getShopping(false);
+      }
+
+      const defaultTab = widgetInfo.widgetName === 'ShoppingListWidget' ? 'shopping' : 'all';
+      const storedTab = await LocalStorage.getWidgetTab(widgetInfo.widgetName);
+      const activeTab = storedTab || defaultTab;
+
+      renderWidget(
+        <TodayTasksWidget
+          activeTab={activeTab}
+          tasks={tasks}
+          unallocated={unallocated}
+          shoppingItems={shopping}
+        />
+      );
       break;
     }
 

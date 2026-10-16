@@ -22,12 +22,15 @@ export function InboxScreen() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const isSavingVoiceRef = React.useRef(false);
+  const isAddingTextRef = React.useRef(false);
 
   useEffect(() => {
     loadInbox();
 
     Voice.onSpeechStart = () => {
       setIsRecording(true);
+      isSavingVoiceRef.current = false;
     };
 
     Voice.onSpeechEnd = () => {
@@ -96,7 +99,8 @@ export function InboxScreen() {
   };
 
   const onSpeechResults = async (e: any) => {
-    if (e.value && e.value[0]) {
+    if (e.value && e.value[0] && !isSavingVoiceRef.current) {
+      isSavingVoiceRef.current = true;
       const phrase = e.value[0];
       setIsRecording(false);
       try {
@@ -104,6 +108,10 @@ export function InboxScreen() {
         await loadInbox();
       } catch (err) {
         console.warn('Error saving voice note:', err);
+      } finally {
+        setTimeout(() => {
+          isSavingVoiceRef.current = false;
+        }, 1000);
       }
     }
   };
@@ -136,13 +144,17 @@ export function InboxScreen() {
   };
 
   const handleManualAdd = async () => {
-    if (!inputText.trim()) return;
+    const text = inputText.trim();
+    if (!text || isAddingTextRef.current) return;
+    isAddingTextRef.current = true;
+    setInputText('');
     try {
-      await InboxAPI.add(inputText.trim(), 'text');
-      setInputText('');
+      await InboxAPI.add(text, 'text');
       await loadInbox();
     } catch (e) {
       console.warn('Add text error:', e);
+    } finally {
+      isAddingTextRef.current = false;
     }
   };
 

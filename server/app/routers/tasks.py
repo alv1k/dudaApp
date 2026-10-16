@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -22,6 +23,16 @@ def get_tasks(
 
 @router.post("", response_model=TaskResponse)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
+    # Защита от дублирования: если такое же дело создано менее 2 секунд назад, возвращаем его
+    recent = (
+        db.query(Task)
+        .filter(Task.title == payload.title, Task.timeframe == payload.timeframe)
+        .order_by(Task.created_at.desc())
+        .first()
+    )
+    if recent and (datetime.utcnow() - recent.created_at).total_seconds() < 2:
+        return recent
+
     task = Task(**payload.model_dump())
     db.add(task)
     db.commit()
