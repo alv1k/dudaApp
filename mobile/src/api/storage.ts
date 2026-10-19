@@ -34,27 +34,194 @@ const INITIAL_PANTRY = [
 ];
 
 const INITIAL_RECIPES = [
+  // 1. Напитки (drinks)
+  {
+    id: 101,
+    title: 'Облепиховый чай с медом',
+    description: 'Согревающий витаминный напиток с приятной кислинкой',
+    category: 'drinks',
+    prep_time_minutes: 10,
+    is_favorite: false,
+    ingredients: [
+      { id: 1, name: 'Облепиха', quantity: 50, unit: 'г' },
+      { id: 2, name: 'Мед', quantity: 30, unit: 'г' },
+      { id: 3, name: 'Чай черный', quantity: 10, unit: 'г' },
+    ],
+  },
+  {
+    id: 102,
+    title: 'Домашний ягодный морс',
+    description: 'Освежающий морс из лесных ягод',
+    category: 'drinks',
+    prep_time_minutes: 15,
+    is_favorite: false,
+    ingredients: [
+      { id: 4, name: 'Ягоды', quantity: 200, unit: 'г' },
+      { id: 5, name: 'Сахар', quantity: 50, unit: 'г' },
+    ],
+  },
+  {
+    id: 103,
+    title: 'Лимонад с мятой',
+    description: 'Классический домашний цитрусовый лимонад',
+    category: 'drinks',
+    prep_time_minutes: 10,
+    is_favorite: false,
+    ingredients: [
+      { id: 6, name: 'Лимон', quantity: 1, unit: 'шт' },
+      { id: 7, name: 'Сахар', quantity: 60, unit: 'г' },
+      { id: 8, name: 'Мята', quantity: 10, unit: 'г' },
+    ],
+  },
+  {
+    id: 104,
+    title: 'Какао на молоке',
+    description: 'Нежное сливочное какао с шоколадным вкусом',
+    category: 'drinks',
+    prep_time_minutes: 7,
+    is_favorite: false,
+    ingredients: [
+      { id: 9, name: 'Молоко', quantity: 400, unit: 'мл' },
+      { id: 10, name: 'Сахар', quantity: 20, unit: 'г' },
+    ],
+  },
+
+  // 2. Супы (soup)
+  {
+    id: 201,
+    title: 'Домашний борщ со сметаной',
+    description: 'Наваристый традиционный борщ на мясном бульоне',
+    category: 'soup',
+    prep_time_minutes: 50,
+    is_favorite: false,
+    ingredients: [
+      { id: 11, name: 'Фарш домашний', quantity: 300, unit: 'г' },
+      { id: 12, name: 'Картофель', quantity: 300, unit: 'г' },
+      { id: 13, name: 'Сметана', quantity: 50, unit: 'г' },
+      { id: 14, name: 'Масло сливочное', quantity: 20, unit: 'г' },
+    ],
+  },
+  {
+    id: 202,
+    title: 'Куриный суп с вермишелью',
+    description: 'Легкий прозрачный бульон с нежными макаронами',
+    category: 'soup',
+    prep_time_minutes: 30,
+    is_favorite: false,
+    ingredients: [
+      { id: 15, name: 'Куриное филе', quantity: 300, unit: 'г' },
+      { id: 16, name: 'Макароны твердых сортов', quantity: 100, unit: 'г' },
+      { id: 17, name: 'Масло сливочное', quantity: 20, unit: 'г' },
+    ],
+  },
+  {
+    id: 203,
+    title: 'Сырный крем-суп',
+    description: 'Бархатистый сырный суп с сухариками',
+    category: 'soup',
+    prep_time_minutes: 25,
+    is_favorite: false,
+    ingredients: [
+      { id: 18, name: 'Сыр', quantity: 150, unit: 'г' },
+      { id: 19, name: 'Молоко', quantity: 150, unit: 'мл' },
+      { id: 20, name: 'Масло сливочное', quantity: 20, unit: 'г' },
+    ],
+  },
+
+  // 3. Вторые блюда (main)
   {
     id: 1,
     title: 'Паста с говяжьим фаршем',
     description: 'Быстрый сытный ужин за 20 минут',
+    category: 'main',
     prep_time_minutes: 20,
-    can_cook: false,
+    is_favorite: true,
     ingredients: [
-      { name: 'Макароны твердых сортов', quantity: 300, unit: 'г' },
-      { name: 'Фарш домашний', quantity: 400, unit: 'г' },
-      { name: 'Масло сливочное', quantity: 30, unit: 'г' },
+      { id: 21, name: 'Макароны твердых сортов', quantity: 300, unit: 'г' },
+      { id: 22, name: 'Фарш домашний', quantity: 400, unit: 'г' },
+      { id: 23, name: 'Масло сливочное', quantity: 30, unit: 'г' },
     ],
   },
   {
     id: 2,
     title: 'Отварной рис с маслом',
-    description: 'Базовый гарнир',
+    description: 'Базовый идеальный гарнир',
+    category: 'main',
     prep_time_minutes: 15,
-    can_cook: true,
+    is_favorite: false,
     ingredients: [
-      { name: 'Рис жасмин', quantity: 200, unit: 'г' },
-      { name: 'Масло сливочное', quantity: 20, unit: 'г' },
+      { id: 24, name: 'Рис жасмин', quantity: 200, unit: 'г' },
+      { id: 25, name: 'Масло сливочное', quantity: 20, unit: 'г' },
+    ],
+  },
+  {
+    id: 301,
+    title: 'Домашний плов с мясом',
+    description: 'Ароматный рис с фаршем и восточными специями',
+    category: 'main',
+    prep_time_minutes: 45,
+    is_favorite: false,
+    ingredients: [
+      { id: 26, name: 'Рис жасмин', quantity: 350, unit: 'г' },
+      { id: 27, name: 'Фарш домашний', quantity: 350, unit: 'г' },
+      { id: 28, name: 'Масло сливочное', quantity: 30, unit: 'г' },
+    ],
+  },
+
+  // 4. Соусы (sauce)
+  {
+    id: 401,
+    title: 'Сливочно-чесночный соус',
+    description: 'Пикантный соус для пасты, мяса и гарниров',
+    category: 'sauce',
+    prep_time_minutes: 10,
+    is_favorite: false,
+    ingredients: [
+      { id: 29, name: 'Сметана', quantity: 150, unit: 'г' },
+      { id: 30, name: 'Чеснок', quantity: 15, unit: 'г' },
+      { id: 31, name: 'Масло сливочное', quantity: 20, unit: 'г' },
+    ],
+  },
+  {
+    id: 402,
+    title: 'Томатный соус для пасты',
+    description: 'Пряный домашний соус с базиликом',
+    category: 'sauce',
+    prep_time_minutes: 12,
+    is_favorite: false,
+    ingredients: [
+      { id: 32, name: 'Томатная паста', quantity: 120, unit: 'г' },
+      { id: 33, name: 'Сахар', quantity: 10, unit: 'г' },
+      { id: 34, name: 'Масло сливочное', quantity: 15, unit: 'г' },
+    ],
+  },
+
+  // 5. Десерты (dessert)
+  {
+    id: 501,
+    title: 'Пышные сырники со сметаной',
+    description: 'Золотистые творожные сырники с хрустящей корочкой',
+    category: 'dessert',
+    prep_time_minutes: 20,
+    is_favorite: false,
+    ingredients: [
+      { id: 35, name: 'Творог', quantity: 350, unit: 'г' },
+      { id: 36, name: 'Сахар', quantity: 40, unit: 'г' },
+      { id: 37, name: 'Масло сливочное', quantity: 25, unit: 'г' },
+      { id: 38, name: 'Сметана', quantity: 50, unit: 'г' },
+    ],
+  },
+  {
+    id: 502,
+    title: 'Классические тонкие блинчики',
+    description: 'Традиционные русские блины к чаю',
+    category: 'dessert',
+    prep_time_minutes: 25,
+    is_favorite: false,
+    ingredients: [
+      { id: 39, name: 'Молоко', quantity: 500, unit: 'мл' },
+      { id: 40, name: 'Сахар', quantity: 30, unit: 'г' },
+      { id: 41, name: 'Масло сливочное', quantity: 30, unit: 'г' },
     ],
   },
 ];
@@ -92,7 +259,22 @@ export const LocalStorage = {
 
   async setTasks(tasks: any[]) {
     try {
-      await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(tasks));
+      const seenIds = new Set<any>();
+      const seenTitles = new Set<string>();
+      const unique = (tasks || []).filter((item: any) => {
+        if (!item) return false;
+        if (item.id !== undefined && item.id !== null) {
+          if (seenIds.has(item.id)) return false;
+          seenIds.add(item.id);
+        }
+        const cleanTitle = (item.title || '').trim().toLowerCase();
+        if (cleanTitle) {
+          if (seenTitles.has(cleanTitle)) return false;
+          seenTitles.add(cleanTitle);
+        }
+        return true;
+      });
+      await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(unique));
     } catch (e) {
       console.warn('LocalStorage.setTasks error:', e);
     }
@@ -148,11 +330,11 @@ export const LocalStorage = {
   async getPantry(category?: string) {
     try {
       const raw = await AsyncStorage.getItem(KEYS.PANTRY);
-      if (!raw) {
+      let all = raw ? JSON.parse(raw) : INITIAL_PANTRY;
+      if (!raw || !Array.isArray(all) || all.length === 0) {
+        all = [...INITIAL_PANTRY];
         await AsyncStorage.setItem(KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY));
-        return category ? INITIAL_PANTRY.filter((p) => p.category === category) : INITIAL_PANTRY;
       }
-      const all = JSON.parse(raw);
       return category ? all.filter((p: any) => p.category === category) : all;
     } catch {
       return INITIAL_PANTRY;
@@ -168,15 +350,69 @@ export const LocalStorage = {
   },
 
   // 5. Recipes
-  async getRecipes(canCookOnly = false) {
+  async getRecipes(params?: { category?: string; canCookOnly?: boolean; favoriteOnly?: boolean; maxMissing?: number } | boolean) {
     try {
       const raw = await AsyncStorage.getItem(KEYS.RECIPES);
-      if (!raw) {
+      let all = raw ? JSON.parse(raw) : INITIAL_RECIPES;
+      if (!raw || !Array.isArray(all) || all.length === 0 || all.length < INITIAL_RECIPES.length) {
+        all = [...INITIAL_RECIPES];
         await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify(INITIAL_RECIPES));
-        return canCookOnly ? INITIAL_RECIPES.filter((r) => r.can_cook) : INITIAL_RECIPES;
       }
-      const all = JSON.parse(raw);
-      return canCookOnly ? all.filter((r: any) => r.can_cook) : all;
+
+      // Загружаем продукты кладовой для расчета наличия ингредиентов
+      const pantry = await this.getPantry();
+
+      // Обогащаем рецепты расчетными данными
+      const enriched = all.map((r: any) => {
+        const available: string[] = [];
+        const missing: string[] = [];
+        for (const ing of r.ingredients || []) {
+          const ingClean = (ing.name || '').trim().toLowerCase();
+          const pMatch = pantry.find((p: any) => {
+            const pClean = (p.name || '').trim().toLowerCase();
+            return pClean.includes(ingClean) || ingClean.includes(pClean);
+          });
+          if (pMatch && pMatch.quantity >= (ing.quantity || 0)) {
+            available.push(`${ing.name} (${ing.quantity} ${ing.unit})`);
+          } else {
+            missing.push(`${ing.name} (${ing.quantity} ${ing.unit})`);
+          }
+        }
+        return {
+          ...r,
+          can_cook: missing.length === 0,
+          missing_ingredients_count: missing.length,
+          missing_ingredients: missing,
+          available_ingredients: available,
+        };
+      });
+
+      // Фильтрация
+      let filtered = enriched;
+      if (typeof params === 'boolean') {
+        if (params) filtered = filtered.filter((r: any) => r.can_cook);
+      } else if (params) {
+        if (params.category && params.category !== 'all') {
+          filtered = filtered.filter((r: any) => r.category === params.category);
+        }
+        if (params.canCookOnly) {
+          filtered = filtered.filter((r: any) => r.can_cook);
+        }
+        if (params.favoriteOnly) {
+          filtered = filtered.filter((r: any) => !!r.is_favorite);
+        }
+        if (params.maxMissing !== undefined) {
+          filtered = filtered.filter((r: any) => r.missing_ingredients_count <= params.maxMissing!);
+        }
+      }
+
+      filtered.sort((a: any, b: any) => {
+        if (!!b.is_favorite !== !!a.is_favorite) return (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0);
+        if (b.can_cook !== a.can_cook) return (b.can_cook ? 1 : 0) - (a.can_cook ? 1 : 0);
+        return a.missing_ingredients_count - b.missing_ingredients_count;
+      });
+
+      return filtered;
     } catch {
       return INITIAL_RECIPES;
     }

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { TasksAPI } from '../api/client';
+import { updateAppWidgets } from '../api/widgetSync';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
@@ -27,15 +28,38 @@ export function TasksScreen() {
     try {
       setLoading(true);
       const data = await TasksAPI.getAll(activeTab);
-      // Исключение дубликатов по ID и по (название + категория + статус)
-      const seen = new Set<string>();
-      const unique = data.filter((item: any) => {
-        const key = `${(item.title || '').trim().toLowerCase()}_${item.timeframe}_${item.is_completed}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
+
+      // Сортировка: сначала активные (незавершенные), затем новые
+      const sorted = [...(data || [])].sort((a: any, b: any) => {
+        const aComp = a.is_completed ? 1 : 0;
+        const bComp = b.is_completed ? 1 : 0;
+        if (aComp !== bComp) return aComp - bComp;
+        return (b.id || 0) - (a.id || 0);
+      });
+
+      // Исключение дубликатов по ID и по нормализованному названию
+      const seenIds = new Set<any>();
+      const seenTitles = new Set<string>();
+
+      const unique = sorted.filter((item: any) => {
+        if (!item) return false;
+
+        if (item.id !== undefined && item.id !== null) {
+          if (seenIds.has(item.id)) return false;
+          seenIds.add(item.id);
+        }
+
+        const cleanTitle = (item.title || '').trim().toLowerCase();
+        if (cleanTitle) {
+          if (seenTitles.has(cleanTitle)) return false;
+          seenTitles.add(cleanTitle);
+        }
+
         return true;
       });
+
       setTasks(unique);
+      updateAppWidgets();
     } catch (e) {
       console.warn('Error loading tasks:', e);
     } finally {

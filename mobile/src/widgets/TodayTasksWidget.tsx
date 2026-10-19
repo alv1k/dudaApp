@@ -29,365 +29,242 @@ export interface CombinedWidgetProps {
   tasks?: TaskItem[];
   unallocated?: UnallocatedItem[];
   shoppingItems?: ShoppingItem[];
-  items?: ShoppingItem[]; // Совместимость с предыдущим ShoppingListWidgetProps
+  items?: ShoppingItem[]; // Совместимость
 }
 
 /**
- * Единый объединенный виджет рабочего стола Android:
+ * Единый компактный виджет рабочего стола Android:
  * Отображает:
- * 1. Дела на сегодня (с интерактивной отметкой выполнения)
- * 2. Нераспределенные таски и записи из буфера (с быстрым переходом к распределению)
- * 3. Список покупок (с интерактивным вычеркиванием)
- * Поддерживает интерактивное переключение вкладок прямо с виджета (Все / Сегодня / Нераспред. / Покупки)
+ * 1. Дела на сегодня (мелкий чёткий шрифт, интерактивные чекбоксы)
+ * 2. Нераспределенные записи из буфера входящих
+ * 3. Список покупок
  */
 export function TodayTasksWidget({
-  activeTab = 'today',
+  activeTab = 'all',
   tasks = [],
   unallocated = [],
   shoppingItems = [],
   items = [],
 }: CombinedWidgetProps) {
-  // Поддержка переданного списка покупок через shoppingItems или items
   const actualShopping = shoppingItems.length > 0 ? shoppingItems : items;
-  const uncompletedTasks = tasks.filter((t) => !t.is_completed);
-  const uncompletedShopping = actualShopping.filter((s) => !s.is_bought);
+
+  // 1. Дедупликация задач по ID и названию
+  const seenTaskTitles = new Set<string>();
+  const seenTaskIds = new Set<number>();
+  const uniqueTasks = tasks.filter((t) => {
+    if (!t || !t.title) return false;
+    if (seenTaskIds.has(t.id)) return false;
+    seenTaskIds.add(t.id);
+    const clean = t.title.trim().toLowerCase();
+    if (seenTaskTitles.has(clean)) return false;
+    seenTaskTitles.add(clean);
+    return true;
+  });
+
+  // 2. Дедупликация нераспределенных
+  const seenUnallocTitles = new Set<string>();
+  const uniqueUnallocated = unallocated.filter((u) => {
+    if (!u || !u.title) return false;
+    const clean = u.title.trim().toLowerCase();
+    if (seenUnallocTitles.has(clean)) return false;
+    seenUnallocTitles.add(clean);
+    return true;
+  });
+
+  // 3. Дедупликация списка покупок
+  const seenShopNames = new Set<string>();
+  const uniqueShopping = actualShopping.filter((s) => {
+    if (!s || !s.name || s.is_bought) return false;
+    const clean = s.name.trim().toLowerCase();
+    if (seenShopNames.has(clean)) return false;
+    seenShopNames.add(clean);
+    return true;
+  });
+
+  // Сортировка задач: сначала невыполненные
+  const sortedTasks = [...uniqueTasks].sort(
+    (a, b) => (a.is_completed ? 1 : 0) - (b.is_completed ? 1 : 0)
+  );
+  const uncompletedTasksCount = uniqueTasks.filter((t) => !t.is_completed).length;
 
   return (
     <FlexWidget
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: '#0F172A',
-        borderRadius: 5,
-        padding: 6,
-        flexDirection: 'column',
+        paddingHorizontal: 6,
+        paddingVertical: 6,
       }}
     >
-      {/* 1. Навигационные вкладки: Все / Сегодня / Нераспред. / Покупки */}
       <FlexWidget
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 8,
+          height: 'match_parent',
+          width: 'match_parent',
           backgroundColor: '#0B0F19',
-          borderRadius: 5,
-          padding: 3,
+          borderRadius: 3,
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: '#334155',
+          padding: 5,
+          flexDirection: 'column',
         }}
       >
-        {/* Вкладка 1: Все */}
+        {/* Верхняя компактная панель: заголовок и счетчики-переключатели */}
         <FlexWidget
-          clickAction="SELECT_TAB"
-          clickActionData={{ tab: 'all' }}
           style={{
-            flex: 1,
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: activeTab === 'all' ? '#3B82F6' : '#00000000',
-            borderRadius: 5,
-            paddingVertical: 5,
-            marginHorizontal: 1,
+            justifyContent: 'space-between',
+            paddingBottom: 4,
+            marginBottom: 4,
+            borderBottomWidth: 1,
+            borderBottomColor: '#1E293B',
           }}
         >
-          <TextWidget
-            text="📌 Все"
-            style={{
-              fontSize: 12,
-              fontWeight: 'bold',
-              color: activeTab === 'all' ? '#FFFFFF' : '#94A3B8',
-            }}
-          />
-        </FlexWidget>
-
-        {/* Вкладка 2: Сегодня */}
-        <FlexWidget
-          clickAction="SELECT_TAB"
-          clickActionData={{ tab: 'today' }}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: activeTab === 'today' ? '#3B82F6' : '#00000000',
-            borderRadius: 5,
-            paddingVertical: 5,
-            marginHorizontal: 1,
-          }}
-        >
-          <TextWidget
-            text={`📅 (${uncompletedTasks.length})`}
-            style={{
-              fontSize: 12,
-              fontWeight: 'bold',
-              color: activeTab === 'today' ? '#FFFFFF' : '#94A3B8',
-            }}
-          />
-        </FlexWidget>
-
-        {/* Вкладка 3: Нераспределенные */}
-        <FlexWidget
-          clickAction="SELECT_TAB"
-          clickActionData={{ tab: 'unallocated' }}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: activeTab === 'unallocated' ? '#F59E0B' : '#00000000',
-            borderRadius: 5,
-            paddingVertical: 5,
-            marginHorizontal: 1,
-          }}
-        >
-          <TextWidget
-            text={`📥 (${unallocated.length})`}
-            style={{
-              fontSize: 12,
-              fontWeight: 'bold',
-              color: activeTab === 'unallocated' ? '#FFFFFF' : '#94A3B8',
-            }}
-          />
-        </FlexWidget>
-
-        {/* Вкладка 4: Покупки */}
-        <FlexWidget
-          clickAction="SELECT_TAB"
-          clickActionData={{ tab: 'shopping' }}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: activeTab === 'shopping' ? '#10B981' : '#00000000',
-            borderRadius: 5,
-            paddingVertical: 5,
-            marginHorizontal: 1,
-          }}
-        >
-          <TextWidget
-            text={`🛒 (${uncompletedShopping.length})`}
-            style={{
-              fontSize: 12,
-              fontWeight: 'bold',
-              color: activeTab === 'shopping' ? '#FFFFFF' : '#94A3B8',
-            }}
-          />
-        </FlexWidget>
-      </FlexWidget>
-
-      {/* 2. Контентная область в зависимости от активной вкладки */}
-
-      {/* РЕЖИМ 1: "ВСЕ" (Сводный виджет по 3 секциям) */}
-      {activeTab === 'all' && (
-        <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-          {/* Секция: Дела на сегодня */}
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://tasks' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 4,
-            }}
-          >
-            <TextWidget
-              text="📅 СЕГОДНЯ"
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#60A5FA' }}
-            />
-            <TextWidget text="Все ➔" style={{ fontSize: 10, color: '#93C5FD' }} />
-          </FlexWidget>
-          {tasks.slice(0, 10).map((t) => (
-            <FlexWidget
-              key={`task-${t.id}`}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#1E293B',
-                borderRadius: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 3,
-                marginBottom: 3,
-              }}
-            >
-              <FlexWidget
-                clickAction="TOGGLE_TASK"
-                clickActionData={{ taskId: t.id }}
-                style={{ marginRight: 6 }}
-              >
-                <TextWidget text={t.is_completed ? '✅' : '⬜'} style={{ fontSize: 11 }} />
-              </FlexWidget>
-              <FlexWidget
-                clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://tasks' }}
-                style={{ flex: 1 }}
-              >
-                <TextWidget
-                  text={t.title}
-                  style={{
-                    fontSize: 10,
-                    color: t.is_completed ? '#64748B' : '#F1F5F9',
-                  }}
-                />
-              </FlexWidget>
-            </FlexWidget>
-          ))}
-          {tasks.length === 0 && (
+          {activeTab === 'all' ? (
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'lifepantry://tasks' }}
-            >
-              <TextWidget text="Дел на сегодня нет" style={{ fontSize: 10, color: '#64748B', marginBottom: 4 }} />
-            </FlexWidget>
-          )}
-
-          {/* Секция: Нераспределенные таски и записи */}
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://inbox' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 4,
-              marginBottom: 4,
-            }}
-          >
-            <TextWidget
-              text="📥 НЕРАСПРЕДЕЛЕННЫЕ"
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#FBBF24' }}
-            />
-            <TextWidget text="Буфер ➔" style={{ fontSize: 10, color: '#FDE68A' }} />
-          </FlexWidget>
-          {unallocated.slice(0, 2).map((u) => (
-            <FlexWidget
-              key={`unallocated-${u.id}`}
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://inbox' }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#1E293B',
-                borderRadius: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 3,
-                marginBottom: 3,
-              }}
-            >
-              <TextWidget text={u.isInbox ? '📥 ' : '⏳ '} style={{ fontSize: 11, marginRight: 6 }} />
-              <TextWidget
-                text={u.title}
-                style={{
-                  fontSize: 10,
-                  color: '#FEF08A',
-                }}
-              />
-            </FlexWidget>
-          ))}
-          {unallocated.length === 0 && (
-            <TextWidget text="Все записи распределены" style={{ fontSize: 10, color: '#64748B', marginBottom: 4 }} />
-          )}
-
-          {/* Секция: Покупки */}
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://shopping' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 4,
-              marginBottom: 4,
-            }}
-          >
-            <TextWidget
-              text="🛒 ПОКУПКИ"
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#34D399' }}
-            />
-            <TextWidget text="Список ➔" style={{ fontSize: 10, color: '#A7F3D0' }} />
-          </FlexWidget>
-          {actualShopping.filter((s) => !s.is_bought).slice(0, 2).map((item) => (
-            <FlexWidget
-              key={`shop-${item.id}`}
-              clickAction="TOGGLE_SHOPPING"
-              clickActionData={{ itemId: item.id }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#1E293B',
-                borderRadius: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 3,
-                marginBottom: 3,
-              }}
-            >
-              <TextWidget text="🔘" style={{ fontSize: 11, marginRight: 6 }} />
-              <TextWidget
-                text={`${item.name} (${item.quantity} ${item.unit})`}
-                style={{
-                  fontSize: 10,
-                  color: '#F1F5F9',
-                }}
-              />
-            </FlexWidget>
-          ))}
-          {actualShopping.filter((s) => !s.is_bought).length === 0 && (
-            <TextWidget text="Список покупок пуст" style={{ fontSize: 10, color: '#64748B' }} />
-          )}
-        </FlexWidget>
-      )}
-
-      {/* РЕЖИМ 2: "СЕГОДНЯ" (все задачи на сегодня мелким шрифтом) */}
-      {activeTab === 'today' && (
-        <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://tasks' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 6,
-            }}
-          >
-            <TextWidget
-              text={`📅 Дела на сегодня (${uncompletedTasks.length})`}
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#F8FAFC' }}
-            />
-            <TextWidget
-              text="Все задачи ➔"
-              style={{ fontSize: 10, color: '#60A5FA' }}
-            />
-          </FlexWidget>
-
-          {tasks.length === 0 ? (
-            <FlexWidget
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://tasks' }}
-              style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 12 }}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
             >
               <TextWidget
-                text="🎉 Все дела на сегодня выполнены!"
-                style={{ fontSize: 10, color: '#64748B' }}
+                text="Duda"
+                style={{ fontSize: 10, fontWeight: 'bold', color: '#F8FAFC' }}
               />
             </FlexWidget>
           ) : (
-            tasks.slice(0, 15).map((t) => (
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'all' }}
+              style={{
+                backgroundColor: '#2563EB',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: 5,
+                paddingVertical: 2,
+              }}
+            >
+              <TextWidget
+                text="← Все"
+                style={{ fontSize: 9, fontWeight: 'bold', color: '#FFFFFF' }}
+              />
+            </FlexWidget>
+          )}
+
+          {/* Быстрые фильтры-счетчики */}
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'today' }}
+              style={{
+                backgroundColor: activeTab === 'today' ? '#1E3A8A' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: 4,
+                paddingVertical: 1.5,
+                marginLeft: 2,
+              }}
+            >
+              <TextWidget
+                text={`📅 ${uncompletedTasksCount}`}
+                style={{
+                  fontSize: 8.5,
+                  color: activeTab === 'today' ? '#60A5FA' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'unallocated' }}
+              style={{
+                backgroundColor: activeTab === 'unallocated' ? '#78350F' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: 4,
+                paddingVertical: 1.5,
+                marginLeft: 3,
+              }}
+            >
+              <TextWidget
+                text={`📥 ${uniqueUnallocated.length}`}
+                style={{
+                  fontSize: 8.5,
+                  color: activeTab === 'unallocated' ? '#FBBF24' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'shopping' }}
+              style={{
+                backgroundColor: activeTab === 'shopping' ? '#064E3B' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: 4,
+                paddingVertical: 1.5,
+                marginLeft: 3,
+              }}
+            >
+              <TextWidget
+                text={`🛒 ${uniqueShopping.length}`}
+                style={{
+                  fontSize: 8.5,
+                  color: activeTab === 'shopping' ? '#34D399' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+          </FlexWidget>
+        </FlexWidget>
+
+        {/* 2. Контентная область */}
+
+        {/* РЕЖИМ 1: "ВСЕ" — Сводный виджет по 3 секциям: Сегодня, Нераспределенные, Покупки */}
+        {activeTab === 'all' && (
+          <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+            {/* Секция: Сегодня */}
+            <FlexWidget
+              clickAction="OPEN_URI"
+              clickActionData={{ uri: 'lifepantry://tasks' }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: 2,
+              }}
+            >
+              <TextWidget
+                text={`📅 СЕГОДНЯ (${uncompletedTasksCount})`}
+                style={{ fontSize: 9, fontWeight: 'bold', color: '#60A5FA' }}
+              />
+            </FlexWidget>
+
+            {sortedTasks.slice(0, 4).map((t) => (
               <FlexWidget
-                key={`today-${t.id}`}
+                key={`task-${t.id}`}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B',
-                  borderRadius: 5,
-                  paddingHorizontal: 6,
-                  paddingVertical: 3,
-                  marginBottom: 3,
+                  backgroundColor: '#1E293B50',
+                  borderRadius: 3,
+                  overflow: 'hidden',
+                  paddingHorizontal: 4,
+                  paddingVertical: 1.5,
+                  marginBottom: 2,
                 }}
               >
                 <FlexWidget
                   clickAction="TOGGLE_TASK"
                   clickActionData={{ taskId: t.id }}
-                  style={{ marginRight: 6 }}
+                  style={{ marginRight: 4 }}
                 >
-                  <TextWidget text={t.is_completed ? '✅' : '⬜'} style={{ fontSize: 11 }} />
+                  <TextWidget
+                    text={t.is_completed ? '✅' : '⬜'}
+                    style={{ fontSize: 9 }}
+                  />
                 </FlexWidget>
                 <FlexWidget
                   clickAction="OPEN_URI"
@@ -397,145 +274,333 @@ export function TodayTasksWidget({
                   <TextWidget
                     text={t.title}
                     style={{
-                      fontSize: 10,
-                      color: t.is_completed ? '#64748B' : '#E2E8F0',
+                      fontSize: 9,
+                      color: t.is_completed ? '#64748B' : '#F1F5F9',
                     }}
                   />
                 </FlexWidget>
               </FlexWidget>
-            ))
-          )}
-        </FlexWidget>
-      )}
+            ))}
+            {sortedTasks.length === 0 && (
+              <FlexWidget
+                clickAction="OPEN_URI"
+                clickActionData={{ uri: 'lifepantry://tasks' }}
+                style={{ marginBottom: 2 }}
+              >
+                <TextWidget
+                  text="• Дел на сегодня нет"
+                  style={{ fontSize: 8.5, color: '#64748B' }}
+                />
+              </FlexWidget>
+            )}
 
-      {/* РЕЖИМ 3: "НЕРАСПРЕДЕЛЕННЫЕ" */}
-      {activeTab === 'unallocated' && (
-        <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://inbox' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 6,
-            }}
-          >
-            <TextWidget
-              text={`📥 Нераспределенные (${unallocated.length})`}
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#F8FAFC' }}
-            />
-            <TextWidget
-              text="В буфер ➔"
-              style={{ fontSize: 10, color: '#F59E0B' }}
-            />
-          </FlexWidget>
-
-          {unallocated.length === 0 ? (
+            {/* Секция: Нераспределенные */}
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'lifepantry://inbox' }}
-              style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginTop: 3,
+                marginBottom: 2,
+              }}
             >
               <TextWidget
-                text="✨ Все записи и мысли распределены!"
-                style={{ fontSize: 10, color: '#64748B' }}
+                text={`📥 НЕРАСПРЕДЕЛЕННЫЕ (${uniqueUnallocated.length})`}
+                style={{ fontSize: 9, fontWeight: 'bold', color: '#FBBF24' }}
               />
             </FlexWidget>
-          ) : (
-            unallocated.slice(0, 5).map((u) => (
+
+            {uniqueUnallocated.slice(0, 3).map((u) => (
               <FlexWidget
-                key={`unalloc-${u.id}`}
+                key={`unallocated-${u.id}`}
                 clickAction="OPEN_URI"
                 clickActionData={{ uri: 'lifepantry://inbox' }}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B',
-                  borderRadius: 5,
-                  padding: 8,
-                  marginBottom: 5,
+                  backgroundColor: '#1E293B50',
+                  borderRadius: 3,
+                  overflow: 'hidden',
+                  paddingHorizontal: 4,
+                  paddingVertical: 1.5,
+                  marginBottom: 2,
                 }}
               >
-                <TextWidget text={u.isInbox ? '📥 ' : '⏳ '} style={{ fontSize: 12, marginRight: 8 }} />
+                <TextWidget
+                  text={u.isInbox ? '📥 ' : '⏳ '}
+                  style={{ fontSize: 9, marginRight: 4 }}
+                />
                 <FlexWidget style={{ flex: 1 }}>
                   <TextWidget
                     text={u.title}
                     style={{
-                      fontSize: 12,
+                      fontSize: 9,
                       color: '#FEF08A',
                     }}
                   />
                 </FlexWidget>
-                <TextWidget text="➔" style={{ fontSize: 12, color: '#F59E0B', marginLeft: 4 }} />
               </FlexWidget>
-            ))
-          )}
-        </FlexWidget>
-      )}
+            ))}
+            {uniqueUnallocated.length === 0 && (
+              <TextWidget
+                text="• Все мысли распределены"
+                style={{ fontSize: 8.5, color: '#64748B', marginBottom: 2 }}
+              />
+            )}
 
-      {/* РЕЖИМ 4: "ПОКУПКИ" */}
-      {activeTab === 'shopping' && (
-        <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'lifepantry://shopping' }}
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 6,
-            }}
-          >
-            <TextWidget
-              text={`🛒 Список покупок (${uncompletedShopping.length})`}
-              style={{ fontSize: 11, fontWeight: 'bold', color: '#F8FAFC' }}
-            />
-            <TextWidget text="В покупки ➔" style={{ fontSize: 10, color: '#10B981' }} />
-          </FlexWidget>
-
-          {uncompletedShopping.length === 0 ? (
+            {/* Секция: Покупки */}
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'lifepantry://shopping' }}
-              style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginTop: 3,
+                marginBottom: 2,
+              }}
             >
               <TextWidget
-                text="✨ Список покупок пуст!"
-                style={{ fontSize: 12, color: '#64748B' }}
+                text={`🛒 ПОКУПКИ (${uniqueShopping.length})`}
+                style={{ fontSize: 9, fontWeight: 'bold', color: '#34D399' }}
               />
             </FlexWidget>
-          ) : (
-            uncompletedShopping.slice(0, 5).map((item) => (
+
+            {uniqueShopping.slice(0, 3).map((item) => (
               <FlexWidget
-                key={`shoplist-${item.id}`}
-                clickAction="TOGGLE_SHOPPING"
-                clickActionData={{ itemId: item.id }}
+                key={`shop-${item.id}`}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B',
-                  borderRadius: 5,
-                  padding: 8,
-                  marginBottom: 5,
+                  backgroundColor: '#1E293B50',
+                  borderRadius: 3,
+                  overflow: 'hidden',
+                  paddingHorizontal: 4,
+                  paddingVertical: 1.5,
+                  marginBottom: 2,
                 }}
               >
-                <TextWidget text="🔘" style={{ fontSize: 12, marginRight: 8 }} />
-                <TextWidget
-                  text={`${item.name} (${item.quantity} ${item.unit})`}
-                  style={{
-                    fontSize: 12,
-                    color: '#E2E8F0',
-                  }}
-                />
-                {item.from_pantry && (
-                  <TextWidget text=" 🥫" style={{ fontSize: 12, marginLeft: 4 }} />
-                )}
+                <FlexWidget
+                  clickAction="TOGGLE_SHOPPING"
+                  clickActionData={{ itemId: item.id }}
+                  style={{ marginRight: 4 }}
+                >
+                  <TextWidget text="🔘" style={{ fontSize: 9 }} />
+                </FlexWidget>
+                <FlexWidget
+                  clickAction="OPEN_URI"
+                  clickActionData={{ uri: 'lifepantry://shopping' }}
+                  style={{ flex: 1 }}
+                >
+                  <TextWidget
+                    text={`${item.name} (${item.quantity} ${item.unit})`}
+                    style={{
+                      fontSize: 9,
+                      color: '#F1F5F9',
+                    }}
+                  />
+                </FlexWidget>
               </FlexWidget>
-            ))
-          )}
-        </FlexWidget>
-      )}
+            ))}
+            {uniqueShopping.length === 0 && (
+              <TextWidget
+                text="• Список покупок пуст"
+                style={{ fontSize: 8.5, color: '#64748B' }}
+              />
+            )}
+          </FlexWidget>
+        )}
+
+        {/* РЕЖИМ 2: "СЕГОДНЯ" (все дела на сегодня полным списком) */}
+        {activeTab === 'today' && (
+          <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+            <FlexWidget
+              clickAction="OPEN_URI"
+              clickActionData={{ uri: 'lifepantry://tasks' }}
+              style={{ marginBottom: 4 }}
+            >
+              <TextWidget
+                text={`📅 Все задачи на сегодня (${uncompletedTasksCount})`}
+                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#60A5FA' }}
+              />
+            </FlexWidget>
+
+            {sortedTasks.length === 0 ? (
+              <FlexWidget
+                clickAction="OPEN_URI"
+                clickActionData={{ uri: 'lifepantry://tasks' }}
+                style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <TextWidget
+                  text="🎉 Все дела на сегодня выполнены!"
+                  style={{ fontSize: 9, color: '#64748B' }}
+                />
+              </FlexWidget>
+            ) : (
+              sortedTasks.slice(0, 10).map((t) => (
+                <FlexWidget
+                  key={`today-full-${t.id}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: '#1E293B50',
+                    borderRadius: 3,
+                    overflow: 'hidden',
+                    paddingHorizontal: 4,
+                    paddingVertical: 2,
+                    marginBottom: 2,
+                  }}
+                >
+                  <FlexWidget
+                    clickAction="TOGGLE_TASK"
+                    clickActionData={{ taskId: t.id }}
+                    style={{ marginRight: 4 }}
+                  >
+                    <TextWidget
+                      text={t.is_completed ? '✅' : '⬜'}
+                      style={{ fontSize: 9 }}
+                    />
+                  </FlexWidget>
+                  <FlexWidget
+                    clickAction="OPEN_URI"
+                    clickActionData={{ uri: 'lifepantry://tasks' }}
+                    style={{ flex: 1 }}
+                  >
+                    <TextWidget
+                      text={t.title}
+                      style={{
+                        fontSize: 9,
+                        color: t.is_completed ? '#64748B' : '#E2E8F0',
+                      }}
+                    />
+                  </FlexWidget>
+                </FlexWidget>
+              ))
+            )}
+          </FlexWidget>
+        )}
+
+        {/* РЕЖИМ 3: "НЕРАСПРЕДЕЛЕННЫЕ" */}
+        {activeTab === 'unallocated' && (
+          <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+            <FlexWidget
+              clickAction="OPEN_URI"
+              clickActionData={{ uri: 'lifepantry://inbox' }}
+              style={{ marginBottom: 4 }}
+            >
+              <TextWidget
+                text={`📥 Нераспределенные (${uniqueUnallocated.length})`}
+                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#FBBF24' }}
+              />
+            </FlexWidget>
+
+            {uniqueUnallocated.length === 0 ? (
+              <FlexWidget
+                clickAction="OPEN_URI"
+                clickActionData={{ uri: 'lifepantry://inbox' }}
+                style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <TextWidget
+                  text="✨ Все записи распределены!"
+                  style={{ fontSize: 9, color: '#64748B' }}
+                />
+              </FlexWidget>
+            ) : (
+              uniqueUnallocated.slice(0, 8).map((u) => (
+                <FlexWidget
+                  key={`unalloc-full-${u.id}`}
+                  clickAction="OPEN_URI"
+                  clickActionData={{ uri: 'lifepantry://inbox' }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: '#1E293B50',
+                    borderRadius: 3,
+                    overflow: 'hidden',
+                    paddingHorizontal: 4,
+                    paddingVertical: 2,
+                    marginBottom: 2,
+                  }}
+                >
+                  <TextWidget
+                    text={u.isInbox ? '📥 ' : '⏳ '}
+                    style={{ fontSize: 9, marginRight: 4 }}
+                  />
+                  <FlexWidget style={{ flex: 1 }}>
+                    <TextWidget
+                      text={u.title}
+                      style={{ fontSize: 9, color: '#FEF08A' }}
+                    />
+                  </FlexWidget>
+                </FlexWidget>
+              ))
+            )}
+          </FlexWidget>
+        )}
+
+        {/* РЕЖИМ 4: "ПОКУПКИ" */}
+        {activeTab === 'shopping' && (
+          <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+            <FlexWidget
+              clickAction="OPEN_URI"
+              clickActionData={{ uri: 'lifepantry://shopping' }}
+              style={{ marginBottom: 4 }}
+            >
+              <TextWidget
+                text={`🛒 Список покупок (${uniqueShopping.length})`}
+                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#34D399' }}
+              />
+            </FlexWidget>
+
+            {uniqueShopping.length === 0 ? (
+              <FlexWidget
+                clickAction="OPEN_URI"
+                clickActionData={{ uri: 'lifepantry://shopping' }}
+                style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <TextWidget
+                  text="✨ Список покупок пуст!"
+                  style={{ fontSize: 9, color: '#64748B' }}
+                />
+              </FlexWidget>
+            ) : (
+              uniqueShopping.slice(0, 8).map((item) => (
+                <FlexWidget
+                  key={`shop-full-${item.id}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: '#1E293B50',
+                    borderRadius: 3,
+                    overflow: 'hidden',
+                    paddingHorizontal: 4,
+                    paddingVertical: 2,
+                    marginBottom: 2,
+                  }}
+                >
+                  <FlexWidget
+                    clickAction="TOGGLE_SHOPPING"
+                    clickActionData={{ itemId: item.id }}
+                    style={{ marginRight: 4 }}
+                  >
+                    <TextWidget text="🔘" style={{ fontSize: 9 }} />
+                  </FlexWidget>
+                  <FlexWidget
+                    clickAction="OPEN_URI"
+                    clickActionData={{ uri: 'lifepantry://shopping' }}
+                    style={{ flex: 1 }}
+                  >
+                    <TextWidget
+                      text={`${item.name} (${item.quantity} ${item.unit})`}
+                      style={{ fontSize: 9, color: '#E2E8F0' }}
+                    />
+                  </FlexWidget>
+                </FlexWidget>
+              ))
+            )}
+          </FlexWidget>
+        )}
+      </FlexWidget>
     </FlexWidget>
   );
 }

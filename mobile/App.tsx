@@ -13,6 +13,7 @@ import { TasksScreen } from './src/screens/TasksScreen';
 import { KitchenScreen } from './src/screens/KitchenScreen';
 import { ShoppingScreen } from './src/screens/ShoppingScreen';
 import { QuickCaptureModal } from './src/components/QuickCaptureModal';
+import { updateAppWidgets } from './src/api/widgetSync';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'kitchen' | 'shopping'>('inbox');
@@ -20,6 +21,9 @@ export default function App() {
   const [isFromWidget, setIsFromWidget] = useState(false);
 
   useEffect(() => {
+    // Обновляем виджеты при старте
+    updateAppWidgets();
+
     // 1. Обработка открытия из закрытого состояния
     Linking.getInitialURL().then((url) => {
       if (url) handleDeepLink(url);
