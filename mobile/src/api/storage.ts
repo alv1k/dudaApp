@@ -7,6 +7,8 @@ const KEYS = {
   SHOPPING: '@lifepantry:shopping',
   RECIPES: '@lifepantry:recipes',
   SYNC_QUEUE: '@lifepantry:sync_queue',
+  TOKEN: '@lifepantry:token',
+  USER: '@lifepantry:user',
 };
 
 // Начальные данные для оффлайн-режима, если локальное хранилище пусто
@@ -475,6 +477,56 @@ export const LocalStorage = {
       await AsyncStorage.setItem(`@lifepantry:widget_tab_${widgetName}`, tab);
     } catch (e) {
       console.warn('LocalStorage.setWidgetTab error:', e);
+    }
+  },
+
+  // 7. Пользователь и авторизация
+  async getToken(): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem(KEYS.TOKEN);
+    } catch {
+      return null;
+    }
+  },
+
+  async setToken(token: string | null) {
+    try {
+      if (token) {
+        await AsyncStorage.setItem(KEYS.TOKEN, token);
+      } else {
+        await AsyncStorage.removeItem(KEYS.TOKEN);
+      }
+    } catch (e) {
+      console.warn('LocalStorage.setToken error:', e);
+    }
+  },
+
+  async getUser(): Promise<any | null> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.USER);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async setUser(user: any | null) {
+    try {
+      if (user) {
+        await AsyncStorage.setItem(KEYS.USER, JSON.stringify(user));
+      } else {
+        await AsyncStorage.removeItem(KEYS.USER);
+      }
+    } catch (e) {
+      console.warn('LocalStorage.setUser error:', e);
+    }
+  },
+
+  async logout() {
+    try {
+      await AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER]);
+    } catch (e) {
+      console.warn('LocalStorage.logout error:', e);
     }
   },
 };

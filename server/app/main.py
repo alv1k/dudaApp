@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine, Base
-from app.routers import inbox, tasks, pantry, shopping, recipes
+from app.routers import inbox, tasks, pantry, shopping, recipes, auth
 
 from sqlalchemy import text, inspect
 
@@ -12,13 +12,26 @@ Base.metadata.create_all(bind=engine)
 try:
     with engine.connect() as conn:
         inspector = inspect(engine)
-        if "recipes" in inspector.get_table_names():
+        tables = inspector.get_table_names()
+
+        # Миграция колонок в recipes
+        if "recipes" in tables:
             columns = [c["name"] for c in inspector.get_columns("recipes")]
             if "category" not in columns:
                 conn.execute(text("ALTER TABLE recipes ADD COLUMN category VARCHAR DEFAULT 'main'"))
             if "is_favorite" not in columns:
                 conn.execute(text("ALTER TABLE recipes ADD COLUMN is_favorite BOOLEAN DEFAULT 0"))
-            conn.commit()
+            if "user_id" not in columns:
+                conn.execute(text("ALTER TABLE recipes ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+
+        # Миграция user_id для других таблиц
+        for tbl in ["inbox_items", "tasks", "pantry_items", "shopping_items"]:
+            if tbl in tables:
+                columns = [c["name"] for c in inspector.get_columns(tbl)]
+                if "user_id" not in columns:
+                    conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+
+        conn.commit()
 except Exception as e:
     print(f"Migration error (ignored if columns exist): {e}")
 
@@ -37,6 +50,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/api")
 app.include_router(inbox.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
 app.include_router(pantry.router, prefix="/api")

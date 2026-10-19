@@ -2,7 +2,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models.entities import PantryItem, ShoppingItem
+from app.models.entities import PantryItem, ShoppingItem, User
+from app.auth import get_optional_current_user
 from app.schemas.dto import (
     PantryItemCreate,
     PantryItemUpdate,
@@ -18,24 +19,51 @@ def enrich_pantry_item(item: PantryItem) -> PantryItemResponse:
     return res
 
 @router.get("", response_model=List[PantryItemResponse])
-def get_pantry_items(category: Optional[str] = None, db: Session = Depends(get_db)):
+def get_pantry_items(
+    category: Optional[str] = None,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
     query = db.query(PantryItem)
+    if current_user:
+        query = query.filter(PantryItem.user_id == current_user.id)
+    else:
+        query = query.filter(PantryItem.user_id.is_(None))
+
     if category:
         query = query.filter(PantryItem.category == category)
     items = query.order_by(PantryItem.category, PantryItem.name).all()
     return [enrich_pantry_item(it) for it in items]
 
 @router.post("", response_model=PantryItemResponse)
-def create_pantry_item(payload: PantryItemCreate, db: Session = Depends(get_db)):
-    item = PantryItem(**payload.model_dump())
+def create_pantry_item(
+    payload: PantryItemCreate,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    user_id = current_user.id if current_user else None
+    data = payload.model_dump()
+    data["user_id"] = user_id
+    item = PantryItem(**data)
     db.add(item)
     db.commit()
     db.refresh(item)
     return enrich_pantry_item(item)
 
 @router.patch("/{item_id}", response_model=PantryItemResponse)
-def update_pantry_item(item_id: int, payload: PantryItemUpdate, db: Session = Depends(get_db)):
-    item = db.query(PantryItem).filter(PantryItem.id == item_id).first()
+def update_pantry_item(
+    item_id: int,
+    payload: PantryItemUpdate,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(PantryItem).filter(PantryItem.id == item_id)
+    if current_user:
+        query = query.filter(PantryItem.user_id == current_user.id)
+    else:
+        query = query.filter(PantryItem.user_id.is_(None))
+
+    item = query.first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
@@ -48,8 +76,20 @@ def update_pantry_item(item_id: int, payload: PantryItemUpdate, db: Session = De
     return enrich_pantry_item(item)
 
 @router.post("/{item_id}/adjust", response_model=PantryItemResponse)
-def adjust_pantry_quantity(item_id: int, payload: PantryItemAdjust, db: Session = Depends(get_db)):
-    item = db.query(PantryItem).filter(PantryItem.id == item_id).first()
+def adjust_pantry_quantity(
+    item_id: int,
+    payload: PantryItemAdjust,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(PantryItem).filter(PantryItem.id == item_id)
+    user_id = current_user.id if current_user else None
+    if user_id:
+        query = query.filter(PantryItem.user_id == user_id)
+    else:
+        query = query.filter(PantryItem.user_id.is_(None))
+
+    item = query.first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
@@ -57,11 +97,18 @@ def adjust_pantry_quantity(item_id: int, payload: PantryItemAdjust, db: Session 
     
     # Если количество упало ниже или равно минимальному порогу, создаем рекомендацию в список покупок
     if item.quantity <= item.min_threshold:
-        existing_shopping = db.query(ShoppingItem).filter(
+        shop_query = db.query(ShoppingItem).filter(
             ShoppingItem.name == item.name, ShoppingItem.is_bought == False
-        ).first()
+        )
+        if user_id:
+            shop_query = shop_query.filter(ShoppingItem.user_id == user_id)
+        else:
+            shop_query = shop_query.filter(ShoppingItem.user_id.is_(None))
+
+        existing_shopping = shop_query.first()
         if not existing_shopping:
             new_shop = ShoppingItem(
+                user_id=user_id,
                 name=item.name,
                 quantity=1.0,
                 unit=item.unit,
@@ -75,8 +122,18 @@ def adjust_pantry_quantity(item_id: int, payload: PantryItemAdjust, db: Session 
     return enrich_pantry_item(item)
 
 @router.delete("/{item_id}")
-def delete_pantry_item(item_id: int, db: Session = Depends(get_db)):
-    item = db.query(PantryItem).filter(PantryItem.id == item_id).first()
+def delete_pantry_item(
+    item_id: int,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(PantryItem).filter(PantryItem.id == item_id)
+    if current_user:
+        query = query.filter(PantryItem.user_id == current_user.id)
+    else:
+        query = query.filter(PantryItem.user_id.is_(None))
+
+    item = query.first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     db.delete(item)
