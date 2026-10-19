@@ -4,9 +4,9 @@ import { updateAppWidgets } from './widgetSync';
 
 // Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
 const CANDIDATE_URLS = [
-  'http://91.132.161.112:8020/api',
   'http://10.0.2.2:8000/api',
   'http://127.0.0.1:8000/api',
+  'http://91.132.161.112:8020/api',
   'http://localhost:8000/api',
 ];
 
@@ -28,11 +28,15 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 }
 
 async function request(endpoint: string, options: RequestInit = {}) {
+  const token = await LocalStorage.getToken();
+  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
   // Проверяем текущий базовый URL
   try {
     const res = await fetchWithTimeout(`${workingBaseUrl}${endpoint}`, {
       headers: {
         'Content-Type': 'application/json',
+        ...authHeaders,
         ...options.headers,
       },
       ...options,
@@ -41,7 +45,14 @@ async function request(endpoint: string, options: RequestInit = {}) {
       isServerReachable = true;
       return await res.json();
     }
-  } catch {
+    const errBody = await res.json().catch(() => null);
+    if (errBody && errBody.detail) {
+      throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
+    }
+  } catch (err: any) {
+    if (err && err.message && !err.message.includes('fetch') && !err.message.includes('abort') && !err.message.includes('Network') && !err.message.includes('Failed')) {
+      throw err;
+    }
     // Пробуем альтернативные URL с коротким таймаутом (1 сек), чтобы интерфейс не зависал
     for (const url of CANDIDATE_URLS) {
       if (url === workingBaseUrl) continue;
@@ -49,6 +60,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
         const res = await fetchWithTimeout(`${url}${endpoint}`, {
           headers: {
             'Content-Type': 'application/json',
+            ...authHeaders,
             ...options.headers,
           },
           ...options,
@@ -58,8 +70,14 @@ async function request(endpoint: string, options: RequestInit = {}) {
           isServerReachable = true;
           return await res.json();
         }
-      } catch {
-        // continue trying
+        const errBody = await res.json().catch(() => null);
+        if (errBody && errBody.detail) {
+          throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
+        }
+      } catch (innerErr: any) {
+        if (innerErr && innerErr.message && !innerErr.message.includes('fetch') && !innerErr.message.includes('abort') && !innerErr.message.includes('Network') && !innerErr.message.includes('Failed')) {
+          throw innerErr;
+        }
       }
     }
   }
@@ -593,6 +611,102 @@ export const RecipesAPI = {
         method: 'DELETE',
       });
       return { success: true };
+    }
+  },
+};
+
+// 6. Аутентификация и синхронизация
+export const AuthAPI = {
+  register: async (username: string, password: string) => {
+    const data = await request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    if (data?.access_token) {
+      await LocalStorage.setToken(data.access_token);
+      await LocalStorage.setUser(data.user);
+    }
+    return data;
+  },
+
+  login: async (username: string, password: string) => {
+    const data = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    if (data?.access_token) {
+      await LocalStorage.setToken(data.access_token);
+      await LocalStorage.setUser(data.user);
+    }
+    return data;
+  },
+
+  getMe: async () => {
+    try {
+      const user = await request('/auth/me');
+      if (user) {
+        await LocalStorage.setUser(user);
+      }
+      return user;
+    } catch {
+      return await LocalStorage.getUser();
+    }
+  },
+
+  logout: async () => {
+    await LocalStorage.logout();
+  },
+
+  syncGuestData: async () => {
+    const token = await LocalStorage.getToken();
+    if (!token) return null;
+
+    const inbox = await LocalStorage.getInbox(false);
+    const tasks = await LocalStorage.getTasks();
+    const pantry = await LocalStorage.getPantry();
+    const shopping = await LocalStorage.getShopping();
+    const recipes = await LocalStorage.getRecipes();
+    const favoriteRecipeIds = (recipes || [])
+      .filter((r: any) => r.is_favorite)
+      .map((r: any) => r.id);
+
+    try {
+      const result = await request('/auth/sync', {
+        method: 'POST',
+        body: JSON.stringify({
+          inbox_items: (inbox || []).map((i: any) => ({
+            raw_text: i.raw_text,
+            source: i.source || 'text',
+          })),
+          tasks: (tasks || []).map((t: any) => ({
+            title: t.title,
+            description: t.description,
+            timeframe: t.timeframe || 'today',
+            is_completed: !!t.is_completed,
+            category: t.category,
+          })),
+          pantry_items: (pantry || []).map((p: any) => ({
+            name: p.name,
+            category: p.category,
+            quantity: p.quantity,
+            unit: p.unit,
+            min_threshold: p.min_threshold,
+          })),
+          shopping_items: (shopping || []).map((s: any) => ({
+            name: s.name,
+            quantity: s.quantity,
+            unit: s.unit,
+            is_bought: !!s.is_bought,
+            category: s.category || 'Разное',
+            from_pantry: !!s.from_pantry,
+          })),
+          favorite_recipe_ids: favoriteRecipeIds,
+        }),
+      });
+      return result;
+    } catch (e) {
+      console.warn('Sync guest data error:', e);
+      return null;
     }
   },
 };
