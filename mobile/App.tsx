@@ -13,14 +13,23 @@ import { TasksScreen } from './src/screens/TasksScreen';
 import { KitchenScreen } from './src/screens/KitchenScreen';
 import { ShoppingScreen } from './src/screens/ShoppingScreen';
 import { QuickCaptureModal } from './src/components/QuickCaptureModal';
+import { AuthModal } from './src/components/AuthModal';
 import { updateAppWidgets } from './src/api/widgetSync';
+import { LocalStorage } from './src/api/storage';
+import { AuthAPI } from './src/api/client';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'kitchen' | 'shopping'>('inbox');
   const [quickModalMode, setQuickModalMode] = useState<'voice' | 'text' | null>(null);
   const [isFromWidget, setIsFromWidget] = useState(false);
+  const [authModalVisible, setAuthModalVisible] = useState(false);
+  const [user, setUser] = useState<any | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    // Загружаем текущего пользователя
+    loadCurrentUser();
+
     // Обновляем виджеты при старте
     updateAppWidgets();
 
@@ -36,6 +45,21 @@ export default function App() {
 
     return () => sub.remove();
   }, []);
+
+  const loadCurrentUser = async () => {
+    const localUser = await LocalStorage.getUser();
+    setUser(localUser);
+    try {
+      const serverUser = await AuthAPI.getMe();
+      if (serverUser) setUser(serverUser);
+    } catch {}
+  };
+
+  const handleAuthChange = async () => {
+    await loadCurrentUser();
+    setRefreshKey((k) => k + 1);
+    updateAppWidgets();
+  };
 
   const handleDeepLink = (url: string) => {
     if (url.includes('quick-voice')) {
@@ -57,8 +81,30 @@ export default function App() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#0B0F19" />
       <View style={styles.container}>
+        {/* Верхняя панель (Header Bar) с названием и профилем */}
+        <View style={styles.topHeader}>
+          <View style={styles.brandRow}>
+            <Text style={styles.brandTitle}>Duda</Text>
+            <View style={styles.onlineBadge}>
+              <View style={[styles.statusDot, user ? styles.dotUser : styles.dotGuest]} />
+              <Text style={styles.statusText}>{user ? 'В сети' : 'Гость'}</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.profileBtn}
+            onPress={() => setAuthModalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.profileIcon}>{user ? '👤' : '🔑'}</Text>
+            <Text style={styles.profileUsername} numberOfLines={1}>
+              {user ? user.username : 'Войти'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Текущий активный экран */}
-        <View style={styles.content}>
+        <View style={styles.content} key={refreshKey}>
           {currentTab === 'inbox' && <InboxScreen />}
           {currentTab === 'tasks' && <TasksScreen />}
           {currentTab === 'kitchen' && <KitchenScreen />}
@@ -115,6 +161,13 @@ export default function App() {
           isFromWidget={isFromWidget}
           onClose={() => setQuickModalMode(null)}
         />
+
+        {/* Диалог авторизации / регистрации / профиля */}
+        <AuthModal
+          visible={authModalVisible}
+          onClose={() => setAuthModalVisible(false)}
+          onAuthChange={handleAuthChange}
+        />
       </View>
     </SafeAreaView>
   );
@@ -123,6 +176,72 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#0B0F19' },
   container: { flex: 1, backgroundColor: '#0B0F19' },
+  topHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#0F172A',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#38BDF8',
+    letterSpacing: 0.5,
+  },
+  onlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
+  },
+  dotUser: {
+    backgroundColor: '#22C55E',
+  },
+  dotGuest: {
+    backgroundColor: '#94A3B8',
+  },
+  statusText: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  profileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    maxWidth: 160,
+  },
+  profileIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  profileUsername: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#F8FAFC',
+  },
   content: { flex: 1 },
   bottomBar: {
     flexDirection: 'row',
@@ -137,3 +256,4 @@ const styles = StyleSheet.create({
   navLabel: { fontSize: 11, color: '#94A3B8', fontWeight: '500' },
   navLabelActive: { color: '#38BDF8', fontWeight: 'bold' },
 });
+
