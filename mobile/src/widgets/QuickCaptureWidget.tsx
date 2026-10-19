@@ -17,77 +17,92 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: '#0B0F19',
-        borderRadius: 5,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 3,
+        paddingHorizontal: 8,
+        paddingVertical: 8,
       }}
     >
-      {/* 1-я ячейка: Текстовая заметка (только иконка) */}
       <FlexWidget
-        clickAction="OPEN_URI"
-        clickActionData={{ uri: 'lifepantry://quick-text' }}
         style={{
-          flex: 1,
           height: 'match_parent',
-          backgroundColor: '#1E293B',
-          borderRadius: 5,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 2,
-        }}
-      >
-        <TextWidget
-          text="✏️"
-          style={{
-            fontSize: 18,
-          }}
-        />
-      </FlexWidget>
-
-      {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
-      <FlexWidget
-        clickAction="OPEN_URI"
-        clickActionData={{ uri: 'lifepantry://quick-voice' }}
-        style={{
-          flex: 1,
-          height: 'match_parent',
-          backgroundColor: '#2563EB',
-          borderRadius: 5,
+          width: 'match_parent',
+          backgroundColor: '#0F172A',
+          borderRadius: 3,
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: '#334155',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          marginLeft: 2,
+          padding: 4,
         }}
       >
-        <TextWidget
-          text="🎙️"
+        {/* 1-я ячейка: Текстовая заметка (только иконка) */}
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'lifepantry://quick-text' }}
           style={{
-            fontSize: 18,
+            flex: 1,
+            height: 'match_parent',
+            backgroundColor: '#1E293B',
+            borderRadius: 3,
+            overflow: 'hidden',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 2,
           }}
-        />
-        {pendingCount > 0 && (
-          <FlexWidget
+        >
+          <TextWidget
+            text="✏️"
             style={{
-              backgroundColor: '#EF4444',
-              borderRadius: 5,
-              paddingHorizontal: 4,
-              paddingVertical: 1,
-              marginLeft: 2,
+              fontSize: 18,
             }}
-          >
-            <TextWidget
-              text={pendingCount > 9 ? '9+' : pendingCount.toString()}
+          />
+        </FlexWidget>
+
+        {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'lifepantry://quick-voice' }}
+          style={{
+            flex: 1,
+            height: 'match_parent',
+            backgroundColor: '#2563EB',
+            borderRadius: 3,
+            overflow: 'hidden',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginLeft: 2,
+          }}
+        >
+          <TextWidget
+            text="🎙️"
+            style={{
+              fontSize: 18,
+            }}
+          />
+          {pendingCount > 0 && (
+            <FlexWidget
               style={{
-                fontSize: 12,
-                fontWeight: 'bold',
-                color: '#FFFFFF',
+                backgroundColor: '#EF4444',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: 4,
+                paddingVertical: 1,
+                marginLeft: 3,
               }}
-            />
-          </FlexWidget>
-        )}
+            >
+              <TextWidget
+                text={pendingCount > 9 ? '9+' : pendingCount.toString()}
+                style={{
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                  color: '#FFFFFF',
+                }}
+              />
+            </FlexWidget>
+          )}
+        </FlexWidget>
       </FlexWidget>
     </FlexWidget>
   );

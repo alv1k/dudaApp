@@ -68,8 +68,9 @@ export async function updateAppWidgets() {
         widgetName: 'QuickCaptureWidget',
         renderWidget: () => <QuickCaptureWidget pendingCount={inboxItems.length} />,
       });
-    } catch {
-      // Игнорируем если виджет не вынесен на экран
+      console.log('QuickCaptureWidget updated successfully!');
+    } catch (e) {
+      console.warn('QuickCaptureWidget update error:', e);
     }
   } catch (err) {
     console.warn('updateAppWidgets general error:', err);
