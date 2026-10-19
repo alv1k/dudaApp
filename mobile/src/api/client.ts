@@ -4,25 +4,28 @@ import { updateAppWidgets } from './widgetSync';
 
 // Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
 const CANDIDATE_URLS = [
-  'http://10.0.2.2:8000/api',
-  'http://127.0.0.1:8000/api',
-  'http://91.132.161.112:8020/api',
+  'http://91.132.161.112:8020/api', // Боевой сервер на VPS
+  'http://10.0.2.2:8000/api',        // Android эмулятор
+  'http://127.0.0.1:8000/api',       // Локальный через adb reverse
   'http://localhost:8000/api',
 ];
 
 let workingBaseUrl = CANDIDATE_URLS[0];
 let isServerReachable = true;
 
-// Быстрый таймаут для запроса, чтобы оффлайн-режим не подвисал
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 4000) {
+// Таймаут для сетевого запроса
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 5000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     clearTimeout(id);
     return res;
-  } catch (err) {
+  } catch (err: any) {
     clearTimeout(id);
+    if (err?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')) {
+      throw new Error('Превышено время ожидания ответа от сервера');
+    }
     throw err;
   }
 }
@@ -30,8 +33,10 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 async function request(endpoint: string, options: RequestInit = {}) {
   const token = await LocalStorage.getToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const isAuthRequest = endpoint.startsWith('/auth');
+  const timeout = isAuthRequest ? 7000 : 4000;
 
-  // Проверяем текущий базовый URL
+  // 1. Сначала пробуем текущий сохраненный рабочий базовый URL
   try {
     const res = await fetchWithTimeout(`${workingBaseUrl}${endpoint}`, {
       headers: {
@@ -40,7 +45,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
         ...options.headers,
       },
       ...options,
-    }, 4000);
+    }, timeout);
     if (res.ok) {
       isServerReachable = true;
       return await res.json();
@@ -49,11 +54,22 @@ async function request(endpoint: string, options: RequestInit = {}) {
     if (errBody && errBody.detail) {
       throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
     }
+    if (res.status === 404 && isAuthRequest) {
+      throw new Error('Сервер обновляется: эндпоинт авторизации временно недоступен');
+    }
+    throw new Error(`Ошибка сервера (${res.status})`);
   } catch (err: any) {
-    if (err && err.message && !err.message.includes('fetch') && !err.message.includes('abort') && !err.message.includes('Network') && !err.message.includes('Failed')) {
+    // Если это специфическая бизнес-ошибка (например "Неверный пароль" или "Пользователь уже существует"), пробрасываем сразу
+    if (err && err.message && 
+        !err.message.includes('fetch') && 
+        !err.message.includes('Превышено время') && 
+        !err.message.includes('Network') && 
+        !err.message.includes('Failed') &&
+        !err.message.includes('недоступен')) {
       throw err;
     }
-    // Пробуем альтернативные URL с коротким таймаутом (1 сек), чтобы интерфейс не зависал
+
+    // 2. Пробуем альтернативные URL
     for (const url of CANDIDATE_URLS) {
       if (url === workingBaseUrl) continue;
       try {
@@ -64,7 +80,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
             ...options.headers,
           },
           ...options,
-        }, 1000);
+        }, isAuthRequest ? 5000 : 2500);
         if (res.ok) {
           workingBaseUrl = url;
           isServerReachable = true;
@@ -74,8 +90,16 @@ async function request(endpoint: string, options: RequestInit = {}) {
         if (errBody && errBody.detail) {
           throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
         }
+        if (res.status === 404 && isAuthRequest) {
+          throw new Error('Сервер обновляется: эндпоинт авторизации временно недоступен');
+        }
       } catch (innerErr: any) {
-        if (innerErr && innerErr.message && !innerErr.message.includes('fetch') && !innerErr.message.includes('abort') && !innerErr.message.includes('Network') && !innerErr.message.includes('Failed')) {
+        if (innerErr && innerErr.message && 
+            !innerErr.message.includes('fetch') && 
+            !innerErr.message.includes('Превышено время') && 
+            !innerErr.message.includes('Network') && 
+            !innerErr.message.includes('Failed') &&
+            !innerErr.message.includes('недоступен')) {
           throw innerErr;
         }
       }
@@ -83,6 +107,9 @@ async function request(endpoint: string, options: RequestInit = {}) {
   }
 
   isServerReachable = false;
+  if (isAuthRequest) {
+    throw new Error('Не удалось связаться с сервером. Проверьте интернет или статус сервера.');
+  }
   throw new Error('Server unreachable, switching to offline cache');
 }
 

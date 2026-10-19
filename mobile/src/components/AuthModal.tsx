@@ -84,7 +84,16 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         onClose();
       }, 1200);
     } catch (e: any) {
-      setErrorMsg(e.message || 'Ошибка входа. Проверьте данные и подключение');
+      const raw = e?.message || '';
+      let msg = raw;
+      if (raw.toLowerCase().includes('abort') || raw.includes('Превышено время')) {
+        msg = 'Сервер не ответил вовремя. Проверьте интернет-соединение.';
+      } else if (raw.includes('Not Found') || raw.includes('404')) {
+        msg = 'Сервер обновляется: эндпоинт авторизации временно недоступен.';
+      } else if (raw.includes('unreachable') || raw.includes('Network') || raw.includes('Failed')) {
+        msg = 'Нет связи с сервером. Проверьте подключение к интернету.';
+      }
+      setErrorMsg(msg || 'Ошибка входа. Проверьте данные и подключение');
     } finally {
       setLoading(false);
     }
@@ -129,7 +138,16 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         onClose();
       }, 1200);
     } catch (e: any) {
-      setErrorMsg(e.message || 'Ошибка регистрации');
+      const raw = e?.message || '';
+      let msg = raw;
+      if (raw.toLowerCase().includes('abort') || raw.includes('Превышено время')) {
+        msg = 'Сервер не ответил вовремя. Проверьте интернет-соединение.';
+      } else if (raw.includes('Not Found') || raw.includes('404')) {
+        msg = 'Сервер обновляется: эндпоинт авторизации временно недоступен.';
+      } else if (raw.includes('unreachable') || raw.includes('Network') || raw.includes('Failed')) {
+        msg = 'Нет связи с сервером. Проверьте подключение к интернету.';
+      }
+      setErrorMsg(msg || 'Ошибка регистрации');
     } finally {
       setLoading(false);
     }
