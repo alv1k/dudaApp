@@ -120,6 +120,8 @@ class RecipeBase(BaseModel):
     description: Optional[str] = None
     instructions: Optional[str] = None
     prep_time_minutes: int = 30
+    category: Optional[str] = "main"  # "drinks", "soup", "main", "sauce", "dessert"
+    is_favorite: Optional[bool] = False
 
 class RecipeCreate(RecipeBase):
     ingredients: List[RecipeIngredientCreate] = []
@@ -128,5 +130,8 @@ class RecipeResponse(RecipeBase):
     id: int
     created_at: datetime
     ingredients: List[RecipeIngredientResponse] = []
-    can_cook: bool = False  # Вычисляемое свойство: хватает ли продуктов в Pantry
+    can_cook: bool = False  # Вычисляемое свойство: хватает ли всех продуктов в Pantry
+    missing_ingredients_count: int = 0
+    missing_ingredients: List[str] = []
+    available_ingredients: List[str] = []
     model_config = ConfigDict(from_attributes=True)

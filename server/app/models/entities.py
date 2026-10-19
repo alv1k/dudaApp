@@ -55,6 +55,8 @@ class Recipe(Base):
     description = Column(Text, nullable=True)
     instructions = Column(Text, nullable=True)
     prep_time_minutes = Column(Integer, default=30)
+    category = Column(String, default="main")  # "drinks", "soup", "main", "sauce", "dessert"
+    is_favorite = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     ingredients = relationship("RecipeIngredient", back_populates="recipe", cascade="all, delete-orphan")
