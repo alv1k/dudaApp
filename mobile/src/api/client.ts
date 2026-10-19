@@ -246,6 +246,11 @@ export const TasksAPI = {
         method: 'POST',
         body: JSON.stringify({ title, timeframe, description }),
       });
+      if (res && res.id) {
+        const currentLocal = await LocalStorage.getTasks();
+        const updated = currentLocal.map((t: any) => (t.id === newTask.id ? res : t));
+        await LocalStorage.setTasks(updated);
+      }
       return res;
     } catch {
       await LocalStorage.enqueueAction({
@@ -302,8 +307,11 @@ export const PantryAPI = {
   getAll: async (category?: string) => {
     try {
       const data = await request(`/pantry${category ? `?category=${category}` : ''}`);
-      await LocalStorage.setPantry(data);
-      return data;
+      if (Array.isArray(data) && data.length > 0) {
+        await LocalStorage.setPantry(data);
+        return data;
+      }
+      return await LocalStorage.getPantry(category);
     } catch {
       return await LocalStorage.getPantry(category);
     }
@@ -479,19 +487,63 @@ export const ShoppingAPI = {
 
 // 5. Рецепты
 export const RecipesAPI = {
-  getAll: async (canCookOnly = false) => {
+  getAll: async (params?: { category?: string; canCookOnly?: boolean; favoriteOnly?: boolean; maxMissing?: number }) => {
+    const queryParts = [];
+    if (params?.category && params.category !== 'all') queryParts.push(`category=${params.category}`);
+    if (params?.canCookOnly) queryParts.push(`can_cook_only=true`);
+    if (params?.favoriteOnly) queryParts.push(`favorite_only=true`);
+    if (params?.maxMissing !== undefined) queryParts.push(`max_missing=${params.maxMissing}`);
+    const qs = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+
     try {
-      const data = await request(`/recipes?can_cook_only=${canCookOnly}`);
+      const data = await request(`/recipes${qs}`);
+      if (Array.isArray(data) && data.length > 0) {
+        if (!qs) {
+          await LocalStorage.setRecipes(data);
+        }
+        return data;
+      }
+      return await LocalStorage.getRecipes(params);
+    } catch {
+      return await LocalStorage.getRecipes(params);
+    }
+  },
+
+  toggleFavorite: async (id: number) => {
+    const all = await LocalStorage.getRecipes();
+    const target = all.find((r: any) => r.id === id);
+    if (target) {
+      target.is_favorite = !target.is_favorite;
+      await LocalStorage.setRecipes([...all]);
+    }
+
+    try {
+      return await request(`/recipes/${id}/toggle-favorite`, { method: 'POST' });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'RECIPE_TOGGLE_FAVORITE',
+        endpoint: `/recipes/${id}/toggle-favorite`,
+        method: 'POST',
+      });
+      return target;
+    }
+  },
+
+  syncOnlineCatalog: async () => {
+    try {
+      await request('/recipes/seed-catalog', { method: 'POST' });
+      const data = await request('/recipes');
       await LocalStorage.setRecipes(data);
       return data;
     } catch {
-      return await LocalStorage.getRecipes(canCookOnly);
+      return await LocalStorage.getRecipes();
     }
   },
 
   create: async (recipe: {
     title: string;
     description?: string;
+    category?: string;
     prep_time_minutes?: number;
     ingredients: Array<{ name: string; quantity: number; unit: string }>;
   }) => {
