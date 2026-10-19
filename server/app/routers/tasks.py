@@ -22,23 +22,27 @@ def get_tasks(
     tasks = query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
 
     # Исключение дублирующихся записей
-    seen = set()
+    seen_ids = set()
+    seen_titles = set()
     unique_tasks = []
     for t in tasks:
-        key = (t.title.strip().lower(), t.timeframe, t.is_completed)
-        if key not in seen:
-            seen.add(key)
-            unique_tasks.append(t)
+        title_key = t.title.strip().lower() if t.title else ""
+        if t.id in seen_ids or (title_key and title_key in seen_titles):
+            continue
+        seen_ids.add(t.id)
+        if title_key:
+            seen_titles.add(title_key)
+        unique_tasks.append(t)
     return unique_tasks
 
 @router.post("", response_model=TaskResponse)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
     # Защита от дублирования: если такое же незавершенное дело уже существует
+    clean_title = payload.title.strip()
     existing = (
         db.query(Task)
         .filter(
-            Task.title == payload.title.strip(),
-            Task.timeframe == payload.timeframe,
+            Task.title == clean_title,
             Task.is_completed == False,
         )
         .first()
