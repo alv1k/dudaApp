@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models.entities import User, InboxItem, Task, PantryItem, ShoppingItem, Recipe
+from app.models.entities import User, InboxItem, Task, PantryItem, ShoppingItem, Recipe, UserSettings
 from app.schemas.auth_dto import UserRegister, UserLogin, UserResponse, TokenResponse, SyncDataRequest, SyncDataResponse
+from app.schemas.dto import NotificationSettingsDTO
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -170,3 +171,49 @@ def sync_guest_data(
         synced_shopping_count=shopping_count,
         synced_favorites_count=favorites_count
     )
+
+@router.get("/settings", response_model=NotificationSettingsDTO)
+def get_user_settings(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    settings = db.query(UserSettings).filter(UserSettings.user_id == current_user.id).first()
+    if not settings:
+        return NotificationSettingsDTO()
+    return NotificationSettingsDTO(
+        pantry_enabled=settings.pantry_enabled,
+        pantry_frequency=settings.pantry_frequency or "weekly",
+        tasks_enabled=settings.tasks_enabled,
+        tasks_time=settings.tasks_time or "09:00",
+    )
+
+@router.post("/settings", response_model=NotificationSettingsDTO)
+def update_user_settings(
+    payload: NotificationSettingsDTO,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    settings = db.query(UserSettings).filter(UserSettings.user_id == current_user.id).first()
+    if not settings:
+        settings = UserSettings(
+            user_id=current_user.id,
+            pantry_enabled=payload.pantry_enabled,
+            pantry_frequency=payload.pantry_frequency,
+            tasks_enabled=payload.tasks_enabled,
+            tasks_time=payload.tasks_time,
+        )
+        db.add(settings)
+    else:
+        settings.pantry_enabled = payload.pantry_enabled
+        settings.pantry_frequency = payload.pantry_frequency
+        settings.tasks_enabled = payload.tasks_enabled
+        settings.tasks_time = payload.tasks_time
+    db.commit()
+    db.refresh(settings)
+    return NotificationSettingsDTO(
+        pantry_enabled=settings.pantry_enabled,
+        pantry_frequency=settings.pantry_frequency,
+        tasks_enabled=settings.tasks_enabled,
+        tasks_time=settings.tasks_time,
+    )
+
