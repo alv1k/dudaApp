@@ -17,7 +17,11 @@ router = APIRouter(prefix="/pantry", tags=["Pantry"])
 
 def enrich_pantry_item(item: PantryItem) -> PantryItemResponse:
     res = PantryItemResponse.model_validate(item)
-    res.is_low = item.quantity <= item.min_threshold
+    if item.quantity is None:
+        res.is_low = False
+    else:
+        threshold = item.min_threshold if item.min_threshold is not None else 1.0
+        res.is_low = item.quantity > 0 and item.quantity <= threshold
     return res
 
 @router.get("", response_model=List[PantryItemResponse])
@@ -95,10 +99,12 @@ def adjust_pantry_quantity(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
-    item.quantity = max(0.0, round(item.quantity + payload.delta, 2))
+    current_qty = item.quantity if item.quantity is not None else 0.0
+    item.quantity = max(0.0, round(current_qty + payload.delta, 2))
     
     # Если количество упало ниже или равно минимальному порогу, создаем рекомендацию в список покупок
-    if item.quantity <= item.min_threshold:
+    threshold = item.min_threshold if item.min_threshold is not None else 1.0
+    if item.quantity > 0 and item.quantity <= threshold:
         shop_query = db.query(ShoppingItem).filter(
             ShoppingItem.name == item.name, ShoppingItem.is_bought == False
         )

@@ -35,8 +35,8 @@ export function KitchenScreen() {
   // Модалка добавления продукта в кладовую
   const [addPantryModal, setAddPantryModal] = useState(false);
   const [newPantryName, setNewPantryName] = useState('');
-  const [newPantryQty, setNewPantryQty] = useState('1');
-  const [newPantryUnit, setNewPantryUnit] = useState('шт');
+  const [newPantryQty, setNewPantryQty] = useState('');
+  const [newPantryUnit, setNewPantryUnit] = useState<'кг' | 'мл' | 'шт'>('шт');
   const [newPantryCategory, setNewPantryCategory] = useState('Бакалея');
 
   useEffect(() => {
@@ -235,14 +235,18 @@ export function KitchenScreen() {
     const trimmed = newPantryName.trim();
     if (!trimmed) return;
 
+    const rawQty = newPantryQty.trim();
+    const quantity = rawQty === '' ? null : (parseFloat(rawQty) || null);
+
     try {
       await PantryAPI.create({
         name: trimmed,
-        quantity: parseFloat(newPantryQty) || 1,
-        unit: newPantryUnit.trim() || 'шт',
-        category: newPantryCategory,
+        quantity,
+        unit: newPantryUnit,
+        category: newPantryCategory || 'Бакалея',
       });
       setNewPantryName('');
+      setNewPantryQty('');
       setAddPantryModal(false);
       loadPantry();
     } catch (e) {
@@ -571,45 +575,50 @@ export function KitchenScreen() {
               keyExtractor={(item) => item.id.toString()}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 40 }}
-              renderItem={({ item }) => (
-                <View style={styles.pantryCard}>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={styles.pantryName}>{item.name}</Text>
-                      {item.is_low && (
-                        <Text style={styles.lowBadge}>🔴 Мало</Text>
-                      )}
+              renderItem={({ item }) => {
+                const hasQty = item.quantity !== null && item.quantity !== undefined && !isNaN(Number(item.quantity));
+                return (
+                  <View style={styles.pantryCard}>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={styles.pantryName}>{item.name}</Text>
+                        {hasQty && item.is_low && (
+                          <Text style={styles.lowBadge}>🔴 Мало</Text>
+                        )}
+                      </View>
+                      <Text style={styles.pantryQty}>
+                        {hasQty
+                          ? `Остаток: ${item.quantity} ${item.unit || 'шт'} • ${item.category || 'Запас'}`
+                          : `В наличии (${item.unit || 'шт'}) • ${item.category || 'Запас'}`}
+                      </Text>
                     </View>
-                    <Text style={styles.pantryQty}>
-                      Остаток: {item.quantity} {item.unit} • {item.category || 'Запас'}
-                    </Text>
-                  </View>
 
-                  {/* Быстрые кнопки изменения расхода */}
-                  <View style={styles.qtyControls}>
-                    <TouchableOpacity
-                      style={styles.adjustBtn}
-                      onPress={() => handleAdjustQuantity(item.id, -0.2)}
-                    >
-                      <Text style={styles.adjustBtnText}>-</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.adjustBtn}
-                      onPress={() => handleAdjustQuantity(item.id, +0.5)}
-                    >
-                      <Text style={styles.adjustBtnText}>+</Text>
-                    </TouchableOpacity>
+                    {/* Быстрые кнопки изменения расхода */}
+                    <View style={styles.qtyControls}>
+                      <TouchableOpacity
+                        style={styles.adjustBtn}
+                        onPress={() => handleAdjustQuantity(item.id, -0.2)}
+                      >
+                        <Text style={styles.adjustBtnText}>-</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.adjustBtn}
+                        onPress={() => handleAdjustQuantity(item.id, +0.5)}
+                      >
+                        <Text style={styles.adjustBtnText}>+</Text>
+                      </TouchableOpacity>
 
-                    {/* Кнопка удаления продукта из кладовой */}
-                    <TouchableOpacity
-                      style={styles.deletePantryBtn}
-                      onPress={() => handleDeletePantryItem(item.id, item.name)}
-                    >
-                      <Text style={styles.deleteIcon}>🗑️</Text>
-                    </TouchableOpacity>
+                      {/* Кнопка удаления продукта из кладовой */}
+                      <TouchableOpacity
+                        style={styles.deletePantryBtn}
+                        onPress={() => handleDeletePantryItem(item.id, item.name)}
+                      >
+                        <Text style={styles.deleteIcon}>🗑️</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              )}
+                );
+              }}
             />
           )}
 
@@ -627,22 +636,28 @@ export function KitchenScreen() {
                   onChangeText={setNewPantryName}
                 />
 
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                   <TextInput
-                    style={[styles.modalInput, { flex: 1 }]}
-                    placeholder="Количество"
+                    style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
+                    placeholder="Остаток (необязательно)"
                     placeholderTextColor="#94A3B8"
                     keyboardType="numeric"
                     value={newPantryQty}
                     onChangeText={setNewPantryQty}
                   />
-                  <TextInput
-                    style={[styles.modalInput, { width: 80 }]}
-                    placeholder="Ед. (г/л/шт)"
-                    placeholderTextColor="#94A3B8"
-                    value={newPantryUnit}
-                    onChangeText={setNewPantryUnit}
-                  />
+                  <View style={styles.unitSelector}>
+                    {(['кг', 'мл', 'шт'] as const).map((u) => (
+                      <TouchableOpacity
+                        key={u}
+                        style={[styles.unitChip, newPantryUnit === u && styles.unitChipActive]}
+                        onPress={() => setNewPantryUnit(u)}
+                      >
+                        <Text style={[styles.unitChipText, newPantryUnit === u && styles.unitChipTextActive]}>
+                          {u}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 </View>
 
                 <TextInput
@@ -1208,4 +1223,34 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   chefDoneBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
+
+  // Селектор единиц измерения (кг / мл / шт)
+  unitSelector: {
+    flexDirection: 'row',
+    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+    padding: 3,
+  },
+  unitChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 38,
+  },
+  unitChipActive: {
+    backgroundColor: '#3B82F6',
+  },
+  unitChipText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  unitChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
 });
