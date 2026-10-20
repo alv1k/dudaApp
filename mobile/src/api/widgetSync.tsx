@@ -1,7 +1,6 @@
 import React from 'react';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import { TodayTasksWidget } from '../widgets/TodayTasksWidget';
-import { ShoppingListWidget } from '../widgets/ShoppingListWidget';
 import { QuickCaptureWidget } from '../widgets/QuickCaptureWidget';
 import { LocalStorage } from './storage';
 
@@ -26,7 +25,7 @@ export async function updateAppWidgets() {
     ];
     const shoppingItems = await LocalStorage.getShopping(false);
 
-    // 1. Дела на сегодня / Объединенный виджет
+    // 1. Дела на сегодня / Объединенный виджет (Задачи + Покупки + Буфер)
     const activeTabToday = await LocalStorage.getWidgetTab('TodayTasksWidget');
     try {
       await requestWidgetUpdate({
@@ -34,24 +33,6 @@ export async function updateAppWidgets() {
         renderWidget: () => (
           <TodayTasksWidget
             activeTab={activeTabToday || 'all'}
-            tasks={todayTasks}
-            unallocated={unallocated}
-            shoppingItems={shoppingItems}
-          />
-        ),
-      });
-    } catch {
-      // Игнорируем если виджет не вынесен на экран
-    }
-
-    // 2. Список покупок / Объединенный виджет
-    const activeTabShopping = await LocalStorage.getWidgetTab('ShoppingListWidget');
-    try {
-      await requestWidgetUpdate({
-        widgetName: 'ShoppingListWidget',
-        renderWidget: () => (
-          <ShoppingListWidget
-            activeTab={activeTabShopping || 'shopping'}
             tasks={todayTasks}
             unallocated={unallocated}
             shoppingItems={shoppingItems}

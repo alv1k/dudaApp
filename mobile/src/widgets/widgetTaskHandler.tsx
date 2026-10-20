@@ -2,7 +2,6 @@ import React from 'react';
 import { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { QuickCaptureWidget } from './QuickCaptureWidget';
 import { TodayTasksWidget } from './TodayTasksWidget';
-import { ShoppingListWidget } from './ShoppingListWidget';
 import { TasksAPI, ShoppingAPI, InboxAPI } from '../api/client';
 import { LocalStorage } from '../api/storage';
 
@@ -67,8 +66,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       break;
     }
 
-    case 'TodayTasksWidget':
-    case 'ShoppingListWidget': {
+    case 'TodayTasksWidget': {
       let tasks: any[] = [];
       let unallocated: any[] = [];
       let shopping: any[] = [];
@@ -115,9 +113,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
         shopping = await LocalStorage.getShopping(false);
       }
 
-      const defaultTab = widgetInfo.widgetName === 'ShoppingListWidget' ? 'shopping' : 'all';
       const storedTab = await LocalStorage.getWidgetTab(widgetInfo.widgetName);
-      const activeTab = storedTab || defaultTab;
+      const activeTab = storedTab || 'all';
 
       renderWidget(
         <TodayTasksWidget

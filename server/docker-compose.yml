@@ -3,7 +3,7 @@ version: '3.8'
 services:
   api:
     build: .
-    container_name: lifepantry_api
+    container_name: duda_api
     restart: always
     ports:
       - "8020:8000"
