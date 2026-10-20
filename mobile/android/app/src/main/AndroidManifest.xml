@@ -67,19 +67,5 @@
           android:name="android.appwidget.provider"
           android:resource="@xml/widgetprovider_todaytaskswidget" />
       </receiver>
-
-      <!-- ShoppingListWidget Receiver -->
-      <receiver
-        android:name=".widget.ShoppingListWidget"
-        android:exported="false"
-        android:label="Список покупок (Duda)">
-        <intent-filter>
-          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-          <action android:name="com.testrn.WIDGET_CLICK" />
-        </intent-filter>
-        <meta-data
-          android:name="android.appwidget.provider"
-          android:resource="@xml/widgetprovider_shoppinglistwidget" />
-      </receiver>
     </application>
 </manifest>
