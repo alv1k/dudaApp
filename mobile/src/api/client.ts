@@ -438,31 +438,158 @@ export const PantryAPI = {
     }
   },
 
-  getAIChefAdvice: async () => {
+  getAIChefAdvice: async (currentPantry?: any[]) => {
+    // 1. Собираем актуальный список продуктов
+    let pantry = currentPantry;
+    if (!pantry || pantry.length === 0) {
+      pantry = await LocalStorage.getPantry();
+    }
+
+    const cleanedItems = (pantry || []).filter((p: any) => p && (p.quantity === null || p.quantity === undefined || p.quantity > 0));
+
+    // 2. Пробуем отправить на сервер (передаем продукты в payload, чтобы работало и для гостей)
     try {
-      const data = await request('/pantry/ai-suggest', { method: 'POST' });
-      return data;
-    } catch {
-      const pantry = await LocalStorage.getPantry();
-      const available = pantry.filter((p: any) => (p.quantity || 0) > 0);
+      const data = await request('/pantry/ai-suggest', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: cleanedItems.map((p: any) => ({
+            name: p.name,
+            category: p.category || 'Бакалея',
+            quantity: p.quantity !== undefined ? p.quantity : null,
+            unit: p.unit || 'шт',
+          })),
+        }),
+      });
+      if (data && Array.isArray(data.ideas) && data.ideas.length > 0) {
+        return data;
+      }
+    } catch (err) {
+      console.warn('Backend AI suggest error, falling back to smart local chef:', err);
+    }
+
+    // 3. Умный локальный шеф-повар прямо на устройстве (работает всегда!)
+    const names = cleanedItems.map((p: any) => p.name);
+    const namesStr = names.join(' ').toLowerCase();
+
+    // Если в кладовой пока нет продуктов
+    if (cleanedItems.length === 0) {
       return {
-        chef_greeting: 'Привет! Режим оффлайн: вот что можно быстро приготовить из имеющихся запасов:',
+        chef_greeting: 'В вашей кладовой пока пусто! 🥫 Добавьте несколько продуктов (например, макароны, сыр, курицу или яйца), и я сразу предложу вкусные блюда.',
         ideas: [
           {
-            id: 'local-1',
-            title: 'Сытный обед из кладовой',
-            description: 'Простое и быстрое домашнее блюдо',
-            prep_time_minutes: 25,
+            id: 'starter-1',
+            title: 'Паста Карбонара по-домашнему',
+            description: 'Быстрая классика, для которой нужно минимум продуктов',
+            prep_time_minutes: 20,
             category: 'main',
-            instructions: '1. Возьмите продукты из кладовой.\n2. Обжарьте или отварите гарнир.\n3. Подавайте со специями и зеленью.',
-            used_pantry_ingredients: available.slice(0, 3).map((p: any) => p.name),
-            missing_ingredients: ['Любимые специи'],
+            instructions:
+              '1. Отварите спагетти в подсоленной воде.\n2. Обжарьте бекон или ветчину на среднем огне.\n3. Смешайте яйцо с тертым сыром и соедините с горячей пастой.',
+            used_pantry_ingredients: [],
+            missing_ingredients: ['Спагетти', 'Яйца', 'Сыр', 'Бекон'],
+          },
+          {
+            id: 'starter-2',
+            title: 'Нежный сырный омлет с зеленью',
+            description: 'Идеальный белковый завтрак за 10 минут',
+            prep_time_minutes: 10,
+            category: 'dessert',
+            instructions:
+              '1. Взбейте яйца с молоком и щепоткой соли.\n2. Вылейте на сковороду со сливочным маслом, посыпьте сыром.\n3. Сложите пополам и подавайте горячим.',
+            used_pantry_ingredients: [],
+            missing_ingredients: ['Яйца', 'Молоко', 'Сыр', 'Сливочное масло'],
+          },
+          {
+            id: 'starter-3',
+            title: 'Свежий греческий салат',
+            description: 'Легкий и сочный витаминный салат к любому столу',
+            prep_time_minutes: 10,
+            category: 'soup',
+            instructions:
+              '1. Нарежьте овощи крупными кубиками.\n2. Добавьте фету или брынзу и оливки.\n3. Заправьте оливковым маслом и орегано.',
+            used_pantry_ingredients: [],
+            missing_ingredients: ['Огурцы', 'Помидоры', 'Сыр Фета', 'Маслины'],
           },
         ],
-        general_shopping_tip: 'Подключитесь к сети для полного анализа нейросетью agy-inference.',
+        general_shopping_tip: 'Совет: нажмите «🛒 В покупки» на любой карточке, чтобы добавить недостающие продукты в список покупок!',
         is_fallback: true,
       };
     }
+
+    const ideas = [];
+
+    const hasMeat = ['фарш', 'мясо', 'говяд', 'свинин', 'куриц', 'филе', 'сосиск', 'колбас', 'индейк'].some((w) => namesStr.includes(w));
+    const hasGrains = ['рис', 'гречк', 'макарон', 'паста', 'булгур', 'пшено', 'картоф', 'овсян'].some((w) => namesStr.includes(w));
+    if (hasMeat || hasGrains) {
+      const used = names.filter((n: string) =>
+        ['фарш', 'мясо', 'рис', 'гречк', 'макарон', 'картоф', 'куриц', 'индейк'].some((w) => n.toLowerCase().includes(w))
+      );
+      ideas.push({
+        id: 'smart-1',
+        title: hasMeat && hasGrains ? 'Домашнее жаркое с сытным гарниром' : 'Горячее сытное блюдо',
+        description: 'Сытное, ароматное и простое в приготовлении блюдо из запасов',
+        prep_time_minutes: 30,
+        category: 'main',
+        instructions:
+          '1. Подготовьте продукты: нарежьте основу и гарнир.\n2. Обжарьте на среднем огне до румяной корочки.\n3. Добавьте специи, немного воды и тушите до готовности под крышкой.',
+        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
+        missing_ingredients: ['Свежая зелень', 'Сливочное масло'],
+      });
+    }
+
+    const hasDairy = ['молок', 'творог', 'сыр', 'яйц', 'масло', 'сметан', 'йогурт'].some((w) => namesStr.includes(w));
+    if (hasDairy) {
+      const used = names.filter((n: string) =>
+        ['молок', 'творог', 'сыр', 'яйц', 'масло', 'сметан', 'йогурт'].some((w) => n.toLowerCase().includes(w))
+      );
+      ideas.push({
+        id: 'smart-2',
+        title: 'Нежный завтрак от Шефа',
+        description: 'Быстрое и воздушное белковое блюдо для идеального утра',
+        prep_time_minutes: 15,
+        category: 'dessert',
+        instructions:
+          '1. Соедините продукты в миске и слегка взбейте вилкой.\n2. Разогрейте сковороду со сливочным маслом.\n3. Обжарьте с двух сторон до золотистой корочки.',
+        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
+        missing_ingredients: ['Мед или варенье'],
+      });
+    }
+
+    const hasVeggies = ['помидор', 'томат', 'огур', 'перец', 'капуст', 'морков', 'лук', 'чеснок', 'зелен'].some((w) => namesStr.includes(w));
+    if (hasVeggies) {
+      const used = names.filter((n: string) =>
+        ['помидор', 'томат', 'огур', 'перец', 'капуст', 'морков', 'лук', 'чеснок', 'зелен'].some((w) => n.toLowerCase().includes(w))
+      );
+      ideas.push({
+        id: 'smart-veggie',
+        title: 'Ароматное овощное соте',
+        description: 'Сочное и полезное блюдо с богатым вкусом',
+        prep_time_minutes: 20,
+        category: 'main',
+        instructions:
+          '1. Нарежьте овощи соломкой или кубиками.\n2. Быстро обжарьте на сильном огне с капелькой масла.\n3. Посолите, добавьте чеснок и подавайте горячим.',
+        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
+        missing_ingredients: ['Оливковое масло', 'Прованские травы'],
+      });
+    }
+
+    ideas.push({
+      id: 'smart-3',
+      title: 'Быстрый авторский обед Duda',
+      description: 'Сбалансированное блюдо из продуктов под рукой',
+      prep_time_minutes: 20,
+      category: 'main',
+      instructions:
+        '1. Отварите или обжарьте имеющиеся продукты из кладовой.\n2. Посолите, поперчите и добавьте специи по вкусу.\n3. Подавайте горячим к столу!',
+      used_pantry_ingredients: names.slice(0, 3),
+      missing_ingredients: ['Любимые специи'],
+    });
+
+    return {
+      chef_greeting: `Привет! Я изучил ваши запасы (${names.length} прод.). Вот что можно вкусно приготовить:`,
+      ideas,
+      general_shopping_tip: 'Совет: для расширения рецептов добавьте в кладовую овощи или свежие специи!',
+      is_fallback: true,
+    };
   },
 };
 

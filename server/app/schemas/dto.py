@@ -167,8 +167,12 @@ class AIChefRecipeIdea(BaseModel):
     used_pantry_ingredients: List[str] = []
     missing_ingredients: List[str] = []
 
+class AIChefRequest(BaseModel):
+    items: Optional[List[PantryItemCreate]] = None
+
 class AIChefResponse(BaseModel):
     chef_greeting: str
     ideas: List[AIChefRecipeIdea] = []
     general_shopping_tip: Optional[str] = None
     is_fallback: bool = False
+
