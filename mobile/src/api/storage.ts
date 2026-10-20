@@ -1,15 +1,29 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEYS = {
-  INBOX: '@lifepantry:inbox',
-  TASKS: '@lifepantry:tasks',
-  PANTRY: '@lifepantry:pantry',
-  SHOPPING: '@lifepantry:shopping',
-  RECIPES: '@lifepantry:recipes',
-  SYNC_QUEUE: '@lifepantry:sync_queue',
-  TOKEN: '@lifepantry:token',
-  USER: '@lifepantry:user',
+  INBOX: '@duda:inbox',
+  TASKS: '@duda:tasks',
+  PANTRY: '@duda:pantry',
+  SHOPPING: '@duda:shopping',
+  RECIPES: '@duda:recipes',
+  SYNC_QUEUE: '@duda:sync_queue',
+  TOKEN: '@duda:token',
+  USER: '@duda:user',
 };
+
+async function getItemWithFallback(key: string): Promise<string | null> {
+  const val = await AsyncStorage.getItem(key);
+  if (val !== null) return val;
+  const legacyKey = key.replace('@duda:', '@lifepantry:');
+  if (legacyKey !== key) {
+    const legacyVal = await AsyncStorage.getItem(legacyKey);
+    if (legacyVal !== null) {
+      await AsyncStorage.setItem(key, legacyVal);
+      return legacyVal;
+    }
+  }
+  return null;
+}
 
 // Начальные данные для оффлайн-режима, если локальное хранилище пусто
 const INITIAL_TASKS = [
@@ -246,7 +260,7 @@ export const LocalStorage = {
   // 1. Tasks
   async getTasks(timeframe?: string) {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.TASKS);
+      const raw = await getItemWithFallback(KEYS.TASKS);
       const isFiltered = timeframe && timeframe !== 'all';
       if (!raw) {
         await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(INITIAL_TASKS));
@@ -285,7 +299,7 @@ export const LocalStorage = {
   // 2. Shopping
   async getShopping(bought?: boolean) {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.SHOPPING);
+      const raw = await getItemWithFallback(KEYS.SHOPPING);
       if (!raw) {
         await AsyncStorage.setItem(KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING));
         return bought !== undefined ? INITIAL_SHOPPING.filter((s) => s.is_bought === bought) : INITIAL_SHOPPING;
@@ -308,7 +322,7 @@ export const LocalStorage = {
   // 3. Inbox
   async getInbox(onlyPending = true) {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.INBOX);
+      const raw = await getItemWithFallback(KEYS.INBOX);
       if (!raw) {
         await AsyncStorage.setItem(KEYS.INBOX, JSON.stringify(INITIAL_INBOX));
         return onlyPending ? INITIAL_INBOX.filter((i) => i.status === 'pending') : INITIAL_INBOX;
@@ -331,7 +345,7 @@ export const LocalStorage = {
   // 4. Pantry
   async getPantry(category?: string) {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.PANTRY);
+      const raw = await getItemWithFallback(KEYS.PANTRY);
       let all = raw ? JSON.parse(raw) : INITIAL_PANTRY;
       if (!raw || !Array.isArray(all) || all.length === 0) {
         all = [...INITIAL_PANTRY];
@@ -354,7 +368,7 @@ export const LocalStorage = {
   // 5. Recipes
   async getRecipes(params?: { category?: string; canCookOnly?: boolean; favoriteOnly?: boolean; maxMissing?: number } | boolean) {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.RECIPES);
+      const raw = await getItemWithFallback(KEYS.RECIPES);
       let all = raw ? JSON.parse(raw) : INITIAL_RECIPES;
       if (!raw || !Array.isArray(all) || all.length === 0 || all.length < INITIAL_RECIPES.length) {
         all = [...INITIAL_RECIPES];
@@ -447,7 +461,7 @@ export const LocalStorage = {
 
   async getQueue(): Promise<QueuedAction[]> {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.SYNC_QUEUE);
+      const raw = await getItemWithFallback(KEYS.SYNC_QUEUE);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -465,7 +479,8 @@ export const LocalStorage = {
   // 6. Активная вкладка комбинированного виджета
   async getWidgetTab(widgetName: string = 'default'): Promise<string> {
     try {
-      const val = await AsyncStorage.getItem(`@lifepantry:widget_tab_${widgetName}`);
+      const val = (await AsyncStorage.getItem(`@duda:widget_tab_${widgetName}`))
+        || (await AsyncStorage.getItem(`@lifepantry:widget_tab_${widgetName}`));
       return val || 'all';
     } catch {
       return 'all';
@@ -474,7 +489,7 @@ export const LocalStorage = {
 
   async setWidgetTab(tab: string, widgetName: string = 'default') {
     try {
-      await AsyncStorage.setItem(`@lifepantry:widget_tab_${widgetName}`, tab);
+      await AsyncStorage.setItem(`@duda:widget_tab_${widgetName}`, tab);
     } catch (e) {
       console.warn('LocalStorage.setWidgetTab error:', e);
     }
@@ -483,7 +498,7 @@ export const LocalStorage = {
   // 7. Пользователь и авторизация
   async getToken(): Promise<string | null> {
     try {
-      return await AsyncStorage.getItem(KEYS.TOKEN);
+      return await getItemWithFallback(KEYS.TOKEN);
     } catch {
       return null;
     }
@@ -503,7 +518,7 @@ export const LocalStorage = {
 
   async getUser(): Promise<any | null> {
     try {
-      const raw = await AsyncStorage.getItem(KEYS.USER);
+      const raw = await getItemWithFallback(KEYS.USER);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;

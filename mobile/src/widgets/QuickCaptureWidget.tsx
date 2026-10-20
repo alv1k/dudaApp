@@ -39,7 +39,7 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
         {/* 1-я ячейка: Текстовая заметка (только иконка) */}
         <FlexWidget
           clickAction="OPEN_URI"
-          clickActionData={{ uri: 'lifepantry://quick-text' }}
+          clickActionData={{ uri: 'duda://quick-text' }}
           style={{
             flex: 1,
             height: 'match_parent',
@@ -62,7 +62,7 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
         {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
         <FlexWidget
           clickAction="OPEN_URI"
-          clickActionData={{ uri: 'lifepantry://quick-voice' }}
+          clickActionData={{ uri: 'duda://quick-voice' }}
           style={{
             flex: 1,
             height: 'match_parent',

@@ -36,7 +36,7 @@ except Exception as e:
     print(f"Migration error (ignored if columns exist): {e}")
 
 app = FastAPI(
-    title="Life & Pantry Manager API",
+    title="Duda API",
     description="Бэкенд для задач, буфера входящих, кладовой, рецептов и списка покупок с поддержкой виджетов",
     version="1.0.0",
 )
@@ -65,15 +65,18 @@ from fastapi.responses import FileResponse
 def root():
     return {
         "status": "online",
-        "service": "Life & Pantry Manager API",
+        "service": "Duda API",
         "docs": "/docs",
         "download_apk": "/download/app.apk"
     }
 
 @app.get("/download/app.apk")
 def download_apk():
-    # Ищем APK файл в папке /app/data/LifePantry.apk или локальной data/LifePantry.apk
+    # Ищем APK файл в папке /app/data/Duda.apk, /app/data/LifePantry.apk или локальной data/
     candidates = [
+        os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "Duda.apk"),
+        "/app/data/Duda.apk",
+        os.path.join(os.getcwd(), "data", "Duda.apk"),
         os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "LifePantry.apk"),
         "/app/data/LifePantry.apk",
         os.path.join(os.getcwd(), "data", "LifePantry.apk")
@@ -82,7 +85,7 @@ def download_apk():
         if os.path.exists(apk_path):
             return FileResponse(
                 path=apk_path,
-                filename="LifePantry.apk",
+                filename="Duda.apk",
                 media_type="application/vnd.android.package-archive"
             )
     raise HTTPException(status_code=404, detail="Файл APK еще не загружен на сервер")

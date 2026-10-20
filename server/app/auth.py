@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import User
 
-SECRET_KEY = os.getenv("JWT_SECRET", "lifepantry-secret-key-change-in-prod-2026")
+SECRET_KEY = os.getenv("JWT_SECRET", "duda-secret-key-change-in-prod-2026")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 

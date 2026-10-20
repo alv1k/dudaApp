@@ -124,7 +124,7 @@ export function TodayTasksWidget({
           {activeTab === 'all' ? (
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://tasks' }}
+              clickActionData={{ uri: 'duda://tasks' }}
               style={{ flexDirection: 'row', alignItems: 'center' }}
             >
               <TextWidget
@@ -229,7 +229,7 @@ export function TodayTasksWidget({
             {/* Секция: Сегодня */}
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://tasks' }}
+              clickActionData={{ uri: 'duda://tasks' }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -268,7 +268,7 @@ export function TodayTasksWidget({
                 </FlexWidget>
                 <FlexWidget
                   clickAction="OPEN_URI"
-                  clickActionData={{ uri: 'lifepantry://tasks' }}
+                  clickActionData={{ uri: 'duda://tasks' }}
                   style={{ flex: 1 }}
                 >
                   <TextWidget
@@ -284,7 +284,7 @@ export function TodayTasksWidget({
             {sortedTasks.length === 0 && (
               <FlexWidget
                 clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://tasks' }}
+                clickActionData={{ uri: 'duda://tasks' }}
                 style={{ marginBottom: 2 }}
               >
                 <TextWidget
@@ -297,7 +297,7 @@ export function TodayTasksWidget({
             {/* Секция: Нераспределенные */}
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://inbox' }}
+              clickActionData={{ uri: 'duda://inbox' }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -315,7 +315,7 @@ export function TodayTasksWidget({
               <FlexWidget
                 key={`unallocated-${u.id}`}
                 clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://inbox' }}
+                clickActionData={{ uri: 'duda://inbox' }}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -352,7 +352,7 @@ export function TodayTasksWidget({
             {/* Секция: Покупки */}
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://shopping' }}
+              clickActionData={{ uri: 'duda://shopping' }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -389,7 +389,7 @@ export function TodayTasksWidget({
                 </FlexWidget>
                 <FlexWidget
                   clickAction="OPEN_URI"
-                  clickActionData={{ uri: 'lifepantry://shopping' }}
+                  clickActionData={{ uri: 'duda://shopping' }}
                   style={{ flex: 1 }}
                 >
                   <TextWidget
@@ -416,7 +416,7 @@ export function TodayTasksWidget({
           <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://tasks' }}
+              clickActionData={{ uri: 'duda://tasks' }}
               style={{ marginBottom: 4 }}
             >
               <TextWidget
@@ -428,7 +428,7 @@ export function TodayTasksWidget({
             {sortedTasks.length === 0 ? (
               <FlexWidget
                 clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://tasks' }}
+                clickActionData={{ uri: 'duda://tasks' }}
                 style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
               >
                 <TextWidget
@@ -463,7 +463,7 @@ export function TodayTasksWidget({
                   </FlexWidget>
                   <FlexWidget
                     clickAction="OPEN_URI"
-                    clickActionData={{ uri: 'lifepantry://tasks' }}
+                    clickActionData={{ uri: 'duda://tasks' }}
                     style={{ flex: 1 }}
                   >
                     <TextWidget
@@ -485,7 +485,7 @@ export function TodayTasksWidget({
           <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://inbox' }}
+              clickActionData={{ uri: 'duda://inbox' }}
               style={{ marginBottom: 4 }}
             >
               <TextWidget
@@ -497,7 +497,7 @@ export function TodayTasksWidget({
             {uniqueUnallocated.length === 0 ? (
               <FlexWidget
                 clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://inbox' }}
+                clickActionData={{ uri: 'duda://inbox' }}
                 style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
               >
                 <TextWidget
@@ -510,7 +510,7 @@ export function TodayTasksWidget({
                 <FlexWidget
                   key={`unalloc-full-${u.id}`}
                   clickAction="OPEN_URI"
-                  clickActionData={{ uri: 'lifepantry://inbox' }}
+                  clickActionData={{ uri: 'duda://inbox' }}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -543,7 +543,7 @@ export function TodayTasksWidget({
           <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
             <FlexWidget
               clickAction="OPEN_URI"
-              clickActionData={{ uri: 'lifepantry://shopping' }}
+              clickActionData={{ uri: 'duda://shopping' }}
               style={{ marginBottom: 4 }}
             >
               <TextWidget
@@ -555,7 +555,7 @@ export function TodayTasksWidget({
             {uniqueShopping.length === 0 ? (
               <FlexWidget
                 clickAction="OPEN_URI"
-                clickActionData={{ uri: 'lifepantry://shopping' }}
+                clickActionData={{ uri: 'duda://shopping' }}
                 style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
               >
                 <TextWidget
@@ -587,7 +587,7 @@ export function TodayTasksWidget({
                   </FlexWidget>
                   <FlexWidget
                     clickAction="OPEN_URI"
-                    clickActionData={{ uri: 'lifepantry://shopping' }}
+                    clickActionData={{ uri: 'duda://shopping' }}
                     style={{ flex: 1 }}
                   >
                     <TextWidget
