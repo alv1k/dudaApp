@@ -15,12 +15,17 @@ def get_endpoint_url(base: str) -> str:
         url = f"{url}/chat/completions"
     return url
 
-async def generate_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse:
-    available = [
-        f"{p.name} ({p.quantity} {p.unit})"
-        for p in pantry_items
-        if (p.quantity or 0) > 0
-    ]
+async def generate_chef_advice(pantry_items: list) -> AIChefResponse:
+    available = []
+    for p in pantry_items:
+        p_name = p.name if hasattr(p, "name") else p.get("name", "")
+        p_qty = getattr(p, "quantity", None)
+        p_unit = getattr(p, "unit", "шт")
+        if p_qty is not None:
+            if p_qty > 0:
+                available.append(f"{p_name} ({p_qty} {p_unit})")
+        else:
+            available.append(f"{p_name} ({p_unit})")
 
     if not available:
         return AIChefResponse(
@@ -112,10 +117,16 @@ async def generate_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
     return build_fallback_chef_advice(pantry_items)
 
 
-def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse:
+def build_fallback_chef_advice(pantry_items: list) -> AIChefResponse:
     """Умный резервный шеф-повар на основе сопоставления продуктов кладовой."""
-    item_names = {p.name.lower().strip(): p for p in pantry_items if (p.quantity or 0) > 0}
-    all_names_str = " ".join(item_names.keys())
+    cleaned_items = []
+    for p in pantry_items:
+        p_name = p.name if hasattr(p, "name") else p.get("name", "")
+        p_qty = getattr(p, "quantity", None)
+        if p_qty is None or p_qty > 0:
+            cleaned_items.append(p_name.strip())
+
+    all_names_str = " ".join([n.lower() for n in cleaned_items])
 
     ideas: List[AIChefRecipeIdea] = []
 
@@ -123,7 +134,7 @@ def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
     has_meat = any(w in all_names_str for w in ["фарш", "мясо", "говяд", "свинин", "куриц", "филе"])
     has_grains = any(w in all_names_str for w in ["рис", "гречк", "макарон", "паста", "булгур", "пшено"])
     if has_meat and has_grains:
-        used = [p.name for p in pantry_items if any(w in p.name.lower() for w in ["фарш", "мясо", "рис", "гречк", "макарон"])]
+        used = [n for n in cleaned_items if any(w in n.lower() for w in ["фарш", "мясо", "рис", "гречк", "макарон"])]
         ideas.append(
             AIChefRecipeIdea(
                 id="fb-1",
@@ -132,7 +143,7 @@ def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
                 prep_time_minutes=35,
                 category="main",
                 instructions="1. Обжарьте мясо/фарш на среднем огне до румяной корочки.\n2. Отварите гарнир в подсоленной воде.\n3. Соедините ингредиенты, добавьте любимые специи и потушите 5 минут.",
-                used_pantry_ingredients=used[:3],
+                used_pantry_ingredients=used[:3] if used else cleaned_items[:2],
                 missing_ingredients=["Свежая зелень", "Сливочное масло"]
             )
         )
@@ -140,7 +151,7 @@ def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
     # Правило 2: Молочные / Яйца / Творог
     has_dairy = any(w in all_names_str for w in ["молок", "творог", "сыр", "яйц", "масло"])
     if has_dairy:
-        used = [p.name for p in pantry_items if any(w in p.name.lower() for w in ["молок", "творог", "сыр", "яйц"])]
+        used = [n for n in cleaned_items if any(w in n.lower() for w in ["молок", "творог", "сыр", "яйц"])]
         ideas.append(
             AIChefRecipeIdea(
                 id="fb-2",
@@ -149,7 +160,7 @@ def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
                 prep_time_minutes=15,
                 category="dessert",
                 instructions="1. Взбейте основу вилкой с щепоткой соли или сахара.\n2. Выложите на разогретую сковороду.\n3. Готовьте под крышкой на медленном огне до золотистой корочки.",
-                used_pantry_ingredients=used[:3],
+                used_pantry_ingredients=used[:3] if used else cleaned_items[:2],
                 missing_ingredients=[]
             )
         )
@@ -162,8 +173,8 @@ def build_fallback_chef_advice(pantry_items: List[PantryItem]) -> AIChefResponse
             description="Простое и сбалансированное блюдо из продуктов под рукой",
             prep_time_minutes=20,
             category="main",
-            instructions="1. Проверьте ингредиенты и нарежьте порционными кусочками.\n2. Припустите на сковороде или отварите.\n3. Подавайте горячим с домашним соусом.",
-            used_pantry_ingredients=[p.name for p in pantry_items[:2]],
+            instructions="1. Проверьте ингредиенты и нарежьте порционными кусочками.\n2. Припустите на сковороде или отварите.\n3. Подавайте горячим со специями и зеленью.",
+            used_pantry_ingredients=cleaned_items[:3] if cleaned_items else ["Продукты кладовой"],
             missing_ingredients=["Пряные травы"]
         )
     )
