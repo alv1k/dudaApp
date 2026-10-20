@@ -30,6 +30,7 @@
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="duda" />
             <data android:scheme="lifepantry" />
         </intent-filter>
       </activity>
@@ -43,7 +44,7 @@
       <receiver
         android:name=".widget.QuickCaptureWidget"
         android:exported="false"
-        android:label="Быстрый ввод (LifePantry)">
+        android:label="Быстрый ввод (Duda)">
         <intent-filter>
           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
           <action android:name="com.testrn.WIDGET_CLICK" />
@@ -57,7 +58,7 @@
       <receiver
         android:name=".widget.TodayTasksWidget"
         android:exported="false"
-        android:label="Дела на сегодня (LifePantry)">
+        android:label="Дела на сегодня (Duda)">
         <intent-filter>
           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
           <action android:name="com.testrn.WIDGET_CLICK" />
@@ -65,20 +66,6 @@
         <meta-data
           android:name="android.appwidget.provider"
           android:resource="@xml/widgetprovider_todaytaskswidget" />
-      </receiver>
-
-      <!-- ShoppingListWidget Receiver -->
-      <receiver
-        android:name=".widget.ShoppingListWidget"
-        android:exported="false"
-        android:label="Список покупок (LifePantry)">
-        <intent-filter>
-          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-          <action android:name="com.testrn.WIDGET_CLICK" />
-        </intent-filter>
-        <meta-data
-          android:name="android.appwidget.provider"
-          android:resource="@xml/widgetprovider_shoppinglistwidget" />
       </receiver>
     </application>
 </manifest>
