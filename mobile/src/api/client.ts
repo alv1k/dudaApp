@@ -1,5 +1,5 @@
 // API клиент с поддержкой оффлайн-кэша, очереди синхронизации и обновления нативных виджетов
-import { LocalStorage } from './storage';
+import { LocalStorage, NotificationSettings } from './storage';
 import { updateAppWidgets } from './widgetSync';
 
 // Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
@@ -367,12 +367,17 @@ export const PantryAPI = {
   create: async (item: {
     name: string;
     category: string;
-    quantity: number;
+    quantity?: number | null;
     unit: string;
     min_threshold?: number;
   }) => {
     const all = await LocalStorage.getPantry();
-    const newItem = { id: Date.now(), ...item };
+    const newItem = {
+      id: Date.now(),
+      ...item,
+      quantity: item.quantity !== undefined ? item.quantity : null,
+      is_low: false,
+    };
     await LocalStorage.setPantry([...all, newItem]);
 
     try {
@@ -395,7 +400,9 @@ export const PantryAPI = {
     const all = await LocalStorage.getPantry();
     const item = all.find((p: any) => p.id === id);
     if (item) {
-      item.quantity = Math.max(0, item.quantity + delta);
+      const current = (item.quantity !== null && item.quantity !== undefined) ? item.quantity : 0;
+      item.quantity = Math.max(0, Math.round((current + delta) * 10) / 10);
+      item.is_low = item.quantity > 0 && item.quantity <= (item.min_threshold || 1.0);
       await LocalStorage.setPantry([...all]);
     }
 
@@ -428,6 +435,33 @@ export const PantryAPI = {
         method: 'DELETE',
       });
       return { success: true };
+    }
+  },
+
+  getAIChefAdvice: async () => {
+    try {
+      const data = await request('/pantry/ai-suggest', { method: 'POST' });
+      return data;
+    } catch {
+      const pantry = await LocalStorage.getPantry();
+      const available = pantry.filter((p: any) => (p.quantity || 0) > 0);
+      return {
+        chef_greeting: 'Привет! Режим оффлайн: вот что можно быстро приготовить из имеющихся запасов:',
+        ideas: [
+          {
+            id: 'local-1',
+            title: 'Сытный обед из кладовой',
+            description: 'Простое и быстрое домашнее блюдо',
+            prep_time_minutes: 25,
+            category: 'main',
+            instructions: '1. Возьмите продукты из кладовой.\n2. Обжарьте или отварите гарнир.\n3. Подавайте со специями и зеленью.',
+            used_pantry_ingredients: available.slice(0, 3).map((p: any) => p.name),
+            missing_ingredients: ['Любимые специи'],
+          },
+        ],
+        general_shopping_tip: 'Подключитесь к сети для полного анализа нейросетью agy-inference.',
+        is_fallback: true,
+      };
     }
   },
 };
@@ -736,6 +770,43 @@ export const AuthAPI = {
     } catch (e) {
       console.warn('Sync guest data error:', e);
       return null;
+    }
+  },
+};
+
+// 7. Настройки профиля и уведомлений
+export const SettingsAPI = {
+  get: async (): Promise<NotificationSettings> => {
+    try {
+      const data = await request('/auth/settings');
+      const settings: NotificationSettings = {
+        pantryEnabled: data.pantry_enabled ?? true,
+        pantryFrequency: (data.pantry_frequency as any) || 'weekly',
+        tasksEnabled: data.tasks_enabled ?? true,
+        tasksTime: data.tasks_time || '09:00',
+      };
+      await LocalStorage.setNotificationSettings(settings);
+      return settings;
+    } catch {
+      return await LocalStorage.getNotificationSettings();
+    }
+  },
+
+  update: async (settings: NotificationSettings): Promise<NotificationSettings> => {
+    await LocalStorage.setNotificationSettings(settings);
+    try {
+      await request('/auth/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          pantry_enabled: settings.pantryEnabled,
+          pantry_frequency: settings.pantryFrequency,
+          tasks_enabled: settings.tasksEnabled,
+          tasks_time: settings.tasksTime,
+        }),
+      });
+      return settings;
+    } catch {
+      return settings;
     }
   },
 };

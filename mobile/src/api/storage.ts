@@ -9,6 +9,7 @@ const KEYS = {
   SYNC_QUEUE: '@duda:sync_queue',
   TOKEN: '@duda:token',
   USER: '@duda:user',
+  NOTIFICATIONS: '@duda:notifications',
 };
 
 async function getItemWithFallback(key: string): Promise<string | null> {
@@ -544,4 +545,36 @@ export const LocalStorage = {
       console.warn('LocalStorage.logout error:', e);
     }
   },
+
+  async getNotificationSettings(): Promise<NotificationSettings> {
+    try {
+      const raw = await getItemWithFallback(KEYS.NOTIFICATIONS);
+      return raw ? { ...DEFAULT_NOTIFICATION_SETTINGS, ...JSON.parse(raw) } : DEFAULT_NOTIFICATION_SETTINGS;
+    } catch {
+      return DEFAULT_NOTIFICATION_SETTINGS;
+    }
+  },
+
+  async setNotificationSettings(settings: NotificationSettings) {
+    try {
+      await AsyncStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(settings));
+    } catch (e) {
+      console.warn('LocalStorage.setNotificationSettings error:', e);
+    }
+  },
 };
+
+export interface NotificationSettings {
+  pantryEnabled: boolean;
+  pantryFrequency: 'daily' | 'weekly' | 'monthly';
+  tasksEnabled: boolean;
+  tasksTime: string;
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  pantryEnabled: true,
+  pantryFrequency: 'weekly',
+  tasksEnabled: true,
+  tasksTime: '09:00',
+};
+

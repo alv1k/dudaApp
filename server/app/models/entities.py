@@ -16,6 +16,20 @@ class User(Base):
     pantry_items = relationship("PantryItem", back_populates="user", cascade="all, delete-orphan")
     shopping_items = relationship("ShoppingItem", back_populates="user", cascade="all, delete-orphan")
     recipes = relationship("Recipe", back_populates="user", cascade="all, delete-orphan")
+    settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
+
+class UserSettings(Base):
+    __tablename__ = "user_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    pantry_enabled = Column(Boolean, default=True)
+    pantry_frequency = Column(String, default="weekly")  # "daily", "weekly", "monthly"
+    tasks_enabled = Column(Boolean, default=True)
+    tasks_time = Column(String, default="09:00")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = relationship("User", back_populates="settings")
 
 class InboxItem(Base):
     __tablename__ = "inbox_items"
@@ -51,8 +65,8 @@ class PantryItem(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     name = Column(String, nullable=False, index=True)
     category = Column(String, nullable=False)  # "meat", "grains", "sugar", "oil", "spices", "other"
-    quantity = Column(Float, default=0.0)
-    unit = Column(String, default="кг")  # "кг", "г", "шт", "л", "мл", "пачка"
+    quantity = Column(Float, nullable=True, default=None)
+    unit = Column(String, default="шт")  # "кг", "мл", "шт"
     min_threshold = Column(Float, default=1.0)  # Порог, ниже которого подсвечивается как "заканчивается"
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
