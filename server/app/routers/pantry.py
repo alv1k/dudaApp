@@ -9,7 +9,9 @@ from app.schemas.dto import (
     PantryItemUpdate,
     PantryItemAdjust,
     PantryItemResponse,
+    AIChefResponse,
 )
+from app.services.ai_chef import generate_chef_advice
 
 router = APIRouter(prefix="/pantry", tags=["Pantry"])
 
@@ -139,3 +141,18 @@ def delete_pantry_item(
     db.delete(item)
     db.commit()
     return {"status": "deleted"}
+
+@router.post("/ai-suggest", response_model=AIChefResponse)
+async def get_ai_chef_suggestions(
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(PantryItem)
+    if current_user:
+        query = query.filter(PantryItem.user_id == current_user.id)
+    else:
+        query = query.filter(PantryItem.user_id.is_(None))
+
+    items = query.all()
+    return await generate_chef_advice(items)
+

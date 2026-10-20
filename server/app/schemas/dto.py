@@ -135,3 +135,26 @@ class RecipeResponse(RecipeBase):
     missing_ingredients: List[str] = []
     available_ingredients: List[str] = []
     model_config = ConfigDict(from_attributes=True)
+
+# --- AI Chef Schemas ---
+class AIChefIngredient(BaseModel):
+    name: str
+    quantity: Optional[float] = 1.0
+    unit: Optional[str] = "шт"
+    is_missing: bool = False
+
+class AIChefRecipeIdea(BaseModel):
+    id: Optional[str] = None
+    title: str
+    description: str
+    prep_time_minutes: int = 20
+    category: str = "main"
+    instructions: str
+    used_pantry_ingredients: List[str] = []
+    missing_ingredients: List[str] = []
+
+class AIChefResponse(BaseModel):
+    chef_greeting: str
+    ideas: List[AIChefRecipeIdea] = []
+    general_shopping_tip: Optional[str] = None
+    is_fallback: bool = False
