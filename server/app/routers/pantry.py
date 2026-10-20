@@ -9,6 +9,7 @@ from app.schemas.dto import (
     PantryItemUpdate,
     PantryItemAdjust,
     PantryItemResponse,
+    AIChefRequest,
     AIChefResponse,
 )
 from app.services.ai_chef import generate_chef_advice
@@ -55,6 +56,24 @@ def create_pantry_item(
     db.commit()
     db.refresh(item)
     return enrich_pantry_item(item)
+
+@router.post("/ai-suggest", response_model=AIChefResponse)
+async def get_ai_chef_suggestions(
+    payload: Optional[AIChefRequest] = None,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    if payload and payload.items is not None and len(payload.items) > 0:
+        items = payload.items
+    else:
+        query = db.query(PantryItem)
+        if current_user:
+            query = query.filter(PantryItem.user_id == current_user.id)
+        else:
+            query = query.filter(PantryItem.user_id.is_(None))
+        items = query.all()
+
+    return await generate_chef_advice(items)
 
 @router.patch("/{item_id}", response_model=PantryItemResponse)
 def update_pantry_item(
@@ -147,18 +166,4 @@ def delete_pantry_item(
     db.delete(item)
     db.commit()
     return {"status": "deleted"}
-
-@router.post("/ai-suggest", response_model=AIChefResponse)
-async def get_ai_chef_suggestions(
-    current_user: Optional[User] = Depends(get_optional_current_user),
-    db: Session = Depends(get_db)
-):
-    query = db.query(PantryItem)
-    if current_user:
-        query = query.filter(PantryItem.user_id == current_user.id)
-    else:
-        query = query.filter(PantryItem.user_id.is_(None))
-
-    items = query.all()
-    return await generate_chef_advice(items)
 
