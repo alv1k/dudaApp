@@ -51,12 +51,19 @@ class TaskResponse(TaskBase):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+from enum import Enum
+
+class PantryUnit(str, Enum):
+    KG = "кг"
+    ML = "мл"
+    PCS = "шт"
+
 # --- Pantry Schemas ---
 class PantryItemBase(BaseModel):
     name: str
     category: str  # "meat", "grains", "sugar", "oil", "spices", "other"
-    quantity: float = 0.0
-    unit: str = "кг"
+    quantity: Optional[float] = None
+    unit: str = PantryUnit.PCS.value
     min_threshold: float = 1.0
 
 class PantryItemCreate(PantryItemBase):
@@ -76,6 +83,13 @@ class PantryItemResponse(PantryItemBase):
     id: int
     updated_at: Optional[datetime] = None
     is_low: bool = False
+    model_config = ConfigDict(from_attributes=True)
+
+class NotificationSettingsDTO(BaseModel):
+    pantry_enabled: bool = True
+    pantry_frequency: str = "weekly"  # "daily", "weekly", "monthly"
+    tasks_enabled: bool = True
+    tasks_time: str = "09:00"  # "09:00", "13:00", "19:00", "21:00"
     model_config = ConfigDict(from_attributes=True)
 
 # --- Shopping Schemas ---
