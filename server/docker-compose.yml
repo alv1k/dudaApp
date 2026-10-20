@@ -12,3 +12,7 @@ services:
       - ./data:/app/data
     environment:
       - DATABASE_URL=sqlite:////app/data/app.db
+      - AGY_INFERENCE_URL=http://host.docker.internal:8000/v1
+      - AGY_MODEL_NAME=default
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -27,11 +27,16 @@ export function KitchenScreen() {
   const [selectedCategory, setSelectedCategory] = useState<RecipeCategory>('all');
   const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>('all');
 
+  // AI Шеф-повар (agy-inference)
+  const [chefModalVisible, setChefModalVisible] = useState(false);
+  const [chefLoading, setChefLoading] = useState(false);
+  const [chefAdvice, setChefAdvice] = useState<any>(null);
+
   // Модалка добавления продукта в кладовую
   const [addPantryModal, setAddPantryModal] = useState(false);
   const [newPantryName, setNewPantryName] = useState('');
-  const [newPantryQty, setNewPantryQty] = useState('1');
-  const [newPantryUnit, setNewPantryUnit] = useState('шт');
+  const [newPantryQty, setNewPantryQty] = useState('');
+  const [newPantryUnit, setNewPantryUnit] = useState<'кг' | 'мл' | 'шт'>('шт');
   const [newPantryCategory, setNewPantryCategory] = useState('Бакалея');
 
   useEffect(() => {
@@ -142,6 +147,58 @@ export function KitchenScreen() {
     }
   };
 
+  const handleAskAIChef = async () => {
+    try {
+      setChefLoading(true);
+      const data = await PantryAPI.getAIChefAdvice();
+      setChefAdvice(data);
+      setChefModalVisible(true);
+    } catch (e) {
+      console.warn('Error asking AI chef:', e);
+      Alert.alert('Шеф-повар', 'Не удалось получить советы шефа. Попробуйте еще раз.');
+    } finally {
+      setChefLoading(false);
+    }
+  };
+
+  const handleSaveChefRecipe = async (idea: any) => {
+    try {
+      const ingredients = [
+        ...(idea.used_pantry_ingredients || []).map((name: string) => ({ name, quantity: 1, unit: 'порц' })),
+        ...(idea.missing_ingredients || []).map((name: string) => ({ name, quantity: 1, unit: 'шт' })),
+      ];
+      await RecipesAPI.create({
+        title: idea.title,
+        description: `${idea.description || ''}${idea.instructions ? `\n\nПриготовление:\n${idea.instructions}` : ''}`,
+        category: idea.category || 'main',
+        prep_time_minutes: idea.prep_time_minutes || 20,
+        ingredients,
+      });
+      Alert.alert('Сохранено! 👨‍🍳', `Рецепт «${idea.title}» добавлен в вашу кулинарную книгу.`);
+      loadRecipes();
+    } catch (e) {
+      console.warn('Error saving chef recipe:', e);
+      Alert.alert('Ошибка', 'Не удалось сохранить рецепт.');
+    }
+  };
+
+  const handleAddChefMissingToShopping = async (idea: any) => {
+    try {
+      const missing = idea.missing_ingredients || [];
+      if (missing.length === 0) {
+        Alert.alert('Все есть!', 'Все необходимые продукты для этого блюда уже есть в вашей кладовой!');
+        return;
+      }
+      for (const itemStr of missing) {
+        await ShoppingAPI.create(itemStr.trim(), 1, 'шт', 'Продукты');
+      }
+      Alert.alert('Добавлено! 🛒', `Недостающие продукты (${missing.length} шт.) добавлены в список покупок.`);
+    } catch (e) {
+      console.warn('Error adding missing to shopping:', e);
+      Alert.alert('Ошибка', 'Не удалось добавить в покупки.');
+    }
+  };
+
   const handleAdjustQuantity = async (id: number, delta: number) => {
     try {
       await PantryAPI.adjust(id, delta);
@@ -178,14 +235,18 @@ export function KitchenScreen() {
     const trimmed = newPantryName.trim();
     if (!trimmed) return;
 
+    const rawQty = newPantryQty.trim();
+    const quantity = rawQty === '' ? null : (parseFloat(rawQty) || null);
+
     try {
       await PantryAPI.create({
         name: trimmed,
-        quantity: parseFloat(newPantryQty) || 1,
-        unit: newPantryUnit.trim() || 'шт',
-        category: newPantryCategory,
+        quantity,
+        unit: newPantryUnit,
+        category: newPantryCategory || 'Бакалея',
       });
       setNewPantryName('');
+      setNewPantryQty('');
       setAddPantryModal(false);
       loadPantry();
     } catch (e) {
@@ -347,6 +408,18 @@ export function KitchenScreen() {
                 <Text style={styles.syncBtnText}>🔄 Из сети</Text>
               )}
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.aiChefSmallBtn}
+              onPress={handleAskAIChef}
+              disabled={chefLoading}
+            >
+              {chefLoading ? (
+                <ActivityIndicator size="small" color="#C084FC" />
+              ) : (
+                <Text style={styles.aiChefSmallBtnText}>✨ Шеф-повар</Text>
+              )}
+            </TouchableOpacity>
           </ScrollView>
 
           {loading ? (
@@ -468,6 +541,32 @@ export function KitchenScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* AI Шеф-повар карточка */}
+          <View style={styles.aiChefCard}>
+            <View style={styles.aiChefHeader}>
+              <Text style={styles.aiChefBadge}>🤖 Нейрошеф agy-inference</Text>
+            </View>
+            <View style={styles.aiChefBody}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={styles.aiChefTitle}>Что приготовить из запасов?</Text>
+                <Text style={styles.aiChefDesc}>
+                  Шеф подберет рецепты на основе текущих остатков в вашей кладовой
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.aiChefBtn}
+                onPress={handleAskAIChef}
+                disabled={chefLoading}
+              >
+                {chefLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.aiChefBtnText}>Спросить 💡</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {loading ? (
             <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
           ) : (
@@ -476,45 +575,50 @@ export function KitchenScreen() {
               keyExtractor={(item) => item.id.toString()}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 40 }}
-              renderItem={({ item }) => (
-                <View style={styles.pantryCard}>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={styles.pantryName}>{item.name}</Text>
-                      {item.is_low && (
-                        <Text style={styles.lowBadge}>🔴 Мало</Text>
-                      )}
+              renderItem={({ item }) => {
+                const hasQty = item.quantity !== null && item.quantity !== undefined && !isNaN(Number(item.quantity));
+                return (
+                  <View style={styles.pantryCard}>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={styles.pantryName}>{item.name}</Text>
+                        {hasQty && item.is_low && (
+                          <Text style={styles.lowBadge}>🔴 Мало</Text>
+                        )}
+                      </View>
+                      <Text style={styles.pantryQty}>
+                        {hasQty
+                          ? `Остаток: ${item.quantity} ${item.unit || 'шт'} • ${item.category || 'Запас'}`
+                          : `В наличии (${item.unit || 'шт'}) • ${item.category || 'Запас'}`}
+                      </Text>
                     </View>
-                    <Text style={styles.pantryQty}>
-                      Остаток: {item.quantity} {item.unit} • {item.category || 'Запас'}
-                    </Text>
-                  </View>
 
-                  {/* Быстрые кнопки изменения расхода */}
-                  <View style={styles.qtyControls}>
-                    <TouchableOpacity
-                      style={styles.adjustBtn}
-                      onPress={() => handleAdjustQuantity(item.id, -0.2)}
-                    >
-                      <Text style={styles.adjustBtnText}>-</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.adjustBtn}
-                      onPress={() => handleAdjustQuantity(item.id, +0.5)}
-                    >
-                      <Text style={styles.adjustBtnText}>+</Text>
-                    </TouchableOpacity>
+                    {/* Быстрые кнопки изменения расхода */}
+                    <View style={styles.qtyControls}>
+                      <TouchableOpacity
+                        style={styles.adjustBtn}
+                        onPress={() => handleAdjustQuantity(item.id, -0.2)}
+                      >
+                        <Text style={styles.adjustBtnText}>-</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.adjustBtn}
+                        onPress={() => handleAdjustQuantity(item.id, +0.5)}
+                      >
+                        <Text style={styles.adjustBtnText}>+</Text>
+                      </TouchableOpacity>
 
-                    {/* Кнопка удаления продукта из кладовой */}
-                    <TouchableOpacity
-                      style={styles.deletePantryBtn}
-                      onPress={() => handleDeletePantryItem(item.id, item.name)}
-                    >
-                      <Text style={styles.deleteIcon}>🗑️</Text>
-                    </TouchableOpacity>
+                      {/* Кнопка удаления продукта из кладовой */}
+                      <TouchableOpacity
+                        style={styles.deletePantryBtn}
+                        onPress={() => handleDeletePantryItem(item.id, item.name)}
+                      >
+                        <Text style={styles.deleteIcon}>🗑️</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              )}
+                );
+              }}
             />
           )}
 
@@ -532,22 +636,28 @@ export function KitchenScreen() {
                   onChangeText={setNewPantryName}
                 />
 
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                   <TextInput
-                    style={[styles.modalInput, { flex: 1 }]}
-                    placeholder="Количество"
+                    style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
+                    placeholder="Остаток (необязательно)"
                     placeholderTextColor="#94A3B8"
                     keyboardType="numeric"
                     value={newPantryQty}
                     onChangeText={setNewPantryQty}
                   />
-                  <TextInput
-                    style={[styles.modalInput, { width: 80 }]}
-                    placeholder="Ед. (г/л/шт)"
-                    placeholderTextColor="#94A3B8"
-                    value={newPantryUnit}
-                    onChangeText={setNewPantryUnit}
-                  />
+                  <View style={styles.unitSelector}>
+                    {(['кг', 'мл', 'шт'] as const).map((u) => (
+                      <TouchableOpacity
+                        key={u}
+                        style={[styles.unitChip, newPantryUnit === u && styles.unitChipActive]}
+                        onPress={() => setNewPantryUnit(u)}
+                      >
+                        <Text style={[styles.unitChipText, newPantryUnit === u && styles.unitChipTextActive]}>
+                          {u}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 </View>
 
                 <TextInput
@@ -577,6 +687,129 @@ export function KitchenScreen() {
           </Modal>
         </>
       )}
+
+      {/* Модальное окно AI Шеф-повара */}
+      <Modal
+        visible={chefModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setChefModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.chefModalContent]}>
+            <View style={styles.chefModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.chefModalTitle}>👨‍🍳 Шеф-повар Duda</Text>
+                <Text style={styles.chefModalSubtitle}>Идеи на основе запасов вашей кладовой</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.chefCloseBtn}
+                onPress={() => setChefModalVisible(false)}
+              >
+                <Text style={styles.chefCloseBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.chefModalScroll} showsVerticalScrollIndicator={false}>
+              {chefAdvice?.chef_greeting ? (
+                <View style={styles.chefGreetingBox}>
+                  <Text style={styles.chefGreetingText}>{chefAdvice.chef_greeting}</Text>
+                </View>
+              ) : null}
+
+              {chefAdvice?.ideas && chefAdvice.ideas.length > 0 ? (
+                chefAdvice.ideas.map((idea: any, idx: number) => {
+                  const hasMissing = idea.missing_ingredients && idea.missing_ingredients.length > 0;
+                  return (
+                    <View key={idea.id || `idea-${idx}`} style={styles.chefIdeaCard}>
+                      <View style={styles.chefIdeaHeader}>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                            <Text style={styles.categoryBadge}>{getCategoryLabel(idea.category)}</Text>
+                            <Text style={styles.prepTime}>⏱ {idea.prep_time_minutes || 20} мин</Text>
+                          </View>
+                          <Text style={styles.chefIdeaTitle}>{idea.title}</Text>
+                        </View>
+                      </View>
+
+                      {idea.description ? (
+                        <Text style={styles.chefIdeaDesc}>{idea.description}</Text>
+                      ) : null}
+
+                      {/* Ингредиенты из кладовой */}
+                      {idea.used_pantry_ingredients && idea.used_pantry_ingredients.length > 0 && (
+                        <View style={styles.chefIngBox}>
+                          <Text style={styles.chefIngTitle}>🟢 Из кладовой:</Text>
+                          <Text style={styles.chefIngText}>
+                            {idea.used_pantry_ingredients.join(', ')}
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Недостающие ингредиенты */}
+                      {hasMissing && (
+                        <View style={styles.chefMissingBox}>
+                          <Text style={styles.chefMissingTitle}>🟡 Докупить:</Text>
+                          <Text style={styles.chefMissingText}>
+                            {idea.missing_ingredients.join(', ')}
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Шаги приготовления */}
+                      {idea.instructions ? (
+                        <View style={styles.chefInstructionsBox}>
+                          <Text style={styles.chefInstructionsTitle}>👨‍🍳 Приготовление:</Text>
+                          <Text style={styles.chefInstructionsText}>{idea.instructions}</Text>
+                        </View>
+                      ) : null}
+
+                      {/* Кнопки действий */}
+                      <View style={styles.chefActionRow}>
+                        <TouchableOpacity
+                          style={styles.chefSaveBtn}
+                          onPress={() => handleSaveChefRecipe(idea)}
+                        >
+                          <Text style={styles.chefSaveBtnText}>💾 В рецепты</Text>
+                        </TouchableOpacity>
+
+                        {hasMissing && (
+                          <TouchableOpacity
+                            style={styles.chefBuyBtn}
+                            onPress={() => handleAddChefMissingToShopping(idea)}
+                          >
+                            <Text style={styles.chefBuyBtnText}>
+                              🛒 В покупки ({idea.missing_ingredients.length})
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
+              ) : (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyText}>Шеф пока не придумал рецептов. Добавьте больше продуктов в кладовую!</Text>
+                </View>
+              )}
+
+              {chefAdvice?.general_shopping_tip ? (
+                <View style={styles.chefTipBox}>
+                  <Text style={styles.chefTipTitle}>💡 Совет шефа:</Text>
+                  <Text style={styles.chefTipText}>{chefAdvice.general_shopping_tip}</Text>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.chefDoneBtn}
+              onPress={() => setChefModalVisible(false)}
+            >
+              <Text style={styles.chefDoneBtnText}>Закрыть</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -818,5 +1051,206 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     paddingHorizontal: 16,
+  },
+
+  // AI Шеф-повар стили
+  aiChefSmallBtn: {
+    height: 38,
+    backgroundColor: '#3B0764',
+    paddingHorizontal: 12,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: '#9333EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiChefSmallBtnText: { color: '#E9D5FF', fontSize: 12, fontWeight: '700', includeFontPadding: false },
+
+  aiChefCard: {
+    backgroundColor: '#1E1B4B',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#4338CA',
+  },
+  aiChefHeader: { flexDirection: 'row', marginBottom: 6 },
+  aiChefBadge: {
+    backgroundColor: '#312E81',
+    color: '#A5B4FC',
+    fontSize: 10,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#4F46E5',
+  },
+  aiChefBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  aiChefTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
+  aiChefDesc: { color: '#C7D2FE', fontSize: 11, marginTop: 2, lineHeight: 15 },
+  aiChefBtn: {
+    backgroundColor: '#6366F1',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 95,
+  },
+  aiChefBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
+
+  // AI Chef Modal
+  chefModalContent: {
+    maxHeight: '85%',
+    backgroundColor: '#0F172A',
+    borderColor: '#334155',
+  },
+  chefModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+    marginBottom: 10,
+  },
+  chefModalTitle: { fontSize: 18, fontWeight: 'bold', color: '#F8FAFC' },
+  chefModalSubtitle: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  chefCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chefCloseBtnText: { color: '#94A3B8', fontSize: 14, fontWeight: 'bold' },
+  chefModalScroll: { maxHeight: 420 },
+
+  chefGreetingBox: {
+    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: '#6366F1',
+  },
+  chefGreetingText: { color: '#E2E8F0', fontSize: 12, lineHeight: 17 },
+
+  chefIdeaCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  chefIdeaHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  chefIdeaTitle: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF', marginTop: 2 },
+  chefIdeaDesc: { fontSize: 12, color: '#94A3B8', marginBottom: 6, lineHeight: 16 },
+
+  chefIngBox: {
+    backgroundColor: '#064E3B22',
+    padding: 6,
+    borderRadius: 6,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: '#065F46',
+  },
+  chefIngTitle: { fontSize: 10, fontWeight: 'bold', color: '#34D399', marginBottom: 2 },
+  chefIngText: { fontSize: 11, color: '#A7F3D0' },
+
+  chefMissingBox: {
+    backgroundColor: '#78350F22',
+    padding: 6,
+    borderRadius: 6,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#92400E',
+  },
+  chefMissingTitle: { fontSize: 10, fontWeight: 'bold', color: '#FBBF24', marginBottom: 2 },
+  chefMissingText: { fontSize: 11, color: '#FDE68A' },
+
+  chefInstructionsBox: {
+    backgroundColor: '#0B0F19',
+    padding: 8,
+    borderRadius: 6,
+    marginVertical: 6,
+  },
+  chefInstructionsTitle: { fontSize: 10, fontWeight: 'bold', color: '#94A3B8', marginBottom: 2 },
+  chefInstructionsText: { fontSize: 11, color: '#CBD5E1', lineHeight: 16 },
+
+  chefActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  chefSaveBtn: {
+    flex: 1,
+    backgroundColor: '#2563EB',
+    paddingVertical: 7,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  chefSaveBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' },
+  chefBuyBtn: {
+    flex: 1,
+    backgroundColor: '#D97706',
+    paddingVertical: 7,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  chefBuyBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' },
+
+  chefTipBox: {
+    backgroundColor: '#1E1B4B',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 4,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#4F46E5',
+  },
+  chefTipTitle: { fontSize: 11, fontWeight: 'bold', color: '#A5B4FC', marginBottom: 2 },
+  chefTipText: { fontSize: 11, color: '#E0E7FF', lineHeight: 16 },
+
+  chefDoneBtn: {
+    backgroundColor: '#334155',
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  chefDoneBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
+
+  // Селектор единиц измерения (кг / мл / шт)
+  unitSelector: {
+    flexDirection: 'row',
+    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+    padding: 3,
+  },
+  unitChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 38,
+  },
+  unitChipActive: {
+    backgroundColor: '#3B82F6',
+  },
+  unitChipText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  unitChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
   },
 });
