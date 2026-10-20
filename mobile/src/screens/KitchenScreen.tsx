@@ -150,7 +150,14 @@ export function KitchenScreen() {
   const handleAskAIChef = async () => {
     try {
       setChefLoading(true);
-      const data = await PantryAPI.getAIChefAdvice();
+      let itemsToUse = pantryItems;
+      if (!itemsToUse || itemsToUse.length === 0) {
+        itemsToUse = await PantryAPI.getAll();
+        if (Array.isArray(itemsToUse) && itemsToUse.length > 0) {
+          setPantryItems(itemsToUse);
+        }
+      }
+      const data = await PantryAPI.getAIChefAdvice(itemsToUse);
       setChefAdvice(data);
       setChefModalVisible(true);
     } catch (e) {
