@@ -430,6 +430,33 @@ export const PantryAPI = {
       return { success: true };
     }
   },
+
+  getAIChefAdvice: async () => {
+    try {
+      const data = await request('/pantry/ai-suggest', { method: 'POST' });
+      return data;
+    } catch {
+      const pantry = await LocalStorage.getPantry();
+      const available = pantry.filter((p: any) => (p.quantity || 0) > 0);
+      return {
+        chef_greeting: 'Привет! Режим оффлайн: вот что можно быстро приготовить из имеющихся запасов:',
+        ideas: [
+          {
+            id: 'local-1',
+            title: 'Сытный обед из кладовой',
+            description: 'Простое и быстрое домашнее блюдо',
+            prep_time_minutes: 25,
+            category: 'main',
+            instructions: '1. Возьмите продукты из кладовой.\n2. Обжарьте или отварите гарнир.\n3. Подавайте со специями и зеленью.',
+            used_pantry_ingredients: available.slice(0, 3).map((p: any) => p.name),
+            missing_ingredients: ['Любимые специи'],
+          },
+        ],
+        general_shopping_tip: 'Подключитесь к сети для полного анализа нейросетью agy-inference.',
+        is_fallback: true,
+      };
+    }
+  },
 };
 
 // 4. Список покупок
