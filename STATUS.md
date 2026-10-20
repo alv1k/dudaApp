@@ -65,7 +65,7 @@
 ---
 
 ### 1.5. CI/CD автоматизация (GitHub Actions)
-Репозиторий проекта: **[alv1k/lifepantry-](https://github.com/alv1k/lifepantry-)**
+Репозиторий проекта: **[alv1k/dudaApp](https://github.com/alv1k/dudaApp)**
 
 1. **Continuous Deployment бэкенда (`.github/workflows/deploy-backend.yml`)**:
    - При пуше в `main` изменений в `server/` GitHub Actions подключается к серверу по SSH и выполняет `git pull` + `docker compose up -d --build`.
