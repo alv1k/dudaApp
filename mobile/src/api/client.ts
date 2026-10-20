@@ -5,16 +5,18 @@ import { updateAppWidgets } from './widgetSync';
 // Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
 const CANDIDATE_URLS = [
   'http://91.132.161.112:8020/api', // Боевой сервер на VPS
-  'http://10.0.2.2:8000/api',        // Android эмулятор
-  'http://127.0.0.1:8000/api',       // Локальный через adb reverse
-  'http://localhost:8000/api',
+  ...(__DEV__ ? [
+    'http://10.0.2.2:8000/api',        // Android эмулятор
+    'http://127.0.0.1:8000/api',       // Локальный через adb reverse
+    'http://localhost:8000/api',
+  ] : []),
 ];
 
 let workingBaseUrl = CANDIDATE_URLS[0];
 let isServerReachable = true;
 
 // Таймаут для сетевого запроса
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 5000) {
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 8000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -34,7 +36,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
   const token = await LocalStorage.getToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const isAuthRequest = endpoint.startsWith('/auth');
-  const timeout = isAuthRequest ? 7000 : 4000;
+  const timeout = isAuthRequest ? 10000 : 5000;
 
   // 1. Сначала пробуем текущий сохраненный рабочий базовый URL
   try {
