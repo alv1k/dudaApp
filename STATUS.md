@@ -36,7 +36,7 @@
 
 ### 1.3. Виджеты рабочего стола Android (Home Screen Widgets)
 - **Интерактивные виджеты (`react-native-android-widget`)**:
-  1. **«Объединенный виджет Задачи + Покупки + Буфер» (`TodayTasksWidget.tsx` / `ShoppingListWidget.tsx`)**:
+  1. **«Объединенный виджет Задачи + Покупки + Буфер» (`TodayTasksWidget.tsx`)**:
      - Интерактивные вкладки прямо на виджете: `[ 📌 Все ]`, `[ 📅 Сегодня ]`, `[ 📥 Нераспред. ]`, `[ 🛒 Покупки ]`.
      - Сводный режим «Все» одновременно показывает дела на сегодня, нераспределенные таски/записи из буфера и покупки.
      - Интерактивное вычёркивание дел и купленных товаров (`TOGGLE_TASK`, `TOGGLE_SHOPPING`) без открытия приложения.
@@ -80,10 +80,15 @@
 
 ---
 
-## 2. Флоу для дальнейшей разработки
+## 2. Флоу для дальнейшей разработки (Git Workflow)
 
-| Что делаем | Команда | Результат |
+Подробные правила работы описаны в **[CONTRIBUTING.md](file:///c:/Users/pc1/Documents/workingdir/dudaApp/CONTRIBUTING.md)** и **[AGENTS.md](file:///c:/Users/pc1/Documents/workingdir/dudaApp/AGENTS.md)**.
+
+| Что делаем | Команда / Действие | Результат |
 |---|---|---|
-| **Обновление бэкенда** | `git push origin main` | Сервер сам стягивает код и обновляет контейнер |
-| **Выпуск новой версии приложения** | `git tag v1.0.6 && git push origin v1.0.6` | GitHub в облаке собирает APK и выкладывает готовую ссылку в Releases |
-| **Скачивание на телефон** | Открыть [github.com/alv1k/lifepantry-/releases](https://github.com/alv1k/lifepantry-/releases) | Скачать свежий APK в один клик |
+| **Новая фича / фикс** | `git checkout dev && git checkout -b feature/<name>` | Отдельная изолированная ветка от `dev` |
+| **Интеграция в dev** | Pull Request `feature/*` ➔ `dev` | Тестирование и консолидация изменений |
+| **Релиз в main** | Pull Request `dev` ➔ `main` | Обновление продакшена (бэкенд перезапускается автоматически) |
+| **Выпуск новой версии APK** | `git checkout main && git tag v1.0.X && git push origin v1.0.X` | GitHub Actions собирает APK `Duda-v1.0.X.apk` и отправляет в релизы |
+| **Скачивание на телефон** | `http://91.132.161.112:8020/download/app.apk` | Свежий APK прямо с сервера или из GitHub Releases |
+
