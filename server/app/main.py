@@ -50,6 +50,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+import traceback
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    tb = traceback.format_exc()
+    print(f"[API ERROR] {request.method} {request.url.path}: {exc}\n{tb}", flush=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal Server Error: {str(exc)}", "error_type": type(exc).__name__}
+    )
+
 app.include_router(auth.router, prefix="/api")
 app.include_router(inbox.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
