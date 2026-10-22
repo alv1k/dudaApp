@@ -88,23 +88,30 @@ def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
     available = []
     missing = []
 
-    for ing in recipe.ingredients:
-        ing_clean = ing.name.strip().lower()
+    ingredients = recipe.ingredients if recipe and recipe.ingredients else []
+
+    for ing in ingredients:
+        if not ing:
+            continue
+        ing_name = ing.name or "Ингредиент"
+        ing_clean = ing_name.strip().lower()
+        ing_unit = ing.unit or "шт"
         matched_item = None
         for p in pantry_items:
+            if not p or not p.name:
+                continue
             p_clean = p.name.strip().lower()
-            # Регистронезависимое совпадение подстроки в названии продукта
             if p_clean in ing_clean or ing_clean in p_clean:
                 matched_item = p
                 break
 
         pantry_qty = matched_item.quantity if matched_item else None
-        ing_qty = ing.quantity if ing and ing.quantity is not None else 1.0
+        ing_qty = ing.quantity if ing.quantity is not None else 1.0
 
         if matched_item and (pantry_qty is None or pantry_qty >= ing_qty):
-            available.append(f"{ing.name} ({ing_qty} {ing.unit})")
+            available.append(f"{ing_name} ({ing_qty} {ing_unit})")
         else:
-            missing.append(f"{ing.name} ({ing_qty} {ing.unit})")
+            missing.append(f"{ing_name} ({ing_qty} {ing_unit})")
 
     can_cook = len(missing) == 0
     return {
@@ -180,19 +187,23 @@ def get_recipes(
 
     results = []
     for r in recipes:
-        eval_data = evaluate_recipe(r, pantry_items)
+        try:
+            eval_data = evaluate_recipe(r, pantry_items)
 
-        if can_cook_only and not eval_data["can_cook"]:
-            continue
-        if max_missing is not None and eval_data["missing_ingredients_count"] > max_missing:
-            continue
+            if can_cook_only and not eval_data["can_cook"]:
+                continue
+            if max_missing is not None and eval_data["missing_ingredients_count"] > max_missing:
+                continue
 
-        r_dict = RecipeResponse.model_validate(r)
-        r_dict.can_cook = eval_data["can_cook"]
-        r_dict.missing_ingredients_count = eval_data["missing_ingredients_count"]
-        r_dict.missing_ingredients = eval_data["missing_ingredients"]
-        r_dict.available_ingredients = eval_data["available_ingredients"]
-        results.append(r_dict)
+            r_dict = RecipeResponse.model_validate(r)
+            r_dict.can_cook = eval_data["can_cook"]
+            r_dict.missing_ingredients_count = eval_data["missing_ingredients_count"]
+            r_dict.missing_ingredients = eval_data["missing_ingredients"]
+            r_dict.available_ingredients = eval_data["available_ingredients"]
+            results.append(r_dict)
+        except Exception as err:
+            print(f"[RECIPES] Error processing recipe #{getattr(r, 'id', None)}: {err}", flush=True)
+            continue
 
     # Сортировка: сначала полностью доступные (can_cook), затем где не хватает меньше продуктов
     results.sort(key=lambda x: (not x.is_favorite, not x.can_cook, x.missing_ingredients_count))
