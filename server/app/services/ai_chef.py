@@ -40,16 +40,20 @@ async def generate_chef_advice(pantry_items: list) -> AIChefResponse:
         "Ты профессиональный шеф-повар и дружелюбный ассистент приложения Duda. "
         "Твоя задача — проанализировать имеющиеся в кладовой продукты и предложить 2-3 практичных блюда, "
         "которые можно приготовить прямо сейчас с упором на эти продукты.\n\n"
+        "КРИТИЧЕСКИЕ ПРАВИЛА:\n"
+        "1. Каждый продукт из списка 'used_pantry_ingredients' ОБЯЗАТЕЛЬНО должен быть явно упомянут и приготовлен в 'instructions' и описан в 'description'!\n"
+        "2. Никогда не включай продукт в 'used_pantry_ingredients', если он не используется в рецепте.\n"
+        "3. Если в кладовой есть фарш, капуста и картофель — предложи реальное блюдо (например, 'Домашнее рагу с фаршем и овощами'), где подробно описаны шаги для каждого продукта.\n\n"
         "ОТВЕТ ДОЛЖЕН БЫТЬ СТРОГО В ФОРМАТЕ JSON следующей структуры:\n"
         "{\n"
         '  "chef_greeting": "Короткое приветствие от шефа (1-2 предложения)",\n'
         '  "ideas": [\n'
         "    {\n"
         '      "title": "Название блюда",\n'
-        '      "description": "Аппетитное описание (1 предложение)",\n'
+        '      "description": "Аппетитное описание с упоминанием ключевых ингредиентов (1 предложение)",\n'
         '      "prep_time_minutes": 25,\n'
         '      "category": "main / soup / dessert / drinks / sauce",\n'
-        '      "instructions": "Пошаговый рецепт (3-4 понятных шага)",\n'
+        '      "instructions": "Пошаговый рецепт (3-4 понятных шага, где используется каждый продукт из used_pantry_ingredients)",\n'
         '      "used_pantry_ingredients": ["Продукт 1", "Продукт 2"],\n'
         '      "missing_ingredients": ["Чего не хватает (если всё есть, оставить пустым)"]\n'
         "    }\n"
@@ -126,62 +130,229 @@ def build_fallback_chef_advice(pantry_items: list) -> AIChefResponse:
         if p_qty is None or p_qty > 0:
             cleaned_items.append(p_name.strip())
 
-    all_names_str = " ".join([n.lower() for n in cleaned_items])
-
+    names = cleaned_items
     ideas: List[AIChefRecipeIdea] = []
 
-    # Правило 1: Крупы + Мясо/Фарш/Птица
-    has_meat = any(w in all_names_str for w in ["фарш", "мясо", "говяд", "свинин", "куриц", "филе"])
-    has_grains = any(w in all_names_str for w in ["рис", "гречк", "макарон", "паста", "булгур", "пшено"])
-    if has_meat and has_grains:
-        used = [n for n in cleaned_items if any(w in n.lower() for w in ["фарш", "мясо", "рис", "гречк", "макарон"])]
+    def find_items(patterns: List[str]) -> List[str]:
+        res = []
+        for n in names:
+            n_low = n.lower()
+            if any(re.search(pat, n_low, re.IGNORECASE) for pat in patterns):
+                res.append(n)
+        return res
+
+    meat_items = find_items([r"фарш", r"мясо", r"говяд", r"свинин", r"куриц", r"цыпл", r"индейк", r"сосиск", r"колбас", r"ветчин"])
+    potato_items = find_items([r"картоф"])
+    cabbage_items = find_items([r"капуст"])
+    pasta_items = find_items([r"макарон", r"паста", r"спагетт", r"лапш", r"вермишел"])
+    rice_items = find_items([r"рис"])
+    buckwheat_items = find_items([r"гречк"])
+    dairy_items = find_items([r"молок", r"творог", r"сыр", r"яйц", r"сметан"])
+    other_veggie_items = find_items([r"морков", r"лук", r"чеснок", r"помидор", r"томат", r"огур", r"перец", r"кабач", r"баклажан", r"гриб"])
+
+    prime_meat = meat_items[0] if meat_items else None
+    is_mince = bool(re.search(r"фарш", prime_meat, re.IGNORECASE)) if prime_meat else False
+    meat_label = prime_meat.lower() if prime_meat else "мясо"
+
+    # 1. Основное горячее блюдо
+    if prime_meat and cabbage_items and potato_items:
         ideas.append(
             AIChefRecipeIdea(
-                id="fb-1",
-                title="Сытный горячий обед по-домашнему",
-                description="Классическое горячее блюдо из мясной основы и сытного гарнира",
+                id="fb-stew-all",
+                title="Домашнее рагу с фаршем и овощами" if is_mince else "Сытное рагу с мясом, картофелем и капустой",
+                description=f"Ароматное горячее рагу из {meat_label}, молодой капусты и картофеля",
                 prep_time_minutes=35,
                 category="main",
-                instructions="1. Обжарьте мясо/фарш на среднем огне до румяной корочки.\n2. Отварите гарнир в подсоленной воде.\n3. Соедините ингредиенты, добавьте любимые специи и потушите 5 минут.",
-                used_pantry_ingredients=used[:3] if used else cleaned_items[:2],
-                missing_ingredients=["Свежая зелень", "Сливочное масло"]
+                instructions=(
+                    f"1. Очистите {potato_items[0].lower()} и нарежьте кубиками. {cabbage_items[0]} тонко нашинкуйте соломкой.\n"
+                    f"2. В сотейнике разогрейте масло и обжарьте {meat_label} 6-8 минут, {'разбивая комочки лопаткой' if is_mince else 'до румяной корочки'}.\n"
+                    f"3. Добавьте картофель и капусту, влейте 150 мл воды, посолите и тушите под крышкой 25-30 минут до мягкости овощей."
+                ),
+                used_pantry_ingredients=[prime_meat, cabbage_items[0], potato_items[0]],
+                missing_ingredients=["Томатная паста", "Свежая зелень"]
             )
         )
-
-    # Правило 2: Молочные / Яйца / Творог
-    has_dairy = any(w in all_names_str for w in ["молок", "творог", "сыр", "яйц", "масло"])
-    if has_dairy:
-        used = [n for n in cleaned_items if any(w in n.lower() for w in ["молок", "творог", "сыр", "яйц"])]
+    elif prime_meat and cabbage_items:
         ideas.append(
             AIChefRecipeIdea(
-                id="fb-2",
-                title="Нежный завтрак от Шефа",
-                description="Быстрое белковое блюдо из молочных запасов вашей кладовой",
-                prep_time_minutes=15,
-                category="dessert",
-                instructions="1. Взбейте основу вилкой с щепоткой соли или сахара.\n2. Выложите на разогретую сковороду.\n3. Готовьте под крышкой на медленном огне до золотистой корочки.",
-                used_pantry_ingredients=used[:3] if used else cleaned_items[:2],
-                missing_ingredients=[]
+                id="fb-meat-cabbage",
+                title="Сочная тушеная капуста с фаршем" if is_mince else "Тушеная капуста с мясом по-домашнему",
+                description=f"Нежная капуста, тушенная с обжаренным {meat_label} и пряностями",
+                prep_time_minutes=30,
+                category="main",
+                instructions=(
+                    f"1. Тонко нашинкуйте {cabbage_items[0].lower()} и слегка помните руками с солью.\n"
+                    f"2. Обжарьте {meat_label} на разогретой сковороде 7-8 минут.\n"
+                    f"3. Добавьте капусту, влейте 50 мл воды и тушите под крышкой 20 минут до тающей мягкости."
+                ),
+                used_pantry_ingredients=[prime_meat, cabbage_items[0]],
+                missing_ingredients=["Томатная паста", "Черный перец"]
+            )
+        )
+    elif prime_meat and potato_items:
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-meat-potato",
+                title="Жареный картофель с сочным фаршем" if is_mince else "Жареный картофель с мясом по-домашнему",
+                description=f"Золотистый румяный картофель с ароматным {meat_label} и специями",
+                prep_time_minutes=30,
+                category="main",
+                instructions=(
+                    f"1. Очистите {potato_items[0].lower()} и нарежьте аккуратной соломкой.\n"
+                    f"2. На сковороде обжарьте {meat_label} 6 минут до испарения сока.\n"
+                    f"3. Добавьте картофель и жарьте на среднем огне 15-20 минут до золотистой корочки."
+                ),
+                used_pantry_ingredients=[prime_meat, potato_items[0]],
+                missing_ingredients=["Чеснок", "Свежая зелень"]
+            )
+        )
+    elif prime_meat and pasta_items:
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-meat-pasta",
+                title="Макароны по-флотски" if is_mince else "Сытная паста с сочным мясом",
+                description=f"Классическое горячее блюдо: горячие макароны с аппетитным {meat_label}",
+                prep_time_minutes=25,
+                category="main",
+                instructions=(
+                    f"1. Отварите {pasta_items[0].lower()} в кипящей подсоленной воде аль-денте.\n"
+                    f"2. На сковороде с маслом обжарьте {meat_label} 8-10 минут до золотистого цвета.\n"
+                    f"3. Переложите пасту к мясу, перемешайте и прогрейте вместе 2 минуты."
+                ),
+                used_pantry_ingredients=[prime_meat, pasta_items[0]],
+                missing_ingredients=["Сливочное масло", "Черный перец"]
+            )
+        )
+    elif prime_meat and rice_items:
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-meat-rice",
+                title="Домашний плов с фаршем" if is_mince else "Ароматный плов с мясом по-домашнему",
+                description=f"Рассыпчатый пряный рис с обжаренным {meat_label}",
+                prep_time_minutes=35,
+                category="main",
+                instructions=(
+                    f"1. Промойте {rice_items[0].lower()} в проточной воде.\n"
+                    f"2. Обжарьте {meat_label} в сотейнике 8 минут.\n"
+                    f"3. Засыпьте рис ровным слоем, залейте кипятком на 1.5 см выше крупы, посолите и томите 20 минут."
+                ),
+                used_pantry_ingredients=[prime_meat, rice_items[0]],
+                missing_ingredients=["Морковь", "Чеснок"]
+            )
+        )
+    elif prime_meat:
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-meat-solo",
+                title="Сочные мясные котлеты по-домашнему" if is_mince else "Сочное мясное рагу в собственном соку",
+                description=f"Аппетитное блюдо из {meat_label} с румяной корочкой",
+                prep_time_minutes=25,
+                category="main",
+                instructions=(
+                    f"1. Из {meat_label} сформируйте аккуратные котлетки, посолите и поперчите.\n2. Разогрейте сковороду с маслом.\n3. Обжарьте котлеты с двух сторон по 5-6 минут до готовности."
+                    if is_mince else
+                    f"1. Нарежьте {meat_label} порционными кусочками.\n2. Обжарьте на сильном огне 6-7 минут.\n3. Убавьте огонь, влейте 100 мл воды и тушите под крышкой 25 минут."
+                ),
+                used_pantry_ingredients=[prime_meat],
+                missing_ingredients=["Специи для мяса", "Чеснок"]
             )
         )
 
-    # Правило 3: Универсальный салат или гарнир
-    ideas.append(
-        AIChefRecipeIdea(
-            id="fb-3",
-            title="Быстрое блюдо из кладовой Duda",
-            description="Простое и сбалансированное блюдо из продуктов под рукой",
-            prep_time_minutes=20,
-            category="main",
-            instructions="1. Проверьте ингредиенты и нарежьте порционными кусочками.\n2. Припустите на сковороде или отварите.\n3. Подавайте горячим со специями и зеленью.",
-            used_pantry_ingredients=cleaned_items[:3] if cleaned_items else ["Продукты кладовой"],
-            missing_ingredients=["Пряные травы"]
+    # 2. Второе блюдо (Овощи / Гарнир / Салат)
+    if cabbage_items and potato_items and ideas and ideas[0].id != "fb-stew-all":
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-veg-stew",
+                title="Овощное рагу из капусты и картофеля",
+                description="Легкое и сытное горячее овощное блюдо",
+                prep_time_minutes=25,
+                category="main",
+                instructions=(
+                    f"1. Нарежьте {potato_items[0].lower()} кубиками, а {cabbage_items[0].lower()} нашинкуйте соломкой.\n"
+                    f"2. Обжарьте картофель на сковороде 5 минут на растительном масле.\n"
+                    f"3. Добавьте капусту, влейте 100 мл воды, посолите и тушите 20 минут до мягкости."
+                ),
+                used_pantry_ingredients=[potato_items[0], cabbage_items[0]],
+                missing_ingredients=["Растительное масло", "Свежая зелень"]
+            )
         )
-    )
+    elif cabbage_items:
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-cabbage-salad",
+                title="Хрустящий витаминный салат из капусты",
+                description="Свежий и сочный салат с легкой кислинкой",
+                prep_time_minutes=10,
+                category="soup",
+                instructions=(
+                    f"1. Тонко нашинкуйте {cabbage_items[0].lower()} острым ножом.\n"
+                    f"2. Посыпьте щепоткой соли и слегка помните руками 30 секунд до появления сока.\n"
+                    f"3. Заправьте маслом или лимонным соком и подавайте к столу."
+                ),
+                used_pantry_ingredients=[cabbage_items[0]],
+                missing_ingredients=["Растительное масло", "Свежий укроп"]
+            )
+        )
+    elif potato_items and (not prime_meat or len(ideas) < 2):
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-potato-baked",
+                title="Золотистый картофель по-деревенски со специями",
+                description="Хрустящие дольки запеченного картофеля с пряным ароматом",
+                prep_time_minutes=30,
+                category="main",
+                instructions=(
+                    f"1. Вымойте {potato_items[0].lower()} и нарежьте аппетитными дольками.\n"
+                    f"2. Перемешайте с 1-2 ложками масла, солью, паприкой и чесноком.\n"
+                    f"3. Запекайте в духовке при 200°C 25-30 минут до хрустящей корочки."
+                ),
+                used_pantry_ingredients=[potato_items[0]],
+                missing_ingredients=["Паприка", "Чеснок"]
+            )
+        )
+
+    # 3. Молочное / Яйца
+    if dairy_items:
+        d_sub = [d.lower() for d in dairy_items[:2]]
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-dairy",
+                title="Нежный омлет от Шефа с сыром",
+                description="Быстрое воздушное блюдо для идеального завтрака",
+                prep_time_minutes=15,
+                category="dessert",
+                instructions=(
+                    f"1. Соедините {' и '.join(d_sub)} в миске и взбейте вилкой со щепоткой соли.\n"
+                    f"2. Разогрейте сковороду со сливочным маслом.\n"
+                    f"3. Вылейте смесь и готовьте на среднем огне 5-7 минут под крышкой."
+                ),
+                used_pantry_ingredients=dairy_items[:2],
+                missing_ingredients=["Сливочное масло", "Свежая зелень"]
+            )
+        )
+
+    # 4. Второе мясное, если было рагу из всех 3 ингредиентов
+    if prime_meat and potato_items and len(ideas) == 1 and ideas[0].id == "fb-stew-all":
+        ideas.append(
+            AIChefRecipeIdea(
+                id="fb-meat-potato-2",
+                title="Жареный картофель с сочным фаршем" if is_mince else "Жареный картофель с мясом по-домашнему",
+                description=f"Золотистый румяный картофель с ароматным {meat_label}",
+                prep_time_minutes=30,
+                category="main",
+                instructions=(
+                    f"1. Очистите {potato_items[0].lower()} и нарежьте соломкой.\n"
+                    f"2. Обжарьте {meat_label} на сковороде 6 минут.\n"
+                    f"3. Добавьте картофель и жарьте 15-20 минут до румяной корочки."
+                ),
+                used_pantry_ingredients=[prime_meat, potato_items[0]],
+                missing_ingredients=["Чеснок", "Свежая зелень"]
+            )
+        )
 
     return AIChefResponse(
-        chef_greeting="Привет! Я изучил ваши запасы в кладовой. Вот что получится приготовить быстрее и вкуснее всего:",
+        chef_greeting=f"Привет! Я изучил ваши запасы ({len(names)} прод.). Вот что можно вкусно приготовить:",
         ideas=ideas,
-        general_shopping_tip="Добавьте свежих овощей или чеснока в список покупок, чтобы сделать вкус ещё богаче!",
+        general_shopping_tip="Совет: добавьте в кладовую свежих овощей или специй для еще большего разнообразия рецептов!",
         is_fallback=True
     )
