@@ -82,6 +82,6 @@ def get_optional_current_user(
         username: str = payload.get("sub")
         if not username:
             return None
-        return db.query(User).filter(User.username == username).first()
+        return db.query(User).filter(User.username.ilike(username)).first()
     except Exception:
         return None
