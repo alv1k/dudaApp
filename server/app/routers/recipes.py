@@ -88,23 +88,30 @@ def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
     available = []
     missing = []
 
-    for ing in recipe.ingredients:
-        ing_clean = ing.name.strip().lower()
+    ingredients = recipe.ingredients if recipe and recipe.ingredients else []
+
+    for ing in ingredients:
+        if not ing:
+            continue
+        ing_name = ing.name or "Ингредиент"
+        ing_clean = ing_name.strip().lower()
+        ing_unit = ing.unit or "шт"
         matched_item = None
         for p in pantry_items:
+            if not p or not p.name:
+                continue
             p_clean = p.name.strip().lower()
-            # Регистронезависимое совпадение подстроки в названии продукта
             if p_clean in ing_clean or ing_clean in p_clean:
                 matched_item = p
                 break
 
         pantry_qty = matched_item.quantity if matched_item else None
-        ing_qty = ing.quantity if ing and ing.quantity is not None else 1.0
+        ing_qty = ing.quantity if ing.quantity is not None else 1.0
 
         if matched_item and (pantry_qty is None or pantry_qty >= ing_qty):
-            available.append(f"{ing.name} ({ing_qty} {ing.unit})")
+            available.append(f"{ing_name} ({ing_qty} {ing_unit})")
         else:
-            missing.append(f"{ing.name} ({ing_qty} {ing.unit})")
+            missing.append(f"{ing_name} ({ing_qty} {ing_unit})")
 
     can_cook = len(missing) == 0
     return {
