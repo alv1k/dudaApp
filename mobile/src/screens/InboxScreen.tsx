@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Voice from '@react-native-voice/voice';
 import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
+import { subscribeToInboxEvents } from '../api/inboxSocket';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -28,6 +29,22 @@ export function InboxScreen() {
 
   useEffect(() => {
     loadInbox();
+
+    // Слушатель WebSocket событий буфера (In-Memory Queue)
+    const unsubscribeWs = subscribeToInboxEvents((event) => {
+      if (event.type === 'INBOX_ITEM_CREATED' && event.data) {
+        setItems((prev) => {
+          if (prev.some((i) => i.id === event.data.id || (i.raw_text || '').trim() === (event.data.raw_text || '').trim())) {
+            return prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+          }
+          return [event.data, ...prev];
+        });
+      } else if (event.type === 'INBOX_ITEM_DELETED' && event.data) {
+        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+      } else if (event.type === 'INBOX_ITEM_CONVERTED' && event.data) {
+        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+      }
+    });
 
     Voice.onSpeechStart = () => {
       setIsRecording(true);
@@ -50,6 +67,7 @@ export function InboxScreen() {
     };
 
     return () => {
+      unsubscribeWs();
       Voice.destroy().then(Voice.removeAllListeners);
     };
   }, []);
@@ -59,6 +77,7 @@ export function InboxScreen() {
       setLoading(true);
       const data = await InboxAPI.getAll(true);
       setItems(data);
+      console.log(data, 'data here')
     } catch (e) {
       console.warn('Error loading inbox:', e);
     } finally {
@@ -102,8 +121,23 @@ export function InboxScreen() {
   const onSpeechResults = async (e: any) => {
     if (e.value && e.value[0] && !isSavingVoiceRef.current) {
       isSavingVoiceRef.current = true;
-      const phrase = e.value[0];
+      const phrase = (e.value[0] || '').trim();
       setIsRecording(false);
+      if (!phrase) {
+        isSavingVoiceRef.current = false;
+        return;
+      }
+      // Оптимистичное добавление голосовой заметки
+      const tempItem = {
+        id: Date.now(),
+        raw_text: phrase,
+        source: 'voice',
+        status: 'pending',
+        is_processed: false,
+        created_at: new Date().toISOString(),
+      };
+      setItems((prev) => [tempItem, ...prev]);
+
       try {
         await InboxAPI.add(phrase, 'voice');
         await loadInbox();
@@ -160,6 +194,7 @@ export function InboxScreen() {
       raw_text: text,
       source: 'text',
       status: 'pending',
+      is_processed: false,
       created_at: new Date().toISOString(),
     };
     setItems((prev) => [tempItem, ...prev]);
@@ -265,12 +300,29 @@ export function InboxScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.card}
+              onPress={() => setSelectedItem(item)}
+            >
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardSource}>
-                  {item.source === 'voice' ? '🎙️ Голос' : '✏️ Текст'} •{' '}
-                  {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
+                <View style={{ gap: 5, width: '60%' }}>
+                  <Text style={styles.cardSource}>
+                    {item.source === 'voice' ? '🎙️ Голос' : '✏️ Текст'} •{' '}
+                    {(() => {
+                      const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
+                      return !isNaN(d.getTime())
+                        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : '';
+                    })()}
+                  </Text>
+                  <Text style={styles.cardText}>{item.raw_text}</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.cardMiddleRow}
+                  onPress={() => setSelectedItem(item)}
+                >
+                  <Text style={styles.triageBtnText}>Распределить ➔</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.deleteCardBtn}
                   onPress={() => handleDelete(item.id)}
@@ -278,18 +330,7 @@ export function InboxScreen() {
                   <Text style={styles.deleteCardBtnText}>🗑️</Text>
                 </TouchableOpacity>
               </View>
-
-              <Text style={styles.cardText}>{item.raw_text}</Text>
-
-              <View style={styles.cardBottomRow}>
-                <TouchableOpacity
-                  style={styles.triageBtn}
-                  onPress={() => setSelectedItem(item)}
-                >
-                  <Text style={styles.triageBtnText}>Распределить ➔</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            </TouchableOpacity>
           )}
         />
       )}
@@ -426,15 +467,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 3,
   },
-  cardSource: { fontSize: 10, color: '#64748B' },
+  cardSource: { fontSize: 10, color: '#64748B', marginBottom: 5 },
   deleteCardBtn: { padding: 2 },
   deleteCardBtnText: { fontSize: 13 },
   cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17, marginBottom: 5 },
-  cardBottomRow: {
+  cardMiddleRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
+    height: '100%',
     alignItems: 'center',
   },
   triageBtn: {

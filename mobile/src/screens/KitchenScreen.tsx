@@ -37,13 +37,17 @@ export function KitchenScreen() {
   const [newPantryName, setNewPantryName] = useState('');
   const [newPantryQty, setNewPantryQty] = useState('');
   const [newPantryUnit, setNewPantryUnit] = useState<'кг' | 'мл' | 'шт'>('шт');
-  const [newPantryCategory, setNewPantryCategory] = useState('Бакалея');
+
+  useEffect(() => {
+    // При открытии экрана Кухня сразу дергаем API кладовой для установки счетчика
+    loadPantry(true);
+  }, []);
 
   useEffect(() => {
     if (activeTab === 'recipes') {
       loadRecipes();
     } else {
-      loadPantry();
+      loadPantry(false);
     }
   }, [activeTab, selectedCategory, availabilityFilter]);
 
@@ -63,7 +67,7 @@ export function KitchenScreen() {
       }
 
       const data = await RecipesAPI.getAll(params);
-      console.warn('KitchenScreen loadRecipes result count:', data?.length, 'sample:', JSON.stringify(data?.[0]));
+      console.log('KitchenScreen loadRecipes count:', data?.length, 'top recipe:', data?.[0]?.title);
       setRecipes(data);
     } catch (e) {
       console.warn('Error loading recipes:', e);
@@ -72,15 +76,16 @@ export function KitchenScreen() {
     }
   };
 
-  const loadPantry = async () => {
+  const loadPantry = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const data = await PantryAPI.getAll();
-      setPantryItems(data);
+      console.log(data, 'data here');
+      setPantryItems(data || []);
     } catch (e) {
       console.warn('Error loading pantry:', e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -89,6 +94,7 @@ export function KitchenScreen() {
       setSyncingRecipes(true);
       await RecipesAPI.syncOnlineCatalog();
       await loadRecipes();
+      loadPantry(true);
       Alert.alert('Успешно', 'Каталог рецептов обновлен и сопоставлен с кладовой!');
     } catch (e) {
       console.warn('Error syncing recipes catalog:', e);
@@ -116,6 +122,7 @@ export function KitchenScreen() {
       await RecipesAPI.cook(recipe.id);
       Alert.alert('Готово!', `Блюдо «${recipe.title}» приготовлено! Ингредиенты списаны из кладовой.`);
       loadRecipes();
+      loadPantry(true);
     } catch (e) {
       console.warn('Error cooking recipe:', e);
     }
@@ -181,6 +188,7 @@ export function KitchenScreen() {
         prep_time_minutes: idea.prep_time_minutes || 20,
         ingredients,
       });
+      setChefModalVisible(false);
       Alert.alert('Сохранено! 👨‍🍳', `Рецепт «${idea.title}» добавлен в вашу кулинарную книгу.`);
       loadRecipes();
     } catch (e) {
@@ -250,7 +258,6 @@ export function KitchenScreen() {
         name: trimmed,
         quantity,
         unit: newPantryUnit,
-        category: newPantryCategory || 'Бакалея',
       });
       setNewPantryName('');
       setNewPantryQty('');
@@ -666,14 +673,6 @@ export function KitchenScreen() {
                     ))}
                   </View>
                 </View>
-
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Категория (Бакалея, Мясо, Молочные)"
-                  placeholderTextColor="#94A3B8"
-                  value={newPantryCategory}
-                  onChangeText={setNewPantryCategory}
-                />
 
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                   <TouchableOpacity
