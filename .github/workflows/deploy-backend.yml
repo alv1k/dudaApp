@@ -25,8 +25,9 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
-            cd ~/lifepantry-server
-            git pull origin main
-            cd server || true
-            docker compose up -d --build
-            docker compose ps
+            cd ~/lifepantry-server || cd ~/dudaApp
+            git fetch origin main
+            git reset --hard origin/main
+            cd server
+            docker compose up -d --build || docker-compose up -d --build
+            docker compose ps || docker-compose ps
