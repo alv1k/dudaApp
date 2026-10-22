@@ -539,117 +539,255 @@ export const PantryAPI = {
       };
     }
 
-    const ideas = [];
+    const ideas: any[] = [];
 
-    const hasMeat = ['фарш', 'мясо', 'говяд', 'свинин', 'куриц', 'филе', 'сосиск', 'колбас', 'индейк'].some((w) => namesStr.includes(w));
-    const hasPotato = ['картоф'].some((w) => namesStr.includes(w));
-    const hasPasta = ['макарон', 'паста', 'спагетт'].some((w) => namesStr.includes(w));
-    const hasRice = ['рис'].some((w) => namesStr.includes(w));
-    const hasBuckwheat = ['гречк'].some((w) => namesStr.includes(w));
+    // Хелпер сопоставления продуктов по регулярным выражениям
+    const findItems = (patterns: RegExp[]) =>
+      names.filter((n: string) => patterns.some((p) => p.test(n)));
 
-    if (hasMeat || hasPotato || hasPasta || hasRice || hasBuckwheat) {
-      const used = names.filter((n: string) =>
-        ['фарш', 'мясо', 'рис', 'гречк', 'макарон', 'паста', 'картоф', 'куриц', 'индейк'].some((w) => n.toLowerCase().includes(w))
-      );
+    const meatItems = findItems([/фарш/i, /мясо/i, /говяд/i, /свинин/i, /куриц/i, /цыпл/i, /индейк/i, /сосиск/i, /колбас/i, /ветчин/i]);
+    const potatoItems = findItems([/картоф/i]);
+    const cabbageItems = findItems([/капуст/i]);
+    const pastaItems = findItems([/макарон/i, /паста/i, /спагетт/i, /лапш/i, /вермишел/i]);
+    const riceItems = findItems([/рис/i]);
+    const buckwheatItems = findItems([/гречк/i]);
+    const dairyItems = findItems([/молок/i, /творог/i, /сыр/i, /яйц/i, /сметан/i]);
+    const otherVeggieItems = findItems([/морков/i, /лук/i, /чеснок/i, /помидор/i, /томат/i, /огур/i, /перец/i, /кабач/i, /баклажан/i, /гриб/i]);
 
-      let mainTitle = 'Домашнее жаркое с сытным гарниром';
-      let mainDesc = 'Сытное, ароматное горячее блюдо из мясной основы и гарнира';
-      let mainInstructions = '1. Нарежьте мясо и гарнир порционными кусочками.\n2. Обжарьте мясо до золотистой корочки, затем добавьте гарнир.\n3. Добавьте специи, немного воды и тушите до мягкости 25 минут.';
+    const primeMeat = meatItems[0];
+    const isMince = primeMeat ? /фарш/i.test(primeMeat) : false;
+    const meatLabel = primeMeat ? primeMeat.toLowerCase() : 'мясо';
 
-      if (hasMeat && hasPotato) {
-        mainTitle = 'Жареный картофель с мясом по-домашнему';
-        mainDesc = 'Румяный картофель с сочным мясом, лучком и чесноком';
-        mainInstructions = '1. Нарежьте мясо кусочками и обжарьте на сковороде 10 минут.\n2. Добавьте нарезанный брусочками картофель и готовьте на среднем огне до румяной корочки.\n3. Посолите, поперчите, посыпьте зеленью и подавайте горячим.';
-      } else if (hasMeat && hasPasta) {
-        mainTitle = 'Сытная паста с сочным мясным соусом';
-        mainDesc = 'Классические макароны с аппетитной мясной заправкой';
-        mainInstructions = '1. Отварите макароны в подсоленной воде аль-денте.\n2. На сковороде обжарьте мясо/фарш с луком и чесноком.\n3. Смешайте горячую пасту с соусом, добавьте сливочное масло.';
-      } else if (hasMeat && hasRice) {
-        mainTitle = 'Домашний плов с мясом и пряностями';
-        mainDesc = 'Рассыпчатый ароматный рис с нежным мясом';
-        mainInstructions = '1. Обжарьте мясо с луком и морковью до золотистого цвета.\n2. Промойте рис, засыпьте сверху, залейте кипятком на 1.5 см выше уровня риса.\n3. Томите под крышкой на медленном огне 20 минут.';
-      } else if (hasPotato) {
-        mainTitle = 'Хрустящий картофель по-деревенски со специями';
-        mainDesc = 'Ароматные дольки картофеля с золотистой хрустящей корочкой';
-        mainInstructions = '1. Картофель тщательно вымойте и нарежьте дольками.\n2. Перемешайте с растительным или сливочным маслом, солью, паприкой и чесноком.\n3. Запекайте в духовке при 200°C 30 минут или обжарьте на сковороде под крышкой до мягкости.';
-      } else if (hasPasta) {
-        mainTitle = 'Паста с чесночным маслом и сыром';
-        mainDesc = 'Быстрое и сытное итальянское блюдо';
-        mainInstructions = '1. Отварите пасту в подсоленной воде.\n2. На сковороде прогрейте масло с измельченным чесноком.\n3. Соедините с горячими макаронами и посыпьте сыром.';
-      } else if (hasRice) {
-        mainTitle = 'Ароматный рис с овощами и травами';
-        mainDesc = 'Легкий и сытный рассыпчатый гарнир';
-        mainInstructions = '1. Промойте рис и отварите до готовности в пропорции 1:2.\n2. На сковороде припустите овощи или чеснок на масле.\n3. Соедините рис с заправкой, приправьте пряностями.';
-      } else if (hasBuckwheat) {
-        mainTitle = 'Гречневая каша по-купечески';
-        mainDesc = 'Традиционная рассыпчатая гречка со сливочным маслом';
-        mainInstructions = '1. Промойте гречку и залейте водой 1:2.\n2. Доведите до кипения, убавьте огонь и варите 15 минут под крышкой.\n3. Вмешайте кусочек сливочного масла и дайте настояться.';
-      } else if (hasMeat) {
-        mainTitle = 'Сочное мясное рагу в пряных травах';
-        mainDesc = 'Нежное мясо, тушеное в собственном соку';
-        mainInstructions = '1. Нарежьте мясо кусочками, быстро обжарьте на сильном огне.\n2. Убавьте огонь, добавьте специи и немного воды.\n3. Тушите под крышкой 30-40 минут до тающей нежности.';
-      }
-
+    // 1. Основное горячее мясное / комбинированное блюдо
+    if (primeMeat && cabbageItems.length > 0 && potatoItems.length > 0) {
+      // Идеальное сочетание: Мясо/Фарш + Капуста + Картофель
       ideas.push({
-        id: 'smart-1',
-        title: mainTitle,
-        description: mainDesc,
+        id: 'smart-stew-all',
+        title: isMince ? 'Домашнее рагу с фаршем и овощами' : 'Сытное рагу с мясом, картофелем и капустой',
+        description: `Ароматное горячее рагу из ${meatLabel}, молодой капусты и картофеля`,
+        prep_time_minutes: 35,
+        category: 'main',
+        instructions:
+          `1. Очистите ${potatoItems[0].toLowerCase()} и нарежьте кубиками. ${cabbageItems[0]} тонко нашинкуйте соломкой.\n` +
+          `2. В глубокой сковороде или сотейнике разогрейте масло и обжарьте ${meatLabel} 6-8 минут, ${isMince ? 'разбивая комочки лопаткой' : 'до золотистой корочки'}.\n` +
+          `3. Добавьте нарезанный картофель и капусту, влейте 150 мл воды или бульона, посолите по вкусу и тушите под крышкой на умеренном огне 25-30 минут до мягкости овощей.`,
+        used_pantry_ingredients: [primeMeat, cabbageItems[0], potatoItems[0]],
+        missing_ingredients: ['Томатная паста', 'Свежая зелень'],
+      });
+    } else if (primeMeat && cabbageItems.length > 0) {
+      // Мясо/Фарш + Капуста
+      ideas.push({
+        id: 'smart-meat-cabbage',
+        title: isMince ? 'Сочная тушеная капуста с фаршем' : 'Тушеная капуста с мясом по-домашнему',
+        description: `Нежная капуста, тушенная с обжаренным ${meatLabel} и пряностями`,
         prep_time_minutes: 30,
         category: 'main',
-        instructions: mainInstructions,
-        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
-        missing_ingredients: ['Свежая зелень', 'Сливочное масло'],
-      });
-    }
-
-    const hasDairy = ['молок', 'творог', 'сыр', 'яйц', 'масло', 'сметан', 'йогурт'].some((w) => namesStr.includes(w));
-    if (hasDairy) {
-      const used = names.filter((n: string) =>
-        ['молок', 'творог', 'сыр', 'яйц', 'масло', 'сметан', 'йогурт'].some((w) => n.toLowerCase().includes(w))
-      );
-      ideas.push({
-        id: 'smart-2',
-        title: 'Нежный омлет от Шефа с сыром',
-        description: 'Быстрое и воздушное белковое блюдо для идеального завтрака',
-        prep_time_minutes: 15,
-        category: 'dessert',
         instructions:
-          '1. Соедините продукты в миске и слегка взбейте вилкой.\n2. Разогрейте сковороду со сливочным маслом.\n3. Обжарьте с двух сторон до золотистой корочки.',
-        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
-        missing_ingredients: ['Свежая зелень'],
+          `1. Тонко нашинкуйте ${cabbageItems[0].toLowerCase()} и слегка помните руками с щепоткой соли.\n` +
+          `2. На разогретой сковороде с маслом обжарьте ${meatLabel} 7-8 минут.\n` +
+          `3. Добавьте капусту к мясу, перемешайте, влейте 50-70 мл воды и тушите под крышкой 20 минут до тающей мягкости.`,
+        used_pantry_ingredients: [primeMeat, cabbageItems[0]],
+        missing_ingredients: ['Томатная паста', 'Черный перец'],
+      });
+    } else if (primeMeat && potatoItems.length > 0) {
+      // Мясо/Фарш + Картофель
+      ideas.push({
+        id: 'smart-meat-potato',
+        title: isMince ? 'Жареный картофель с сочным фаршем' : 'Жареный картофель с мясом по-домашнему',
+        description: `Золотистый румяный картофель с ароматным ${meatLabel} и специями`,
+        prep_time_minutes: 30,
+        category: 'main',
+        instructions:
+          `1. Очистите ${potatoItems[0].toLowerCase()} и нарежьте аккуратной соломкой или брусочками.\n` +
+          `2. На разогретой сковороде обжарьте ${meatLabel} 6 минут до выпаривания сока.\n` +
+          `3. Добавьте картофель и жарьте на среднем огне 15-20 минут до аппетитной корочки. Посолите в самом конце.`,
+        used_pantry_ingredients: [primeMeat, potatoItems[0]],
+        missing_ingredients: ['Чеснок', 'Свежая зелень'],
+      });
+    } else if (primeMeat && pastaItems.length > 0) {
+      // Мясо/Фарш + Макароны
+      ideas.push({
+        id: 'smart-meat-pasta',
+        title: isMince ? 'Макароны по-флотски' : 'Сытная паста с сочным мясом',
+        description: `Классическое домашнее блюдо: горячие макароны с аппетитным ${meatLabel}`,
+        prep_time_minutes: 25,
+        category: 'main',
+        instructions:
+          `1. Отварите ${pastaItems[0].toLowerCase()} в кипящей подсоленной воде аль-денте.\n` +
+          `2. На сковороде с маслом обжарьте ${meatLabel} 8-10 минут до золотистого цвета.\n` +
+          `3. Переложите пасту в сковороду к мясу, поперчите, перемешайте и прогрейте вместе 2 минуты.`,
+        used_pantry_ingredients: [primeMeat, pastaItems[0]],
+        missing_ingredients: ['Сливочное масло', 'Черный перец'],
+      });
+    } else if (primeMeat && riceItems.length > 0) {
+      // Мясо/Фарш + Рис
+      ideas.push({
+        id: 'smart-meat-rice',
+        title: isMince ? 'Домашний плов с фаршем' : 'Ароматный плов с мясом по-домашнему',
+        description: `Рассыпчатый пряный рис с обжаренным ${meatLabel}`,
+        prep_time_minutes: 35,
+        category: 'main',
+        instructions:
+          `1. Тщательно промойте ${riceItems[0].toLowerCase()} в проточной воде.\n` +
+          `2. Обжарьте ${meatLabel} в сотейнике или глубокой сковороде 8 минут.\n` +
+          `3. Засыпьте рис ровным слоем сверху, залейте горячей водой на 1.5 см выше крупы, посолите и томите под крышкой 20 минут.`,
+        used_pantry_ingredients: [primeMeat, riceItems[0]],
+        missing_ingredients: ['Морковь', 'Чеснок'],
+      });
+    } else if (primeMeat && buckwheatItems.length > 0) {
+      // Мясо/Фарш + Гречка
+      ideas.push({
+        id: 'smart-meat-buckwheat',
+        title: 'Гречка по-купечески с мясом',
+        description: `Сытная рассыпчатая гречка, томленная с ${meatLabel}`,
+        prep_time_minutes: 30,
+        category: 'main',
+        instructions:
+          `1. Промойте ${buckwheatItems[0].toLowerCase()}. На сковороде обжарьте ${meatLabel} 7 минут.\n` +
+          `2. Всыпьте гречку к мясу, залейте горячей водой в пропорции 1:2, посолите.\n` +
+          `3. Закройте крышкой и томите на медленном огне 15-18 минут до готовности.`,
+        used_pantry_ingredients: [primeMeat, buckwheatItems[0]],
+        missing_ingredients: ['Сливочное масло', 'Лук репчатый'],
+      });
+    } else if (primeMeat) {
+      // Только мясо/фарш
+      ideas.push({
+        id: 'smart-meat-solo',
+        title: isMince ? 'Сочные мясные котлеты по-домашнему' : 'Сочное мясное рагу в собственном соку',
+        description: `Аппетитное блюдо из ${meatLabel} с хрустящей корочкой`,
+        prep_time_minutes: 25,
+        category: 'main',
+        instructions: isMince
+          ? `1. Из ${meatLabel} сформируйте аккуратные котлетки, посолите и поперчите.\n2. Разогрейте сковороду с растительным маслом.\n3. Обжарьте котлеты с двух сторон по 5-6 минут на среднем огне до румяной корочки.`
+          : `1. Нарежьте ${meatLabel} порционными кусочками.\n2. Быстро обжарьте на сильном огне 6-7 минут.\n3. Убавьте огонь, добавьте немного воды, специи и тушите под крышкой 25 минут.`,
+        used_pantry_ingredients: [primeMeat],
+        missing_ingredients: ['Специи для мяса', 'Чеснок'],
       });
     }
 
-    const hasVeggies = ['помидор', 'томат', 'огур', 'перец', 'капуст', 'морков', 'лук', 'чеснок', 'зелен'].some((w) => namesStr.includes(w));
-    if (hasVeggies) {
-      const used = names.filter((n: string) =>
-        ['помидор', 'томат', 'огур', 'перец', 'капуст', 'морков', 'лук', 'чеснок', 'зелен'].some((w) => n.toLowerCase().includes(w))
-      );
+    // 2. Второе блюдо (Альтернатива или гарнир/салат)
+    if (cabbageItems.length > 0 && potatoItems.length > 0 && ideas.length > 0 && ideas[0].id !== 'smart-stew-all') {
       ideas.push({
-        id: 'smart-veggie',
-        title: 'Ароматное овощное соте',
-        description: 'Сочное и полезное блюдо с богатым вкусом',
+        id: 'smart-veg-stew',
+        title: 'Овощное рагу из капусты и картофеля',
+        description: 'Легкое и сытное горячее овощное блюдо',
+        prep_time_minutes: 25,
+        category: 'main',
+        instructions:
+          `1. Нарежьте ${potatoItems[0].toLowerCase()} кубиками, а ${cabbageItems[0].toLowerCase()} нашинкуйте соломкой.\n` +
+          `2. Обжарьте картофель на сковороде 5 минут на растительном масле.\n` +
+          `3. Добавьте капусту, влейте 100 мл воды, посолите и тушите под крышкой 20 минут до мягкости.`,
+        used_pantry_ingredients: [potatoItems[0], cabbageItems[0]],
+        missing_ingredients: ['Растительное масло', 'Свежая зелень'],
+      });
+    } else if (cabbageItems.length > 0) {
+      ideas.push({
+        id: 'smart-cabbage-salad',
+        title: 'Хрустящий витаминный салат из капусты',
+        description: 'Свежий и сочный салат с легкой кислинкой',
+        prep_time_minutes: 10,
+        category: 'soup',
+        instructions:
+          `1. Тонко нашинкуйте ${cabbageItems[0].toLowerCase()} острым ножом.\n` +
+          `2. Посыпьте щепоткой соли и слегка помните руками 30 секунд, чтобы она пустила сок.\n` +
+          `3. Заправьте ложкой растительного масла или соком лимона и подавайте к столу.`,
+        used_pantry_ingredients: [cabbageItems[0]],
+        missing_ingredients: ['Растительное масло', 'Свежий укроп'],
+      });
+    } else if (potatoItems.length > 0 && (!primeMeat || ideas.length < 2)) {
+      ideas.push({
+        id: 'smart-potato-baked',
+        title: 'Золотистый картофель по-деревенски со специями',
+        description: 'Хрустящие дольки запеченного картофеля с пряным ароматом',
+        prep_time_minutes: 30,
+        category: 'main',
+        instructions:
+          `1. Вымойте ${potatoItems[0].toLowerCase()} и нарежьте аппетитными дольками.\n` +
+          `2. Перемешайте с 1-2 ложками масла, солью, паприкой и сушеным чесноком.\n` +
+          `3. Запекайте в духовке при 200°C 25-30 минут или обжарьте на сковороде под крышкой.`,
+        used_pantry_ingredients: [potatoItems[0]],
+        missing_ingredients: ['Паприка', 'Чеснок'],
+      });
+    } else if (pastaItems.length > 0 && (!primeMeat || ideas.length < 2)) {
+      ideas.push({
+        id: 'smart-pasta-solo',
+        title: 'Паста с чесночным маслом и сыром',
+        description: 'Быстрое и сытное блюдо по-итальянски',
+        prep_time_minutes: 15,
+        category: 'main',
+        instructions:
+          `1. Отварите ${pastaItems[0].toLowerCase()} в кипящей подсоленной воде.\n` +
+          `2. На сковороде слегка прогрейте масло с измельченным чесноком.\n` +
+          `3. Соедините с горячими макаронами, посыпьте тертым сыром и перемешайте.`,
+        used_pantry_ingredients: [pastaItems[0]],
+        missing_ingredients: ['Сливочное масло', 'Сыр'],
+      });
+    } else if (riceItems.length > 0 && (!primeMeat || ideas.length < 2)) {
+      ideas.push({
+        id: 'smart-rice-solo',
+        title: 'Ароматный рассыпчатый рис со специями',
+        description: 'Универсальный гарнир с золотистым оттенком',
         prep_time_minutes: 20,
         category: 'main',
         instructions:
-          '1. Нарежьте овощи соломкой или кубиками.\n2. Быстро обжарьте на сильном огне с капелькой масла.\n3. Посолите, добавьте чеснок и подавайте горячим.',
-        used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
+          `1. Промойте ${riceItems[0].toLowerCase()} и залейте водой в пропорции 1:2.\n` +
+          `2. Доведите до кипения, убавьте огонь до минимума и варите 15 минут под крышкой.\n` +
+          `3. Вмешайте кусочек масла и щепотку соли, дайте постоять 5 минут.`,
+        used_pantry_ingredients: [riceItems[0]],
+        missing_ingredients: ['Сливочное масло', 'Куркума'],
+      });
+    }
+
+    // 3. Молочное / Яичное блюдо или завтрак
+    if (dairyItems.length > 0) {
+      ideas.push({
+        id: 'smart-dairy',
+        title: 'Нежный омлет от Шефа с сыром',
+        description: 'Быстрое воздушное блюдо для идеального завтрака',
+        prep_time_minutes: 15,
+        category: 'dessert',
+        instructions:
+          `1. Соедините ${dairyItems.slice(0, 2).map((d: string) => d.toLowerCase()).join(' и ')} в миске и взбейте вилкой со щепоткой соли.\n` +
+          `2. Разогрейте сковороду со сливочным маслом.\n` +
+          `3. Вылейте смесь и готовьте на среднем огне 5-7 минут под крышкой до золотистой корочки.`,
+        used_pantry_ingredients: dairyItems.slice(0, 2),
+        missing_ingredients: ['Сливочное масло', 'Свежая зелень'],
+      });
+    }
+
+    // 4. Овощное соте (если есть другие овощи)
+    if (otherVeggieItems.length > 0 && ideas.length < 3) {
+      ideas.push({
+        id: 'smart-veggie-saute',
+        title: 'Ароматное овощное соте',
+        description: 'Сочное и полезное горячее овощное блюдо',
+        prep_time_minutes: 20,
+        category: 'main',
+        instructions:
+          `1. Нарежьте ${otherVeggieItems.slice(0, 2).map((v: string) => v.toLowerCase()).join(' и ')} соломкой или кубиками.\n` +
+          `2. Быстро обжарьте на сковороде с растительным маслом 5-7 минут.\n` +
+          `3. Посолите, добавьте специи и тушите под крышкой до готовности.`,
+        used_pantry_ingredients: otherVeggieItems.slice(0, 2),
         missing_ingredients: ['Оливковое масло', 'Прованские травы'],
       });
     }
 
-    const primeIng = names[0] || 'продуктов';
-    ideas.push({
-      id: 'smart-3',
-      title: `Ароматное блюдо из ${primeIng.toLowerCase()} со специями`,
-      description: `Аппетитное домашнее блюдо на основе ${primeIng.toLowerCase()} из вашей кладовой`,
-      prep_time_minutes: 20,
-      category: 'main',
-      instructions:
-        `1. Подготовьте ${primeIng.toLowerCase()}: очистите или нарежьте порционными кусочками.\n2. Разогрейте сковороду с маслом и обжарьте до золотистой корочки.\n3. Приправьте любимыми специями, солью и подавайте горячим к столу!`,
-      used_pantry_ingredients: names.slice(0, 3),
-      missing_ingredients: ['Пряные травы', 'Сливочное масло'],
-    });
+    // Если список пуст или набралось меньше 2 идей, добавляем второе блюдо из мяса (например, жареный картофель с фаршем)
+    if (primeMeat && potatoItems.length > 0 && ideas.length === 1 && ideas[0].id === 'smart-stew-all') {
+      ideas.push({
+        id: 'smart-meat-potato-2',
+        title: isMince ? 'Жареный картофель с сочным фаршем' : 'Жареный картофель с мясом по-домашнему',
+        description: `Золотистый румяный картофель с ароматным ${meatLabel}`,
+        prep_time_minutes: 30,
+        category: 'main',
+        instructions:
+          `1. Очистите ${potatoItems[0].toLowerCase()} и нарежьте соломкой.\n` +
+          `2. Обжарьте ${meatLabel} на сковороде 6 минут.\n` +
+          `3. Добавьте картофель и жарьте 15-20 минут до румяной корочки, посолив перед выключением.`,
+        used_pantry_ingredients: [primeMeat, potatoItems[0]],
+        missing_ingredients: ['Чеснок', 'Свежая зелень'],
+      });
+    }
 
     return {
       chef_greeting: `Привет! Я изучил ваши запасы (${names.length} прод.). Вот что можно вкусно приготовить:`,
