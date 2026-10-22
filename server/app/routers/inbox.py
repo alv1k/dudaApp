@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import InboxItem, Task, PantryItem, ShoppingItem, Recipe, User
-from app.auth import get_optional_current_user
+from app.auth import get_optional_current_user, SECRET_KEY, ALGORITHM
+from app.services.inbox_buffer import inbox_buffer
+import jwt
 from app.schemas.dto import (
     InboxItemCreate,
     InboxItemResponse,
@@ -12,6 +14,37 @@ from app.schemas.dto import (
 )
 
 router = APIRouter(prefix="/inbox", tags=["Inbox"])
+
+@router.websocket("/ws")
+async def inbox_websocket(
+    websocket: WebSocket,
+    token: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    WebSocket-канал для real-time синхронизации буфера входящих.
+    Мгновенно пушит события добавления, удаления и конвертации заметок.
+    """
+    user_id = None
+    if token:
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            username = payload.get("sub")
+            if username:
+                user = db.query(User).filter(User.username.ilike(username)).first()
+                if user:
+                    user_id = user.id
+        except Exception:
+            pass
+
+    await inbox_buffer.connect(websocket, user_id)
+    try:
+        while True:
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        inbox_buffer.disconnect(websocket, user_id)
 
 @router.get("", response_model=List[InboxItemResponse])
 def get_inbox_items(
@@ -30,26 +63,29 @@ def get_inbox_items(
     return query.order_by(InboxItem.created_at.desc()).all()
 
 @router.post("", response_model=InboxItemResponse)
-def create_inbox_item(
+async def create_inbox_item(
     payload: InboxItemCreate,
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
-    # Защита от дублирования: если такая же запись создана менее 2 секунд назад, возвращаем ее
-    query = db.query(InboxItem).filter(
-        InboxItem.raw_text == payload.raw_text,
-        InboxItem.source == payload.source
-    )
-    if user_id:
-        query = query.filter(InboxItem.user_id == user_id)
-    else:
-        query = query.filter(InboxItem.user_id.is_(None))
 
-    recent = query.order_by(InboxItem.created_at.desc()).first()
-    if recent and (datetime.utcnow() - recent.created_at).total_seconds() < 2:
-        return recent
+    # 1. Быстрая проверка дубликатов в RAM (sub-millisecond)
+    if inbox_buffer.is_duplicate(user_id, payload.raw_text, payload.source):
+        query = db.query(InboxItem).filter(
+            InboxItem.raw_text == payload.raw_text,
+            InboxItem.source == payload.source,
+            InboxItem.is_processed == False
+        )
+        if user_id:
+            query = query.filter(InboxItem.user_id == user_id)
+        else:
+            query = query.filter(InboxItem.user_id.is_(None))
+        recent = query.order_by(InboxItem.created_at.desc()).first()
+        if recent:
+            return recent
 
+    # 2. Быстрая запись в WAL SQLite
     item = InboxItem(
         user_id=user_id,
         raw_text=payload.raw_text,
@@ -58,10 +94,22 @@ def create_inbox_item(
     db.add(item)
     db.commit()
     db.refresh(item)
+
+    # 3. Запоминаем в памяти и пушим событие подписчикам в real-time
+    inbox_buffer.record_entry(user_id, payload.raw_text, payload.source)
+    item_dict = {
+        "id": item.id,
+        "raw_text": item.raw_text,
+        "source": item.source,
+        "is_processed": item.is_processed,
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+    }
+    await inbox_buffer.broadcast_event(user_id, "INBOX_ITEM_CREATED", item_dict)
+
     return item
 
 @router.delete("/{item_id}")
-def delete_inbox_item(
+async def delete_inbox_item(
     item_id: int,
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
@@ -75,12 +123,15 @@ def delete_inbox_item(
     item = query.first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    user_id = current_user.id if current_user else None
     db.delete(item)
     db.commit()
+
+    await inbox_buffer.broadcast_event(user_id, "INBOX_ITEM_DELETED", {"id": item_id})
     return {"status": "deleted"}
 
 @router.post("/{item_id}/convert")
-def convert_inbox_item(
+async def convert_inbox_item(
     item_id: int,
     payload: InboxItemConvert,
     current_user: Optional[User] = Depends(get_optional_current_user),
@@ -137,4 +188,9 @@ def convert_inbox_item(
 
     item.is_processed = True
     db.commit()
+
+    await inbox_buffer.broadcast_event(user_id, "INBOX_ITEM_CONVERTED", {
+        "id": item_id,
+        "target_type": payload.target_type
+    })
     return {"status": "converted", "target_type": payload.target_type}

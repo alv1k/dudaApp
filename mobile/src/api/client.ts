@@ -62,12 +62,12 @@ async function request(endpoint: string, options: RequestInit = {}) {
     throw new Error(`Ошибка сервера (${res.status})`);
   } catch (err: any) {
     // Если это специфическая бизнес-ошибка (например "Неверный пароль" или "Пользователь уже существует"), пробрасываем сразу
-    if (err && err.message && 
-        !err.message.includes('fetch') && 
-        !err.message.includes('Превышено время') && 
-        !err.message.includes('Network') && 
-        !err.message.includes('Failed') &&
-        !err.message.includes('недоступен')) {
+    if (err && err.message &&
+      !err.message.includes('fetch') &&
+      !err.message.includes('Превышено время') &&
+      !err.message.includes('Network') &&
+      !err.message.includes('Failed') &&
+      !err.message.includes('недоступен')) {
       throw err;
     }
 
@@ -96,12 +96,12 @@ async function request(endpoint: string, options: RequestInit = {}) {
           throw new Error('Сервер обновляется: эндпоинт авторизации временно недоступен');
         }
       } catch (innerErr: any) {
-        if (innerErr && innerErr.message && 
-            !innerErr.message.includes('fetch') && 
-            !innerErr.message.includes('Превышено время') && 
-            !innerErr.message.includes('Network') && 
-            !innerErr.message.includes('Failed') &&
-            !innerErr.message.includes('недоступен')) {
+        if (innerErr && innerErr.message &&
+          !innerErr.message.includes('fetch') &&
+          !innerErr.message.includes('Превышено время') &&
+          !innerErr.message.includes('Network') &&
+          !innerErr.message.includes('Failed') &&
+          !innerErr.message.includes('недоступен')) {
           throw innerErr;
         }
       }
@@ -134,6 +134,8 @@ export async function syncOfflineMutations() {
 
   if (remaining.length === 0) {
     await LocalStorage.clearQueue();
+  } else {
+    await LocalStorage.setQueue(remaining);
   }
 }
 
@@ -142,8 +144,17 @@ export const InboxAPI = {
   getAll: async (onlyPending = true) => {
     try {
       const data = await request(`/inbox?only_pending=${onlyPending}`);
-      await LocalStorage.setInbox(data);
-      return data;
+      // Сохраняем локальные несинхронизированные заметки, чтобы они не затирались ответом сервера
+      const localItems = await LocalStorage.getInbox(false);
+      const offlinePending = (localItems || []).filter(
+        (i: any) =>
+          typeof i.id === 'number' &&
+          i.id > 1000000000000 &&
+          !data.some((d: any) => (d.raw_text || '').trim() === (i.raw_text || '').trim())
+      );
+      const combined = [...offlinePending, ...data];
+      await LocalStorage.setInbox(combined);
+      return combined;
     } catch {
       return await LocalStorage.getInbox(onlyPending);
     }
@@ -156,6 +167,7 @@ export const InboxAPI = {
       raw_text,
       source,
       status: 'pending',
+      is_processed: false,
       created_at: new Date().toISOString(),
     };
     await LocalStorage.setInbox([newItem, ...localItems]);
@@ -166,6 +178,14 @@ export const InboxAPI = {
         method: 'POST',
         body: JSON.stringify({ raw_text, source }),
       });
+      // Обновляем id временной локальной записи на серверный реальный id
+      if (res && res.id) {
+        const updatedLocal = await LocalStorage.getInbox(false);
+        const mapped = updatedLocal.map((item: any) =>
+          item.id === newItem.id ? res : item
+        );
+        await LocalStorage.setInbox(mapped);
+      }
       return res;
     } catch {
       await LocalStorage.enqueueAction({
@@ -366,16 +386,20 @@ export const PantryAPI = {
 
   create: async (item: {
     name: string;
-    category: string;
+    category?: string;
     quantity?: number | null;
     unit: string;
     min_threshold?: number;
   }) => {
+    const payload = {
+      category: 'Бакалея',
+      ...item,
+    };
     const all = await LocalStorage.getPantry();
     const newItem = {
       id: Date.now(),
-      ...item,
-      quantity: item.quantity !== undefined ? item.quantity : null,
+      ...payload,
+      quantity: payload.quantity !== undefined ? payload.quantity : null,
       is_low: false,
     };
     await LocalStorage.setPantry([...all, newItem]);
@@ -383,14 +407,14 @@ export const PantryAPI = {
     try {
       return await request('/pantry', {
         method: 'POST',
-        body: JSON.stringify(item),
+        body: JSON.stringify(payload),
       });
     } catch {
       await LocalStorage.enqueueAction({
         type: 'PANTRY_CREATE',
         endpoint: '/pantry',
         method: 'POST',
-        body: item,
+        body: payload,
       });
       return newItem;
     }
@@ -518,19 +542,61 @@ export const PantryAPI = {
     const ideas = [];
 
     const hasMeat = ['фарш', 'мясо', 'говяд', 'свинин', 'куриц', 'филе', 'сосиск', 'колбас', 'индейк'].some((w) => namesStr.includes(w));
-    const hasGrains = ['рис', 'гречк', 'макарон', 'паста', 'булгур', 'пшено', 'картоф', 'овсян'].some((w) => namesStr.includes(w));
-    if (hasMeat || hasGrains) {
+    const hasPotato = ['картоф'].some((w) => namesStr.includes(w));
+    const hasPasta = ['макарон', 'паста', 'спагетт'].some((w) => namesStr.includes(w));
+    const hasRice = ['рис'].some((w) => namesStr.includes(w));
+    const hasBuckwheat = ['гречк'].some((w) => namesStr.includes(w));
+
+    if (hasMeat || hasPotato || hasPasta || hasRice || hasBuckwheat) {
       const used = names.filter((n: string) =>
-        ['фарш', 'мясо', 'рис', 'гречк', 'макарон', 'картоф', 'куриц', 'индейк'].some((w) => n.toLowerCase().includes(w))
+        ['фарш', 'мясо', 'рис', 'гречк', 'макарон', 'паста', 'картоф', 'куриц', 'индейк'].some((w) => n.toLowerCase().includes(w))
       );
+
+      let mainTitle = 'Домашнее жаркое с сытным гарниром';
+      let mainDesc = 'Сытное, ароматное горячее блюдо из мясной основы и гарнира';
+      let mainInstructions = '1. Нарежьте мясо и гарнир порционными кусочками.\n2. Обжарьте мясо до золотистой корочки, затем добавьте гарнир.\n3. Добавьте специи, немного воды и тушите до мягкости 25 минут.';
+
+      if (hasMeat && hasPotato) {
+        mainTitle = 'Жареный картофель с мясом по-домашнему';
+        mainDesc = 'Румяный картофель с сочным мясом, лучком и чесноком';
+        mainInstructions = '1. Нарежьте мясо кусочками и обжарьте на сковороде 10 минут.\n2. Добавьте нарезанный брусочками картофель и готовьте на среднем огне до румяной корочки.\n3. Посолите, поперчите, посыпьте зеленью и подавайте горячим.';
+      } else if (hasMeat && hasPasta) {
+        mainTitle = 'Сытная паста с сочным мясным соусом';
+        mainDesc = 'Классические макароны с аппетитной мясной заправкой';
+        mainInstructions = '1. Отварите макароны в подсоленной воде аль-денте.\n2. На сковороде обжарьте мясо/фарш с луком и чесноком.\n3. Смешайте горячую пасту с соусом, добавьте сливочное масло.';
+      } else if (hasMeat && hasRice) {
+        mainTitle = 'Домашний плов с мясом и пряностями';
+        mainDesc = 'Рассыпчатый ароматный рис с нежным мясом';
+        mainInstructions = '1. Обжарьте мясо с луком и морковью до золотистого цвета.\n2. Промойте рис, засыпьте сверху, залейте кипятком на 1.5 см выше уровня риса.\n3. Томите под крышкой на медленном огне 20 минут.';
+      } else if (hasPotato) {
+        mainTitle = 'Хрустящий картофель по-деревенски со специями';
+        mainDesc = 'Ароматные дольки картофеля с золотистой хрустящей корочкой';
+        mainInstructions = '1. Картофель тщательно вымойте и нарежьте дольками.\n2. Перемешайте с растительным или сливочным маслом, солью, паприкой и чесноком.\n3. Запекайте в духовке при 200°C 30 минут или обжарьте на сковороде под крышкой до мягкости.';
+      } else if (hasPasta) {
+        mainTitle = 'Паста с чесночным маслом и сыром';
+        mainDesc = 'Быстрое и сытное итальянское блюдо';
+        mainInstructions = '1. Отварите пасту в подсоленной воде.\n2. На сковороде прогрейте масло с измельченным чесноком.\n3. Соедините с горячими макаронами и посыпьте сыром.';
+      } else if (hasRice) {
+        mainTitle = 'Ароматный рис с овощами и травами';
+        mainDesc = 'Легкий и сытный рассыпчатый гарнир';
+        mainInstructions = '1. Промойте рис и отварите до готовности в пропорции 1:2.\n2. На сковороде припустите овощи или чеснок на масле.\n3. Соедините рис с заправкой, приправьте пряностями.';
+      } else if (hasBuckwheat) {
+        mainTitle = 'Гречневая каша по-купечески';
+        mainDesc = 'Традиционная рассыпчатая гречка со сливочным маслом';
+        mainInstructions = '1. Промойте гречку и залейте водой 1:2.\n2. Доведите до кипения, убавьте огонь и варите 15 минут под крышкой.\n3. Вмешайте кусочек сливочного масла и дайте настояться.';
+      } else if (hasMeat) {
+        mainTitle = 'Сочное мясное рагу в пряных травах';
+        mainDesc = 'Нежное мясо, тушеное в собственном соку';
+        mainInstructions = '1. Нарежьте мясо кусочками, быстро обжарьте на сильном огне.\n2. Убавьте огонь, добавьте специи и немного воды.\n3. Тушите под крышкой 30-40 минут до тающей нежности.';
+      }
+
       ideas.push({
         id: 'smart-1',
-        title: hasMeat && hasGrains ? 'Домашнее жаркое с сытным гарниром' : 'Горячее сытное блюдо',
-        description: 'Сытное, ароматное и простое в приготовлении блюдо из запасов',
+        title: mainTitle,
+        description: mainDesc,
         prep_time_minutes: 30,
         category: 'main',
-        instructions:
-          '1. Подготовьте продукты: нарежьте основу и гарнир.\n2. Обжарьте на среднем огне до румяной корочки.\n3. Добавьте специи, немного воды и тушите до готовности под крышкой.',
+        instructions: mainInstructions,
         used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
         missing_ingredients: ['Свежая зелень', 'Сливочное масло'],
       });
@@ -543,14 +609,14 @@ export const PantryAPI = {
       );
       ideas.push({
         id: 'smart-2',
-        title: 'Нежный завтрак от Шефа',
-        description: 'Быстрое и воздушное белковое блюдо для идеального утра',
+        title: 'Нежный омлет от Шефа с сыром',
+        description: 'Быстрое и воздушное белковое блюдо для идеального завтрака',
         prep_time_minutes: 15,
         category: 'dessert',
         instructions:
           '1. Соедините продукты в миске и слегка взбейте вилкой.\n2. Разогрейте сковороду со сливочным маслом.\n3. Обжарьте с двух сторон до золотистой корочки.',
         used_pantry_ingredients: used.length > 0 ? used.slice(0, 3) : names.slice(0, 2),
-        missing_ingredients: ['Мед или варенье'],
+        missing_ingredients: ['Свежая зелень'],
       });
     }
 
@@ -572,16 +638,17 @@ export const PantryAPI = {
       });
     }
 
+    const primeIng = names[0] || 'продуктов';
     ideas.push({
       id: 'smart-3',
-      title: 'Быстрый авторский обед Duda',
-      description: 'Сбалансированное блюдо из продуктов под рукой',
+      title: `Ароматное блюдо из ${primeIng.toLowerCase()} со специями`,
+      description: `Аппетитное домашнее блюдо на основе ${primeIng.toLowerCase()} из вашей кладовой`,
       prep_time_minutes: 20,
       category: 'main',
       instructions:
-        '1. Отварите или обжарьте имеющиеся продукты из кладовой.\n2. Посолите, поперчите и добавьте специи по вкусу.\n3. Подавайте горячим к столу!',
+        `1. Подготовьте ${primeIng.toLowerCase()}: очистите или нарежьте порционными кусочками.\n2. Разогрейте сковороду с маслом и обжарьте до золотистой корочки.\n3. Приправьте любимыми специями, солью и подавайте горячим к столу!`,
       used_pantry_ingredients: names.slice(0, 3),
-      missing_ingredients: ['Любимые специи'],
+      missing_ingredients: ['Пряные травы', 'Сливочное масло'],
     });
 
     return {
@@ -760,6 +827,7 @@ export const RecipesAPI = {
     await LocalStorage.setRecipes([...all, newRecipe]);
 
     try {
+      console.log('reciept sending to backend')
       return await request('/recipes', {
         method: 'POST',
         body: JSON.stringify(recipe),
@@ -771,6 +839,7 @@ export const RecipesAPI = {
         method: 'POST',
         body: recipe,
       });
+      console.log('reciept sent to localstorage')
       return newRecipe;
     }
   },
@@ -838,7 +907,16 @@ export const AuthAPI = {
         await LocalStorage.setUser(user);
       }
       return user;
-    } catch {
+    } catch (e: any) {
+      if (
+        e?.message?.includes('401') ||
+        e?.message?.includes('авторизац') ||
+        e?.message?.includes('токен') ||
+        e?.message?.includes('Пользователь не найден')
+      ) {
+        await LocalStorage.logout();
+        return null;
+      }
       return await LocalStorage.getUser();
     }
   },
@@ -941,3 +1019,10 @@ export const SettingsAPI = {
 export function getServerStatus() {
   return isServerReachable;
 }
+
+export function getBaseUrl(): string {
+  return workingBaseUrl;
+}
+
+// 8. WebSocket для мгновенной real-time доставки событий буфера (In-Memory Queue)
+export { connectInboxWebSocket, subscribeToInboxEvents } from './inboxSocket';
