@@ -85,6 +85,30 @@ jobs:
           name: Duda-APK
           path: mobile/android/app/build/outputs/apk/debug/*.apk
 
+      - name: Deploy APK to VPS
+        if: env.SSH_HOST != ''
+        continue-on-error: true
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${SSH_PORT:-22}"
+
+          # Копируем APK на VPS через стандартный OpenSSH scp
+          scp -P "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o HostkeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i ~/.ssh/deploy_key \
+            mobile/android/app/build/outputs/apk/debug/*.apk \
+            "${SSH_USER}@${SSH_HOST}:~/lifepantry-server/server/data/" || true
+
+          # Настраиваем имена Duda.apk и LifePantry.apk на VPS
+          ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o HostkeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i ~/.ssh/deploy_key \
+            "${SSH_USER}@${SSH_HOST}" \
+            "cd ~/lifepantry-server/server/data && (cp app-universal-debug.apk Duda.apk 2>/dev/null || cp app-debug.apk Duda.apk 2>/dev/null || cp app-arm64-v8a-debug.apk Duda.apk 2>/dev/null || true) && cp Duda.apk LifePantry.apk 2>/dev/null || true" || true
+
       - name: Send Telegram Notification
         if: always() && steps.build-apk.outcome == 'success'
         run: |
