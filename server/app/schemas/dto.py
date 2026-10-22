@@ -119,7 +119,7 @@ class ShoppingItemResponse(ShoppingItemBase):
 # --- Recipe Schemas ---
 class RecipeIngredientBase(BaseModel):
     name: str
-    quantity: float = 1.0
+    quantity: Optional[float] = 1.0
     unit: str = "г"
 
 class RecipeIngredientCreate(RecipeIngredientBase):
