@@ -13,9 +13,27 @@ if SQLALCHEMY_DATABASE_URL.startswith("sqlite:////"):
 elif SQLALCHEMY_DATABASE_URL.startswith("sqlite:///./"):
     os.makedirs(".", exist_ok=True)
 
+from sqlalchemy import event
+
 engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
+    SQLALCHEMY_DATABASE_URL,
+    connect_args={"check_same_thread": False, "timeout": 15} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
 )
+
+# Включаем WAL-режим (Write-Ahead Logging) для SQLite:
+# 1. Параллельное чтение без блокировок пишущими транзакциями
+# 2. Мгновенная запись (sub-millisecond)
+# 3. Защита от ошибки "database is locked" через busy_timeout
+if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.execute("PRAGMA cache_size=-64000")
+        cursor.close()
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

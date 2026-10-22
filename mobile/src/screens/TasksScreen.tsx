@@ -177,8 +177,8 @@ export function TasksScreen() {
             activeTab === 'soon'
               ? 'Дело на ближайшие дни (скоро)...'
               : activeTab === '1_6_months'
-              ? 'Долгосрочная цель (в долгую)...'
-              : 'Новое дело на сегодня...'
+                ? 'Долгосрочная цель (в долгую)...'
+                : 'Новое дело на сегодня...'
           }
           placeholderTextColor="#94A3B8"
           value={newTitle}

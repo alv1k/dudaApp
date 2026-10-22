@@ -326,10 +326,14 @@ export const LocalStorage = {
       const raw = await getItemWithFallback(KEYS.INBOX);
       if (!raw) {
         await AsyncStorage.setItem(KEYS.INBOX, JSON.stringify(INITIAL_INBOX));
-        return onlyPending ? INITIAL_INBOX.filter((i) => i.status === 'pending') : INITIAL_INBOX;
+        return onlyPending
+          ? INITIAL_INBOX.filter((i: any) => i.is_processed === false || (i.is_processed === undefined && i.status !== 'converted'))
+          : INITIAL_INBOX;
       }
       const all = JSON.parse(raw);
-      return onlyPending ? all.filter((i: any) => i.status === 'pending') : all;
+      return onlyPending
+        ? all.filter((i: any) => i.is_processed === false || (i.is_processed === undefined && i.status !== 'converted'))
+        : all;
     } catch {
       return INITIAL_INBOX;
     }
@@ -474,6 +478,14 @@ export const LocalStorage = {
       await AsyncStorage.removeItem(KEYS.SYNC_QUEUE);
     } catch (e) {
       console.warn('Clear queue error:', e);
+    }
+  },
+
+  async setQueue(queue: QueuedAction[]) {
+    try {
+      await AsyncStorage.setItem(KEYS.SYNC_QUEUE, JSON.stringify(queue));
+    } catch (e) {
+      console.warn('Set queue error:', e);
     }
   },
 

@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   StatusBar,
   Linking,
+  Image,
 } from 'react-native';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
@@ -52,7 +53,7 @@ export default function App() {
     try {
       const serverUser = await AuthAPI.getMe();
       if (serverUser) setUser(serverUser);
-    } catch {}
+    } catch { }
   };
 
   const handleAuthChange = async () => {
@@ -84,6 +85,7 @@ export default function App() {
         {/* Верхняя панель (Header Bar) с названием и профилем */}
         <View style={styles.topHeader}>
           <View style={styles.brandRow}>
+            <Image source={require('./assets/duda-icon.png')} style={styles.brandIcon} />
             <Text style={styles.brandTitle}>Duda</Text>
             <View style={styles.onlineBadge}>
               <View style={[styles.statusDot, user ? styles.dotUser : styles.dotGuest]} />
@@ -159,7 +161,10 @@ export default function App() {
           visible={!!quickModalMode}
           mode={quickModalMode}
           isFromWidget={isFromWidget}
-          onClose={() => setQuickModalMode(null)}
+          onClose={() => {
+            setQuickModalMode(null);
+            setRefreshKey((k) => k + 1);
+          }}
         />
 
         {/* Диалог авторизации / регистрации / профиля */}
@@ -190,11 +195,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  brandIcon: {
+    width: 24,
+    height: 24,
+    marginRight: 5,
+    borderRadius: 6,
+  },
   brandTitle: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#38BDF8',
-    letterSpacing: 0.5,
+    color: '#64cdfae8',
+    letterSpacing: 0.1,
   },
   onlineBadge: {
     flexDirection: 'row',

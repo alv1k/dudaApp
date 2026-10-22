@@ -13,18 +13,6 @@ router = APIRouter(prefix="/recipes", tags=["Recipes"])
 CURATED_CATALOG = [
     # 1. Напитки (drinks)
     {
-        "title": "Облепиховый чай с медом",
-        "description": "Согревающий витаминный напиток с легкой кислинкой и пряным ароматом",
-        "category": "drinks",
-        "prep_time_minutes": 10,
-        "instructions": "Размять облепиху, залить горячей водой с черным чаем, дать настояться 5 минут и добавить мед.",
-        "ingredients": [
-            {"name": "Облепиха", "quantity": 50.0, "unit": "г"},
-            {"name": "Мед", "quantity": 30.0, "unit": "г"},
-            {"name": "Чай черный", "quantity": 10.0, "unit": "г"},
-        ],
-    },
-    {
         "title": "Домашний ягодный морс",
         "description": "Освежающий морс из лесных ягод",
         "category": "drinks",
@@ -33,30 +21,6 @@ CURATED_CATALOG = [
         "ingredients": [
             {"name": "Ягоды", "quantity": 200.0, "unit": "г"},
             {"name": "Сахар", "quantity": 50.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Лимонад с мятой",
-        "description": "Классический домашний цитрусовый лимонад со льдом",
-        "category": "drinks",
-        "prep_time_minutes": 10,
-        "instructions": "Выжать сок лимона, растереть листья мяты с сахаром, разбавить охлажденной водой.",
-        "ingredients": [
-            {"name": "Лимон", "quantity": 1.0, "unit": "шт"},
-            {"name": "Сахар", "quantity": 60.0, "unit": "г"},
-            {"name": "Мята", "quantity": 10.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Какао на молоке",
-        "description": "Нежное сливочное какао с шоколадным вкусом",
-        "category": "drinks",
-        "prep_time_minutes": 7,
-        "instructions": "Смешать какао с сахаром, залить горячим молоком, непрерывно помешивая венчиком.",
-        "ingredients": [
-            {"name": "Молоко", "quantity": 400.0, "unit": "мл"},
-            {"name": "Какао", "quantity": 20.0, "unit": "г"},
-            {"name": "Сахар", "quantity": 20.0, "unit": "г"},
         ],
     },
 
@@ -74,32 +38,6 @@ CURATED_CATALOG = [
             {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
         ],
     },
-    {
-        "title": "Куриный суп с вермишелью",
-        "description": "Легкий прозрачный бульон с нежными овощами",
-        "category": "soup",
-        "prep_time_minutes": 30,
-        "instructions": "Отварить курицу, добавить нарезанный картофель, спассерованные морковь с луком и вермишель.",
-        "ingredients": [
-            {"name": "Куриное филе", "quantity": 300.0, "unit": "г"},
-            {"name": "Макароны твердых сортов", "quantity": 100.0, "unit": "г"},
-            {"name": "Картофель", "quantity": 200.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Сырный крем-суп",
-        "description": "Бархатистый сырный суп с сухариками",
-        "category": "soup",
-        "prep_time_minutes": 25,
-        "instructions": "Отварить картофель, распустить плавленый сыр в горячем бульоне, пробить блендером.",
-        "ingredients": [
-            {"name": "Картофель", "quantity": 300.0, "unit": "г"},
-            {"name": "Сыр", "quantity": 150.0, "unit": "г"},
-            {"name": "Молоко", "quantity": 150.0, "unit": "мл"},
-            {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
-        ],
-    },
 
     # 3. Вторые блюда (main)
     {
@@ -112,41 +50,6 @@ CURATED_CATALOG = [
             {"name": "Макароны твердых сортов", "quantity": 300.0, "unit": "г"},
             {"name": "Фарш домашний", "quantity": 400.0, "unit": "г"},
             {"name": "Масло сливочное", "quantity": 30.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Отварной рис с маслом",
-        "description": "Идеальный рассыпчатый гарнир из жасминового риса",
-        "category": "main",
-        "prep_time_minutes": 15,
-        "instructions": "Промыть рис, варить в пропорции 1:2 на слабом огне 12 минут, вмешать сливочное масло.",
-        "ingredients": [
-            {"name": "Рис жасмин", "quantity": 200.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Домашний плов с мясом",
-        "description": "Ароматный рассыпчатый рис с нежным мясом и специями",
-        "category": "main",
-        "prep_time_minutes": 45,
-        "instructions": "Обжарить мясо с луком и морковью (зирвак), засыпать рис, залить водой и томить под крышкой.",
-        "ingredients": [
-            {"name": "Рис жасмин", "quantity": 350.0, "unit": "г"},
-            {"name": "Фарш домашний", "quantity": 350.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 30.0, "unit": "г"},
-        ],
-    },
-    {
-        "title": "Запеченный картофель по-деревенски",
-        "description": "Румяные дольки картофеля с золотистой хрустящей корочкой",
-        "category": "main",
-        "prep_time_minutes": 35,
-        "instructions": "Картофель нарезать дольками, полить маслом, посолить и запекать при 200°C 30 минут.",
-        "ingredients": [
-            {"name": "Картофель", "quantity": 500.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 30.0, "unit": "г"},
-            {"name": "Чеснок", "quantity": 15.0, "unit": "г"},
         ],
     },
 
@@ -163,19 +66,6 @@ CURATED_CATALOG = [
             {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
         ],
     },
-    {
-        "title": "Томатный соус для пасты",
-        "description": "Пряный томатный соус к макаронам и рису",
-        "category": "sauce",
-        "prep_time_minutes": 12,
-        "instructions": "Потушить томатную пасту с маслом, чесноком и щепоткой сахара для идеального баланса.",
-        "ingredients": [
-            {"name": "Томатная паста", "quantity": 120.0, "unit": "г"},
-            {"name": "Чеснок", "quantity": 10.0, "unit": "г"},
-            {"name": "Сахар", "quantity": 10.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 15.0, "unit": "г"},
-        ],
-    },
 
     # 5. Десерты (dessert)
     {
@@ -190,19 +80,7 @@ CURATED_CATALOG = [
             {"name": "Масло сливочное", "quantity": 25.0, "unit": "г"},
             {"name": "Сметана", "quantity": 50.0, "unit": "г"},
         ],
-    },
-    {
-        "title": "Классические тонкие блинчики",
-        "description": "Кружевные домашние блины к чаю",
-        "category": "dessert",
-        "prep_time_minutes": 25,
-        "instructions": "Замешать тесто на теплом молоке с сахаром и мукой, выпекать на смазанной маслом сковороде.",
-        "ingredients": [
-            {"name": "Молоко", "quantity": 500.0, "unit": "мл"},
-            {"name": "Сахар", "quantity": 30.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 30.0, "unit": "г"},
-        ],
-    },
+    }
 ]
 
 def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
@@ -220,10 +98,13 @@ def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
                 matched_item = p
                 break
 
-        if matched_item and matched_item.quantity >= ing.quantity:
-            available.append(f"{ing.name} ({ing.quantity} {ing.unit})")
+        pantry_qty = matched_item.quantity if matched_item else None
+        ing_qty = ing.quantity if ing and ing.quantity is not None else 1.0
+
+        if matched_item and (pantry_qty is None or pantry_qty >= ing_qty):
+            available.append(f"{ing.name} ({ing_qty} {ing.unit})")
         else:
-            missing.append(f"{ing.name} ({ing.quantity} {ing.unit})")
+            missing.append(f"{ing.name} ({ing_qty} {ing.unit})")
 
     can_cook = len(missing) == 0
     return {
