@@ -1,0 +1,59 @@
+import { LocalStorage } from './storage';
+import { getBaseUrl } from './client';
+
+let inboxWs: any = null;
+const inboxListeners = new Set<(event: any) => void>();
+let reconnectTimer: any = null;
+
+export function connectInboxWebSocket() {
+  if (inboxWs && (inboxWs.readyState === 0 || inboxWs.readyState === 1)) {
+    return;
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  LocalStorage.getToken().then((token) => {
+    try {
+      const baseUrl = getBaseUrl();
+      const wsUrl = baseUrl.replace(/^http/, 'ws') + '/inbox/ws' + (token ? `?token=${encodeURIComponent(token)}` : '');
+      const ws = new WebSocket(wsUrl);
+      inboxWs = ws;
+
+      ws.onmessage = (e: any) => {
+        try {
+          const payload = JSON.parse(e.data);
+          inboxListeners.forEach((fn) => {
+            try {
+              fn(payload);
+            } catch (err) {
+              console.warn('inbox listener error:', err);
+            }
+          });
+        } catch {}
+      };
+
+      ws.onclose = () => {
+        inboxWs = null;
+        reconnectTimer = setTimeout(connectInboxWebSocket, 4000);
+      };
+
+      ws.onerror = () => {
+        try {
+          ws.close();
+        } catch {}
+      };
+    } catch {
+      reconnectTimer = setTimeout(connectInboxWebSocket, 5000);
+    }
+  });
+}
+
+export function subscribeToInboxEvents(listener: (event: any) => void) {
+  inboxListeners.add(listener);
+  connectInboxWebSocket();
+  return () => {
+    inboxListeners.delete(listener);
+  };
+}
