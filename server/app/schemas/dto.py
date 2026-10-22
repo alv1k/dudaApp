@@ -61,7 +61,7 @@ class PantryUnit(str, Enum):
 # --- Pantry Schemas ---
 class PantryItemBase(BaseModel):
     name: str
-    category: str  # "meat", "grains", "sugar", "oil", "spices", "other"
+    category: Optional[str] = "Бакалея"
     quantity: Optional[float] = None
     unit: str = PantryUnit.PCS.value
     min_threshold: float = 1.0

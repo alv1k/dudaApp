@@ -22,6 +22,7 @@ server/app.db
 Thumbs.db
 .vscode/
 .idea/
+.agents/
 *.log
 screen.png
 com.testrn_preferences.xml
