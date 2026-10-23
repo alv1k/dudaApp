@@ -982,15 +982,14 @@ export const RecipesAPI = {
       await LocalStorage.setRecipes([...all, serverRecipe]);
       return serverRecipe;
     } catch (err: any) {
-      if (err && err.message) {
-        const isNetworkErr =
-          err.message.includes('fetch') ||
-          err.message.includes('Network') ||
-          err.message.includes('недоступен') ||
-          err.message.includes('Превышено время');
-        if (!isNetworkErr) {
-          throw err;
-        }
+      // Пробрасываем только явные ошибки валидации данных (например, дубликат рецепта)
+      const isValidationError =
+        err?.message?.includes('уже существует') ||
+        err?.message?.includes('не может быть пустым') ||
+        err?.message?.includes('400');
+
+      if (isValidationError) {
+        throw err;
       }
 
       const newRecipe = { id: Date.now(), ...recipe, title: cleanTitle, can_cook: true };

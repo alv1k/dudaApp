@@ -567,7 +567,18 @@ export function KitchenScreen() {
           {/* AI Шеф-повар карточка */}
           <View style={styles.aiChefCard}>
             <View style={styles.aiChefHeader}>
-              <Text style={styles.aiChefBadge}>🤖 Нейрошеф agy-inference</Text>
+              <Text
+                style={[
+                  styles.aiChefBadge,
+                  chefAdvice?.is_fallback && styles.aiChefBadgeOffline,
+                ]}
+              >
+                {chefAdvice
+                  ? chefAdvice.is_fallback
+                    ? '⚡ Автономный шеф (оффлайн)'
+                    : '🤖 Нейрошеф agy-inference'
+                  : '🤖 Нейрошеф agy-inference'}
+              </Text>
             </View>
             <View style={styles.aiChefBody}>
               <View style={{ flex: 1, marginRight: 10 }}>
@@ -713,8 +724,27 @@ export function KitchenScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, styles.chefModalContent]}>
             <View style={styles.chefModalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.chefModalTitle}>👨‍🍳 Шеф-повар Duda</Text>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 }}>
+                  <Text style={styles.chefModalTitle}>👨‍🍳 Шеф-повар Duda</Text>
+                  {chefAdvice && (
+                    <View
+                      style={[
+                        styles.chefStatusBadge,
+                        chefAdvice.is_fallback ? styles.chefStatusOffline : styles.chefStatusOnline,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chefStatusBadgeText,
+                          chefAdvice.is_fallback ? styles.chefStatusOfflineText : styles.chefStatusOnlineText,
+                        ]}
+                      >
+                        {chefAdvice.is_fallback ? '⚡ Автономный шеф (оффлайн)' : '🤖 Нейрошеф agy-inference'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={styles.chefModalSubtitle}>Идеи на основе запасов вашей кладовой</Text>
               </View>
               <TouchableOpacity
@@ -1101,6 +1131,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#4F46E5',
   },
+  aiChefBadgeOffline: {
+    backgroundColor: '#3B2404',
+    color: '#FCD34D',
+    borderColor: '#D97706',
+  },
   aiChefBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   aiChefTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
   aiChefDesc: { color: '#C7D2FE', fontSize: 11, marginTop: 2, lineHeight: 15 },
@@ -1132,6 +1167,30 @@ const styles = StyleSheet.create({
   },
   chefModalTitle: { fontSize: 18, fontWeight: 'bold', color: '#F8FAFC' },
   chefModalSubtitle: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  chefStatusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  chefStatusOnline: {
+    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+    borderColor: '#A855F7',
+  },
+  chefStatusOnlineText: {
+    color: '#D8B4FE',
+  },
+  chefStatusOffline: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderColor: '#D97706',
+  },
+  chefStatusOfflineText: {
+    color: '#FCD34D',
+  },
+  chefStatusBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
   chefCloseBtn: {
     width: 28,
     height: 28,
