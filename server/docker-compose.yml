@@ -12,6 +12,8 @@ services:
       - ./data:/app/data
     environment:
       - DATABASE_URL=sqlite:////app/data/app.db
+      - JWT_SECRET=${JWT_SECRET:-duda-secret-key-change-in-prod-2026}
+      - ADMIN_USERS=${ADMIN_USERS:-admin}
       - AGY_INFERENCE_URL=${AGY_INFERENCE_URL:-http://agy-inference:8799/v1}
       - AGY_INTERNAL_KEY=${AGY_INTERNAL_KEY:-4f2011e39c28e8a696f460d1abae2a12c6194fb195c65bec}
       - AGY_MODEL_NAME=${AGY_MODEL_NAME:-default}
