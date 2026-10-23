@@ -6,8 +6,9 @@ from typing import List
 from app.models.entities import PantryItem
 from app.schemas.dto import AIChefResponse, AIChefRecipeIdea
 
-AGY_INFERENCE_URL = os.getenv("AGY_INFERENCE_URL", "http://host.docker.internal:8000/v1")
+AGY_INFERENCE_URL = os.getenv("AGY_INFERENCE_URL", "http://agy-inference:8799/v1")
 AGY_MODEL_NAME = os.getenv("AGY_MODEL_NAME", "default")
+AGY_INTERNAL_KEY = os.getenv("AGY_INTERNAL_KEY", "")
 
 def get_endpoint_url(base: str) -> str:
     url = base.rstrip("/")
@@ -69,10 +70,14 @@ async def generate_chef_advice(pantry_items: list) -> AIChefResponse:
 
     # 1. Попытка запроса к контейнеру agy-inference
     try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
+        headers = {"Content-Type": "application/json"}
+        if AGY_INTERNAL_KEY:
+            headers["X-Internal-Key"] = AGY_INTERNAL_KEY
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
                 endpoint,
-                headers={"Content-Type": "application/json"},
+                headers=headers,
                 json={
                     "model": AGY_MODEL_NAME,
                     "messages": [
@@ -114,6 +119,8 @@ async def generate_chef_advice(pantry_items: list) -> AIChefResponse:
                         general_shopping_tip=parsed.get("general_shopping_tip"),
                         is_fallback=False
                     )
+            else:
+                print(f"[AGY-INFERENCE] Server responded with HTTP {resp.status_code}: {resp.text}")
     except Exception as e:
         print(f"[AGY-INFERENCE] Error contacting {endpoint}: {e}")
 
