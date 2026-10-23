@@ -113,3 +113,15 @@ class RecipeIngredient(Base):
     unit = Column(String, default="г")
 
     recipe = relationship("Recipe", back_populates="ingredients")
+
+class AIChefCache(Base):
+    __tablename__ = "ai_chef_cache"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    pantry_hash = Column(String(64), index=True, nullable=False)
+    response_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
+
