@@ -50,198 +50,7 @@ const INITIAL_PANTRY = [
   { id: 5, name: 'Сахар', category: 'Бакалея', quantity: 500, unit: 'г', min_threshold: 200 },
 ];
 
-const INITIAL_RECIPES = [
-  // 1. Напитки (drinks)
-  {
-    id: 101,
-    title: 'Облепиховый чай с медом',
-    description: 'Согревающий витаминный напиток с приятной кислинкой',
-    category: 'drinks',
-    prep_time_minutes: 10,
-    is_favorite: false,
-    ingredients: [
-      { id: 1, name: 'Облепиха', quantity: 50, unit: 'г' },
-      { id: 2, name: 'Мед', quantity: 30, unit: 'г' },
-      { id: 3, name: 'Чай черный', quantity: 10, unit: 'г' },
-    ],
-  },
-  {
-    id: 102,
-    title: 'Домашний ягодный морс',
-    description: 'Освежающий морс из лесных ягод',
-    category: 'drinks',
-    prep_time_minutes: 15,
-    is_favorite: false,
-    ingredients: [
-      { id: 4, name: 'Ягоды', quantity: 200, unit: 'г' },
-      { id: 5, name: 'Сахар', quantity: 50, unit: 'г' },
-    ],
-  },
-  {
-    id: 103,
-    title: 'Лимонад с мятой',
-    description: 'Классический домашний цитрусовый лимонад',
-    category: 'drinks',
-    prep_time_minutes: 10,
-    is_favorite: false,
-    ingredients: [
-      { id: 6, name: 'Лимон', quantity: 1, unit: 'шт' },
-      { id: 7, name: 'Сахар', quantity: 60, unit: 'г' },
-      { id: 8, name: 'Мята', quantity: 10, unit: 'г' },
-    ],
-  },
-  {
-    id: 104,
-    title: 'Какао на молоке',
-    description: 'Нежное сливочное какао с шоколадным вкусом',
-    category: 'drinks',
-    prep_time_minutes: 7,
-    is_favorite: false,
-    ingredients: [
-      { id: 9, name: 'Молоко', quantity: 400, unit: 'мл' },
-      { id: 10, name: 'Сахар', quantity: 20, unit: 'г' },
-    ],
-  },
-
-  // 2. Супы (soup)
-  {
-    id: 201,
-    title: 'Домашний борщ со сметаной',
-    description: 'Наваристый традиционный борщ на мясном бульоне',
-    category: 'soup',
-    prep_time_minutes: 50,
-    is_favorite: false,
-    ingredients: [
-      { id: 11, name: 'Фарш домашний', quantity: 300, unit: 'г' },
-      { id: 12, name: 'Картофель', quantity: 300, unit: 'г' },
-      { id: 13, name: 'Сметана', quantity: 50, unit: 'г' },
-      { id: 14, name: 'Масло сливочное', quantity: 20, unit: 'г' },
-    ],
-  },
-  {
-    id: 202,
-    title: 'Куриный суп с вермишелью',
-    description: 'Легкий прозрачный бульон с нежными макаронами',
-    category: 'soup',
-    prep_time_minutes: 30,
-    is_favorite: false,
-    ingredients: [
-      { id: 15, name: 'Куриное филе', quantity: 300, unit: 'г' },
-      { id: 16, name: 'Макароны твердых сортов', quantity: 100, unit: 'г' },
-      { id: 17, name: 'Масло сливочное', quantity: 20, unit: 'г' },
-    ],
-  },
-  {
-    id: 203,
-    title: 'Сырный крем-суп',
-    description: 'Бархатистый сырный суп с сухариками',
-    category: 'soup',
-    prep_time_minutes: 25,
-    is_favorite: false,
-    ingredients: [
-      { id: 18, name: 'Сыр', quantity: 150, unit: 'г' },
-      { id: 19, name: 'Молоко', quantity: 150, unit: 'мл' },
-      { id: 20, name: 'Масло сливочное', quantity: 20, unit: 'г' },
-    ],
-  },
-
-  // 3. Вторые блюда (main)
-  {
-    id: 1,
-    title: 'Паста с говяжьим фаршем',
-    description: 'Быстрый сытный ужин за 20 минут',
-    category: 'main',
-    prep_time_minutes: 20,
-    is_favorite: true,
-    ingredients: [
-      { id: 21, name: 'Макароны твердых сортов', quantity: 300, unit: 'г' },
-      { id: 22, name: 'Фарш домашний', quantity: 400, unit: 'г' },
-      { id: 23, name: 'Масло сливочное', quantity: 30, unit: 'г' },
-    ],
-  },
-  {
-    id: 2,
-    title: 'Отварной рис с маслом',
-    description: 'Базовый идеальный гарнир',
-    category: 'main',
-    prep_time_minutes: 15,
-    is_favorite: false,
-    ingredients: [
-      { id: 24, name: 'Рис жасмин', quantity: 200, unit: 'г' },
-      { id: 25, name: 'Масло сливочное', quantity: 20, unit: 'г' },
-    ],
-  },
-  {
-    id: 301,
-    title: 'Домашний плов с мясом',
-    description: 'Ароматный рис с фаршем и восточными специями',
-    category: 'main',
-    prep_time_minutes: 45,
-    is_favorite: false,
-    ingredients: [
-      { id: 26, name: 'Рис жасмин', quantity: 350, unit: 'г' },
-      { id: 27, name: 'Фарш домашний', quantity: 350, unit: 'г' },
-      { id: 28, name: 'Масло сливочное', quantity: 30, unit: 'г' },
-    ],
-  },
-
-  // 4. Соусы (sauce)
-  {
-    id: 401,
-    title: 'Сливочно-чесночный соус',
-    description: 'Пикантный соус для пасты, мяса и гарниров',
-    category: 'sauce',
-    prep_time_minutes: 10,
-    is_favorite: false,
-    ingredients: [
-      { id: 29, name: 'Сметана', quantity: 150, unit: 'г' },
-      { id: 30, name: 'Чеснок', quantity: 15, unit: 'г' },
-      { id: 31, name: 'Масло сливочное', quantity: 20, unit: 'г' },
-    ],
-  },
-  {
-    id: 402,
-    title: 'Томатный соус для пасты',
-    description: 'Пряный домашний соус с базиликом',
-    category: 'sauce',
-    prep_time_minutes: 12,
-    is_favorite: false,
-    ingredients: [
-      { id: 32, name: 'Томатная паста', quantity: 120, unit: 'г' },
-      { id: 33, name: 'Сахар', quantity: 10, unit: 'г' },
-      { id: 34, name: 'Масло сливочное', quantity: 15, unit: 'г' },
-    ],
-  },
-
-  // 5. Десерты (dessert)
-  {
-    id: 501,
-    title: 'Пышные сырники со сметаной',
-    description: 'Золотистые творожные сырники с хрустящей корочкой',
-    category: 'dessert',
-    prep_time_minutes: 20,
-    is_favorite: false,
-    ingredients: [
-      { id: 35, name: 'Творог', quantity: 350, unit: 'г' },
-      { id: 36, name: 'Сахар', quantity: 40, unit: 'г' },
-      { id: 37, name: 'Масло сливочное', quantity: 25, unit: 'г' },
-      { id: 38, name: 'Сметана', quantity: 50, unit: 'г' },
-    ],
-  },
-  {
-    id: 502,
-    title: 'Классические тонкие блинчики',
-    description: 'Традиционные русские блины к чаю',
-    category: 'dessert',
-    prep_time_minutes: 25,
-    is_favorite: false,
-    ingredients: [
-      { id: 39, name: 'Молоко', quantity: 500, unit: 'мл' },
-      { id: 40, name: 'Сахар', quantity: 30, unit: 'г' },
-      { id: 41, name: 'Масло сливочное', quantity: 30, unit: 'г' },
-    ],
-  },
-];
+const INITIAL_RECIPES: any[] = [];
 
 const INITIAL_INBOX = [
   { id: 1, raw_text: 'Поменять лампочку в прихожей', source: 'text', status: 'pending', created_at: new Date().toISOString() },
@@ -374,10 +183,18 @@ export const LocalStorage = {
   async getRecipes(params?: { category?: string; canCookOnly?: boolean; favoriteOnly?: boolean; maxMissing?: number } | boolean) {
     try {
       const raw = await getItemWithFallback(KEYS.RECIPES);
-      let all = raw ? JSON.parse(raw) : INITIAL_RECIPES;
-      if (!raw || !Array.isArray(all) || all.length === 0 || all.length < INITIAL_RECIPES.length) {
-        all = [...INITIAL_RECIPES];
-        await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify(INITIAL_RECIPES));
+      let all = raw ? JSON.parse(raw) : [];
+      if (!raw || !Array.isArray(all)) {
+        all = [];
+        await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify([]));
+      }
+
+      // Удаляем устаревшие дефолтные рецепты из локального кэша, если они там были
+      const DEFAULT_RECIPE_IDS = new Set([1, 2, 101, 102, 103, 104, 201, 202, 203, 301, 401, 402, 501, 502]);
+      const filteredDefaults = all.filter((r: any) => !DEFAULT_RECIPE_IDS.has(r.id));
+      if (filteredDefaults.length !== all.length) {
+        all = filteredDefaults;
+        await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify(all));
       }
 
       // Загружаем продукты кладовой для расчета наличия ингредиентов
@@ -435,7 +252,7 @@ export const LocalStorage = {
 
       return filtered;
     } catch {
-      return INITIAL_RECIPES;
+      return [];
     }
   },
 
