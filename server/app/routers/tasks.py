@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import Task, User
-from app.auth import get_optional_current_user
+from app.auth import get_current_user
 from app.schemas.dto import TaskCreate, TaskUpdate, TaskResponse
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -13,14 +13,10 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 def get_tasks(
     timeframe: Optional[str] = None,  # "today", "soon", "1_6_months"
     completed: Optional[bool] = None,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Task)
-    if current_user:
-        query = query.filter(Task.user_id == current_user.id)
-    else:
-        query = query.filter(Task.user_id.is_(None))
+    query = db.query(Task).filter(Task.user_id == current_user.id)
 
     if timeframe:
         query = query.filter(Task.timeframe == timeframe)
@@ -45,28 +41,21 @@ def get_tasks(
 @router.post("", response_model=TaskResponse)
 def create_task(
     payload: TaskCreate,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     clean_title = payload.title.strip()
-    user_id = current_user.id if current_user else None
-
-    # Защита от дублирования: если такое же незавершенное дело уже существует
-    query = db.query(Task).filter(
+    # Защита от дублирования: если такое же незавершенное дело уже существует у пользователя
+    existing = db.query(Task).filter(
+        Task.user_id == current_user.id,
         Task.title == clean_title,
         Task.is_completed == False,
-    )
-    if user_id:
-        query = query.filter(Task.user_id == user_id)
-    else:
-        query = query.filter(Task.user_id.is_(None))
-
-    existing = query.first()
+    ).first()
     if existing:
         return existing
 
     data = payload.model_dump()
-    data["user_id"] = user_id
+    data["user_id"] = current_user.id
     task = Task(**data)
     db.add(task)
     db.commit()
@@ -77,18 +66,12 @@ def create_task(
 def update_task(
     task_id: int,
     payload: TaskUpdate,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Task).filter(Task.id == task_id)
-    if current_user:
-        query = query.filter(Task.user_id == current_user.id)
-    else:
-        query = query.filter(Task.user_id.is_(None))
-
-    task = query.first()
+    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail="Задача не найдена")
 
     data = payload.model_dump(exclude_unset=True)
     for key, value in data.items():
@@ -101,18 +84,12 @@ def update_task(
 @router.post("/{task_id}/toggle", response_model=TaskResponse)
 def toggle_task(
     task_id: int,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Task).filter(Task.id == task_id)
-    if current_user:
-        query = query.filter(Task.user_id == current_user.id)
-    else:
-        query = query.filter(Task.user_id.is_(None))
-
-    task = query.first()
+    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail="Задача не найдена")
 
     task.is_completed = not task.is_completed
     db.commit()
@@ -122,18 +99,12 @@ def toggle_task(
 @router.delete("/{task_id}")
 def delete_task(
     task_id: int,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Task).filter(Task.id == task_id)
-    if current_user:
-        query = query.filter(Task.user_id == current_user.id)
-    else:
-        query = query.filter(Task.user_id.is_(None))
-
-    task = query.first()
+    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail="Задача не найдена")
     db.delete(task)
     db.commit()
     return {"status": "deleted"}

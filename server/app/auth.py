@@ -85,3 +85,16 @@ def get_optional_current_user(
         return db.query(User).filter(User.username.ilike(username)).first()
     except Exception:
         return None
+
+def get_current_admin_user(
+    current_user: User = Depends(get_current_user)
+) -> User:
+    """Проверка прав администратора для защищенных системных эндпоинтов."""
+    admin_users = [u.strip().lower() for u in os.getenv("ADMIN_USERS", "admin").split(",") if u.strip()]
+    if current_user.username.lower() not in admin_users and getattr(current_user, "is_admin", False) is not True:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Доступ запрещен: действие разрешено только администраторам"
+        )
+    return current_user
+

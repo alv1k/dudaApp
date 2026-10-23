@@ -50,11 +50,12 @@ async def on_startup():
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+import sys
 import traceback
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -62,10 +63,12 @@ from fastapi.responses import JSONResponse
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     tb = traceback.format_exc()
-    print(f"[API ERROR] {request.method} {request.url.path}: {exc}\n{tb}", flush=True)
+    # Полный стек ошибки пишем исключительно во внутренний stderr контейнера
+    print(f"[API ERROR] {request.method} {request.url.path}: {exc}\n{tb}", file=sys.stderr, flush=True)
+    # Клиенту возвращаем нейтральное сообщение без раскрытия структуры сервера и БД
     return JSONResponse(
         status_code=500,
-        content={"detail": f"Internal Server Error: {str(exc)}", "error_type": type(exc).__name__}
+        content={"detail": "Внутренняя ошибка сервера"}
     )
 
 app.include_router(auth.router, prefix="/api")
