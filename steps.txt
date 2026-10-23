@@ -1,0 +1,103 @@
+================================================================================
+ИНСТРУКЦИЯ ПО НАСТРОЙКЕ ДОМЕНА, SSL И РЕЛИЗУ ПРИЛОЖЕНИЯ DUDA
+================================================================================
+
+ТЕКУЩЕЕ СОСТОЯНИЕ СЕРВЕРА (VPS 91.132.161.112):
+--------------------------------------------------------------------------------
+- Домены 344988.snk.wtf и tiinservice.online уже направлены на этот IP.
+- На них уже установлены действующие Let's Encrypt SSL-сертификаты (до конца декабря 2026 г.).
+- На основном домене работает проект TIIN, а его /api/ проксирует запросы на порт 8000.
+- Бэкенд Duda API запущен на порту 8020 (или 8022).
+
+Чтобы не ломать проект TIIN, для Duda есть 2 быстрых решения:
+
+
+================================================================================
+ВАРИАНТ 1 (РЕКОМЕНДУЕМЫЙ): ПОДДОМЕН duda.tiinservice.online
+================================================================================
+Полная изоляция Duda от TIIN. Красивый адрес API: https://duda.tiinservice.online/api
+
+ШАГ 1. Настройка DNS (у регистратора домена):
+- Зайти в личный кабинет регистратора домена tiinservice.online (Reg.ru, Cloudflare, Beget и т.д.).
+- Добавить одну A-запись:
+    Имя хоста (Subdomain): duda
+    Тип записи: A
+    Значение (IP): 91.132.161.112
+    TTL: 300 (или авто)
+
+ШАГ 2. Настройка Nginx и SSL на VPS:
+- Подключиться к VPS по SSH:
+    ssh root@91.132.161.112
+- Выполнить готовый скрипт из репозитория:
+    cd ~/dudaApp || cd ~/lifepantry-server
+    sudo bash server/nginx/setup_ssl.sh duda.tiinservice.online admin@tiinservice.online
+
+ШАГ 3. Переключение мобильного приложения на HTTPS:
+- В файле mobile/src/api/client.ts заменить адрес боевого сервера:
+    const CANDIDATE_URLS = [
+      'https://duda.tiinservice.online/api',
+      ...
+    ];
+
+
+================================================================================
+ВАРИАНТ 2 (БЕЗ DNS): ПРЕФИКС ПУТИ /duda/ НА СУЩЕСТВУЮЩЕМ SSL
+================================================================================
+Использует уже имеющийся сертификат tiinservice.online без добавления записей в DNS.
+
+ШАГ 1. Добавить location в Nginx на VPS:
+- Открыть текущий рабочий конфиг Nginx для tiinservice.online:
+    sudo nano /etc/nginx/sites-available/tiinservice.online
+    (или /etc/nginx/conf.d/...)
+- Внутри блока "server { listen 443 ssl ... }" добавить секцию:
+    location /duda/ {
+        proxy_pass http://127.0.0.1:8020/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+- Проверить и перезагрузить Nginx:
+    sudo nginx -t
+    sudo systemctl reload nginx
+
+ШАГ 2. Переключение мобильного приложения:
+- В mobile/src/api/client.ts указать:
+    const CANDIDATE_URLS = [
+      'https://tiinservice.online/duda/api',
+      ...
+    ];
+
+
+================================================================================
+ШАГИ ДЛЯ ВЫПУСКА РЕЛИЗНОГО APK (RuStore / Google Play)
+================================================================================
+
+ШАГ 1. Генерация релизного ключа (Keystore) один раз:
+- На локальном компьютере выполнить в терминале:
+    keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias duda-release-key -keyalg RSA -keysize 2048 -validity 10000
+    (Задать и сохранить надежный пароль)
+
+ШАГ 2. Добавление ключа в GitHub Actions Secrets:
+- Перевести файл ключа в строку Base64:
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes("release.keystore"))   # Windows PowerShell
+    или: base64 -w 0 release.keystore > keystore_base64.txt                 # Linux/Mac
+- В репозитории GitHub (https://github.com/alv1k/dudaApp/settings/secrets/actions) добавить:
+    RELEASE_KEYSTORE_BASE64  -> Содержимое Base64 строки ключа
+    RELEASE_STORE_PASSWORD   -> Пароль от хранилища ключей
+    RELEASE_KEY_ALIAS        -> duda-release-key
+    RELEASE_KEY_PASSWORD     -> Пароль ключа
+
+ШАГ 3. Выпуск релиза и сборка APK:
+- Слить ветку dev в main:
+    git checkout main
+    git merge dev
+    git push origin main
+- Создать тег версии:
+    git tag v1.0.23
+    git push origin v1.0.23
+- GitHub Actions автоматически соберет подписанный Duda-v1.0.23.apk и опубликует его в GitHub Releases.
+================================================================================
