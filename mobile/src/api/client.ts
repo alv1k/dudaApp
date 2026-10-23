@@ -36,7 +36,8 @@ async function request(endpoint: string, options: RequestInit = {}) {
   const token = await LocalStorage.getToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const isAuthRequest = endpoint.startsWith('/auth');
-  const timeout = isAuthRequest ? 10000 : 5000;
+  const isAiRequest = endpoint.includes('/ai-') || endpoint.includes('/ai');
+  const timeout = isAiRequest ? 30000 : (isAuthRequest ? 10000 : 5000);
 
   // 1. Сначала пробуем текущий сохраненный рабочий базовый URL
   try {
@@ -82,7 +83,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
             ...options.headers,
           },
           ...options,
-        }, isAuthRequest ? 5000 : 2500);
+        }, isAiRequest ? 30000 : (isAuthRequest ? 5000 : 2500));
         if (res.ok) {
           workingBaseUrl = url;
           isServerReachable = true;
