@@ -1,14 +1,176 @@
 import os
 import json
 import re
+import time
+import uuid
+import hashlib
+import asyncio
 import httpx
-from typing import List
-from app.models.entities import PantryItem
+from datetime import datetime
+from typing import List, Optional, Dict
+from sqlalchemy.orm import Session
+from app.models.entities import PantryItem, AIChefCache
 from app.schemas.dto import AIChefResponse, AIChefRecipeIdea
+from app.services.inbox_buffer import inbox_buffer
 
 AGY_INFERENCE_URL = os.getenv("AGY_INFERENCE_URL", "http://agy-inference:8799/v1")
 AGY_MODEL_NAME = os.getenv("AGY_MODEL_NAME", "default")
 AGY_INTERNAL_KEY = os.getenv("AGY_INTERNAL_KEY", "")
+
+# Индекс активных задач по хэшу: pantry_hash -> task_id
+active_hash_tasks: Dict[str, str] = {}
+
+def compute_pantry_hash(pantry_items: list) -> str:
+    """Вычисляет стабильный SHA256 хэш состава продуктов в кладовой."""
+    names = []
+    for p in pantry_items:
+        p_name = p.name if hasattr(p, "name") else p.get("name", "")
+        p_qty = getattr(p, "quantity", None) if hasattr(p, "quantity") else p.get("quantity", None)
+        if p_name and (p_qty is None or p_qty > 0):
+            names.append(p_name.strip().casefold())
+    if not names:
+        return ""
+    sorted_names = sorted(list(set(names)))
+    raw_str = "|".join(sorted_names)
+    return hashlib.sha256(raw_str.encode("utf-8")).hexdigest()
+
+def get_cached_chef_advice(pantry_hash: str, db: Session, user_id: Optional[int] = None) -> Optional[AIChefResponse]:
+    """
+    Двухуровневый кэш (L1 RAM через inbox_buffer + L2 персистентный SQLite):
+    1. Сначала мгновенная проверка в RAM (0 мс).
+    2. При промахе — чтение из SQLite и прогрев RAM-кэша.
+    """
+    if not pantry_hash:
+        return None
+
+    # Уровень 1: In-memory RAM кэш (Redis-подобный)
+    ram_cached = inbox_buffer.get(f"chef_cache:{pantry_hash}")
+    if ram_cached:
+        return ram_cached
+
+    # Уровень 2: SQLite персистентное хранилище
+    try:
+        query = db.query(AIChefCache).filter(AIChefCache.pantry_hash == pantry_hash)
+        if user_id:
+            entry = query.filter(AIChefCache.user_id == user_id).first()
+            if not entry:
+                entry = query.filter(AIChefCache.user_id.is_(None)).first()
+        else:
+            entry = query.first()
+
+        if entry and entry.response_json:
+            data = json.loads(entry.response_json)
+            resp = AIChefResponse(**data)
+            resp.status = "ready"
+            resp.progress = 100
+            resp.is_fallback = False
+            # Прогреваем L1 RAM-кэш
+            inbox_buffer.set(f"chef_cache:{pantry_hash}", resp, ttl_sec=86400)
+            return resp
+    except Exception as e:
+        print(f"[CACHE] Error retrieving cache for {pantry_hash}: {e}")
+    return None
+
+def save_cached_chef_advice(pantry_hash: str, response: AIChefResponse, db: Session, user_id: Optional[int] = None):
+    """Сохранение ответа нейросети в L1 RAM (inbox_buffer) и L2 SQLite."""
+    if not pantry_hash or response.is_fallback:
+        return
+
+    # Сохраняем в L1 RAM-кэш
+    inbox_buffer.set(f"chef_cache:{pantry_hash}", response, ttl_sec=86400)
+
+    # Сохраняем в L2 SQLite
+    try:
+        existing = db.query(AIChefCache).filter(
+            AIChefCache.pantry_hash == pantry_hash,
+            AIChefCache.user_id == user_id
+        ).first()
+        json_data = response.model_dump_json()
+        if existing:
+            existing.response_json = json_data
+            existing.created_at = datetime.utcnow()
+        else:
+            new_cache = AIChefCache(
+                user_id=user_id,
+                pantry_hash=pantry_hash,
+                response_json=json_data,
+                created_at=datetime.utcnow()
+            )
+            db.add(new_cache)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"[CACHE] Error saving cache for {pantry_hash}: {e}")
+
+def get_task_state(task_id: str) -> Optional[dict]:
+    """Возвращает статус задачи из in-memory хранилища inbox_buffer."""
+    return inbox_buffer.get_task(task_id)
+
+async def run_chef_generation_task(task_id: str, pantry_items: list, pantry_hash: str, user_id: Optional[int] = None):
+    """Асинхронное выполнение генерации с сохранением состояния в inbox_buffer и рассылкой WebSocket."""
+    try:
+        initial_state = {
+            "task_id": task_id,
+            "status": "processing",
+            "stage": "Анализ запасов вашей кладовой...",
+            "progress": 25,
+            "result": None,
+            "error": None,
+            "pantry_hash": pantry_hash
+        }
+        inbox_buffer.set_task(task_id, initial_state)
+        await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_UPDATE", initial_state)
+
+        await asyncio.sleep(0.4)
+        inbox_buffer.update_task(task_id, stage="Нейросеть подбирает лучшие сочетания продуктов...", progress=55)
+        await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_UPDATE", {"task_id": task_id, "stage": "Нейросеть подбирает лучшие сочетания продуктов...", "progress": 55})
+
+        # Запрос к нейросети
+        result = await generate_chef_advice(pantry_items)
+
+        inbox_buffer.update_task(task_id, stage="Финальное оформление рецептов и советов...", progress=85)
+        await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_UPDATE", {"task_id": task_id, "stage": "Финальное оформление рецептов и советов...", "progress": 85})
+
+        # Сохранение в кэш при успешной генерации
+        if not result.is_fallback and pantry_hash:
+            from app.database import SessionLocal
+            with SessionLocal() as db:
+                save_cached_chef_advice(pantry_hash, result, db, user_id)
+
+        inbox_buffer.update_task(task_id, status="ready", stage="Готово!", progress=100, result=result)
+        await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_READY", {"task_id": task_id, "result": result.model_dump()})
+    except Exception as e:
+        print(f"[TASK-ERROR] Task {task_id} failed: {e}")
+        fallback = build_fallback_chef_advice(pantry_items)
+        inbox_buffer.update_task(task_id, status="ready", stage="Готово (автономный режим)", progress=100, result=fallback, error=str(e))
+        await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_READY", {"task_id": task_id, "result": fallback.model_dump()})
+    finally:
+        if pantry_hash and active_hash_tasks.get(pantry_hash) == task_id:
+            active_hash_tasks.pop(pantry_hash, None)
+
+def trigger_pregenerate_chef_advice(user_id: Optional[int], pantry_items: list):
+    """Упреждающая генерация рекомендаций в фоне при изменении продуктов в кладовой."""
+    p_hash = compute_pantry_hash(pantry_items)
+    if not p_hash:
+        return
+
+    # Быстрая проверка L1 RAM кэша
+    if inbox_buffer.get(f"chef_cache:{p_hash}"):
+        return
+
+    from app.database import SessionLocal
+    with SessionLocal() as db:
+        cached = get_cached_chef_advice(p_hash, db, user_id)
+        if cached:
+            return  # Уже есть готовый кэш для текущего состава
+
+    # Если уже генерируется в данный момент — не дублируем
+    if p_hash in active_hash_tasks:
+        return
+
+    task_id = str(uuid.uuid4())
+    active_hash_tasks[p_hash] = task_id
+    asyncio.create_task(run_chef_generation_task(task_id, pantry_items, p_hash, user_id))
 
 def get_endpoint_url(base: str) -> str:
     url = base.rstrip("/")

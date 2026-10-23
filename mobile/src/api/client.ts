@@ -463,7 +463,10 @@ export const PantryAPI = {
     }
   },
 
-  getAIChefAdvice: async (currentPantry?: any[]) => {
+  getAIChefAdvice: async (
+    currentPantry?: any[],
+    onProgress?: (stage: string, progress: number) => void
+  ) => {
     // 1. Собираем актуальный список продуктов
     let pantry = currentPantry;
     if (!pantry || pantry.length === 0) {
@@ -485,8 +488,47 @@ export const PantryAPI = {
           })),
         }),
       });
-      if (data && Array.isArray(data.ideas) && data.ideas.length > 0) {
+
+      // Вариант А: Мгновенный ответ из SQLite кэша
+      if (data && data.status !== 'processing' && Array.isArray(data.ideas) && data.ideas.length > 0) {
+        if (onProgress) {
+          onProgress('Готово!', 100);
+        }
         return data;
+      }
+
+      // Вариант Б: Задача в процессе генерации ("status": "processing")
+      if (data && data.status === 'processing' && data.task_id) {
+        const taskId = data.task_id;
+        if (onProgress && data.stage) {
+          onProgress(data.stage, data.progress || 20);
+        }
+
+        const startTime = Date.now();
+        const maxWaitMs = 32000;
+
+        while (Date.now() - startTime < maxWaitMs) {
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          try {
+            const statusRes = await request(`/pantry/ai-suggest/status?task_id=${taskId}`);
+            if (statusRes) {
+              if (onProgress && statusRes.stage) {
+                onProgress(statusRes.stage, statusRes.progress || 50);
+              }
+              if (statusRes.status === 'ready' && statusRes.result) {
+                if (onProgress) {
+                  onProgress('Готово!', 100);
+                }
+                return statusRes.result;
+              }
+              if (statusRes.status === 'failed') {
+                break;
+              }
+            }
+          } catch (pollErr) {
+            console.warn('Status poll error:', pollErr);
+          }
+        }
       }
     } catch (err) {
       console.warn('Backend AI suggest error, falling back to smart local chef:', err);
