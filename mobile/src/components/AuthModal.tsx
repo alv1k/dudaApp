@@ -21,7 +21,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
-  const [mode, setMode] = useState<'login' | 'register' | 'notifications'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [currentUser, setCurrentUser] = useState<any | null>(null);
 
   const [username, setUsername] = useState('');
@@ -47,6 +47,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   useEffect(() => {
     if (visible) {
       loadUserStatus();
+      setMode('login');
       setErrorMsg('');
       setSuccessMsg('');
       setSettingsSavedMsg('');
@@ -352,7 +353,13 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={true}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled={true}
+          >
             {/* Оповещения об успехе или ошибке */}
             {!!errorMsg && (
               <View style={styles.errorBox}>
@@ -405,7 +412,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                 </TouchableOpacity>
               </View>
             ) : (
-              /* Состояние для гостя: вкладки Вход / Регистрация / Уведомления */
+              /* Состояние для гостя: вкладки Вход / Регистрация */
               <View>
                 <View style={styles.tabContainer}>
                   <TouchableOpacity
@@ -431,129 +438,110 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                       Регистрация
                     </Text>
                   </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.tab, mode === 'notifications' && styles.tabActive]}
-                    onPress={() => {
-                      setMode('notifications');
-                      setErrorMsg('');
-                    }}
-                  >
-                    <Text style={[styles.tabText, mode === 'notifications' && styles.tabTextActive]}>
-                      🔔 Оповещения
-                    </Text>
-                  </TouchableOpacity>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Имя пользователя (Логин)</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Придумайте логин"
+                    placeholderTextColor="#64748B"
+                    value={username}
+                    onChangeText={setUsername}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                  />
                 </View>
 
-                {mode === 'notifications' ? (
-                  renderNotificationSettings()
-                ) : (
-                  <>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>Имя пользователя (Логин)</Text>
-                      <TextInput
-                        style={styles.input}
-                        placeholder="Придумайте логин"
-                        placeholderTextColor="#64748B"
-                        value={username}
-                        onChangeText={setUsername}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        returnKeyType="next"
-                        onSubmitEditing={() => passwordRef.current?.focus()}
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <View style={styles.labelRow}>
-                        <Text style={styles.inputLabel}>Пароль</Text>
-                        <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                          <Text style={styles.togglePasswordText}>
-                            {showPassword ? 'Скрыть' : 'Показать'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                      <TextInput
-                        ref={passwordRef}
-                        style={styles.input}
-                        placeholder="Введите пароль"
-                        placeholderTextColor="#64748B"
-                        value={password}
-                        onChangeText={setPassword}
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        returnKeyType={mode === 'register' ? 'next' : 'done'}
-                        onSubmitEditing={() => {
-                          if (mode === 'register') {
-                            confirmPasswordRef.current?.focus();
-                          } else {
-                            handleLogin();
-                          }
-                        }}
-                      />
-                    </View>
-
-                    {mode === 'register' && (
-                      <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Повторите пароль</Text>
-                        <TextInput
-                          ref={confirmPasswordRef}
-                          style={styles.input}
-                          placeholder="Подтверждение пароля"
-                          placeholderTextColor="#64748B"
-                          value={confirmPassword}
-                          onChangeText={setConfirmPassword}
-                          secureTextEntry={!showPassword}
-                          autoCapitalize="none"
-                          returnKeyType="done"
-                          onSubmitEditing={handleRegister}
-                        />
-                      </View>
-                    )}
-
-                    {/* Чекбокс переноса локальных данных */}
-                    <TouchableOpacity
-                      style={styles.checkboxRow}
-                      onPress={() => setSyncLocalData(!syncLocalData)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.checkbox, syncLocalData && styles.checkboxActive]}>
-                        {syncLocalData && <Text style={styles.checkmark}>✓</Text>}
-                      </View>
-                      <Text style={styles.checkboxLabel}>
-                        {mode === 'register'
-                          ? 'Перенести текущие локальные данные в новый аккаунт'
-                          : 'Объединить локальные данные с облаком'}
+                <View style={styles.inputGroup}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.inputLabel}>Пароль</Text>
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                      <Text style={styles.togglePasswordText}>
+                        {showPassword ? 'Скрыть' : 'Показать'}
                       </Text>
                     </TouchableOpacity>
+                  </View>
+                  <TextInput
+                    ref={passwordRef}
+                    style={styles.input}
+                    placeholder="Введите пароль"
+                    placeholderTextColor="#64748B"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    returnKeyType={mode === 'register' ? 'next' : 'done'}
+                    onSubmitEditing={() => {
+                      if (mode === 'register') {
+                        confirmPasswordRef.current?.focus();
+                      } else {
+                        handleLogin();
+                      }
+                    }}
+                  />
+                </View>
 
-                    {/* Основная кнопка действия */}
-                    <TouchableOpacity
-                      style={[styles.btn, styles.primaryBtn]}
-                      onPress={mode === 'login' ? handleLogin : handleRegister}
-                      disabled={loading}
-                    >
-                      {loading ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
-                      ) : (
-                        <Text style={styles.primaryBtnText}>
-                          {mode === 'login' ? 'Войти в аккаунт' : 'Зарегистрироваться'}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-
-                    {/* Кнопка продолжения как гость */}
-                    <TouchableOpacity
-                      style={styles.guestBtn}
-                      onPress={onClose}
-                      disabled={loading}
-                    >
-                      <Text style={styles.guestBtnText}>
-                        Продолжить как гость (оффлайн режим)
-                      </Text>
-                    </TouchableOpacity>
-                  </>
+                {mode === 'register' && (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Повторите пароль</Text>
+                    <TextInput
+                      ref={confirmPasswordRef}
+                      style={styles.input}
+                      placeholder="Подтверждение пароля"
+                      placeholderTextColor="#64748B"
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      onSubmitEditing={handleRegister}
+                    />
+                  </View>
                 )}
+
+                {/* Чекбокс переноса локальных данных */}
+                <TouchableOpacity
+                  style={styles.checkboxRow}
+                  onPress={() => setSyncLocalData(!syncLocalData)}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.checkbox, syncLocalData && styles.checkboxActive]}>
+                    {syncLocalData && <Text style={styles.checkmark}>✓</Text>}
+                  </View>
+                  <Text style={styles.checkboxLabel}>
+                    {mode === 'register'
+                      ? 'Перенести текущие локальные данные в новый аккаунт'
+                      : 'Объединить локальные данные с облаком'}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Основная кнопка действия */}
+                <TouchableOpacity
+                  style={[styles.btn, styles.primaryBtn]}
+                  onPress={mode === 'login' ? handleLogin : handleRegister}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>
+                      {mode === 'login' ? 'Войти в аккаунт' : 'Зарегистрироваться'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+
+                {/* Кнопка продолжения как гость */}
+                <TouchableOpacity
+                  style={styles.guestBtn}
+                  onPress={onClose}
+                  disabled={loading}
+                >
+                  <Text style={styles.guestBtnText}>
+                    Продолжить как гость (оффлайн режим)
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
           </ScrollView>
@@ -574,6 +562,7 @@ const styles = StyleSheet.create({
   dialogCard: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '88%',
     backgroundColor: '#0F172A',
     borderRadius: 16,
     borderWidth: 1,
@@ -615,8 +604,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     lineHeight: 16,
   },
+  scrollView: {
+    flexShrink: 1,
+    width: '100%',
+  },
   scrollContent: {
-    paddingBottom: 4,
+    paddingBottom: 24,
   },
   tabContainer: {
     flexDirection: 'row',

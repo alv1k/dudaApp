@@ -177,6 +177,15 @@ export function KitchenScreen() {
 
   const handleSaveChefRecipe = async (idea: any) => {
     try {
+      const cleanTitle = (idea.title || '').trim().toLowerCase();
+      const existing = recipes.some(
+        (r) => (r.title || '').trim().toLowerCase() === cleanTitle
+      );
+      if (existing) {
+        Alert.alert('Уже есть в книге', `Рецепт «${idea.title.trim()}» уже сохранен в вашей кулинарной книге.`);
+        return;
+      }
+
       const ingredients = [
         ...(idea.used_pantry_ingredients || []).map((name: string) => ({ name, quantity: 1, unit: 'порц' })),
         ...(idea.missing_ingredients || []).map((name: string) => ({ name, quantity: 1, unit: 'шт' })),
@@ -191,9 +200,9 @@ export function KitchenScreen() {
       setChefModalVisible(false);
       Alert.alert('Сохранено! 👨‍🍳', `Рецепт «${idea.title}» добавлен в вашу кулинарную книгу.`);
       loadRecipes();
-    } catch (e) {
+    } catch (e: any) {
       console.warn('Error saving chef recipe:', e);
-      Alert.alert('Ошибка', 'Не удалось сохранить рецепт.');
+      Alert.alert('Внимание', e?.message || 'Не удалось сохранить рецепт.');
     }
   };
 
@@ -445,9 +454,9 @@ export function KitchenScreen() {
               contentContainerStyle={{ paddingBottom: 40 }}
               ListEmptyComponent={
                 <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>Рецептов в этой категории не найдено</Text>
-                  <TouchableOpacity style={styles.emptySyncBtn} onPress={handleSyncOnlineCatalog}>
-                    <Text style={styles.emptySyncBtnText}>🔄 Загрузить каталог рецептов из сети</Text>
+                  <Text style={styles.emptyText}>Рецептов пока нет</Text>
+                  <TouchableOpacity style={styles.emptySyncBtn} onPress={handleAskAIChef}>
+                    <Text style={styles.emptySyncBtnText}>✨ Придумать рецепт с Шеф-поваром</Text>
                   </TouchableOpacity>
                 </View>
               }

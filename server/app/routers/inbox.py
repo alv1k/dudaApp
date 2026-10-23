@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
+from sqlalchemy import or_, func
 from app.database import get_db
 from app.models.entities import InboxItem, Task, PantryItem, ShoppingItem, Recipe, User
 from app.auth import get_optional_current_user, SECRET_KEY, ALGORITHM
@@ -177,9 +178,29 @@ async def convert_inbox_item(
         )
         db.add(new_shopping)
     elif payload.target_type == "recipe":
+        clean_title = target_title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail="Название рецепта не может быть пустым")
+
+        existing_query = db.query(Recipe)
+        if user_id:
+            existing_query = existing_query.filter(
+                or_(Recipe.user_id == user_id, Recipe.user_id.is_(None))
+            )
+        else:
+            existing_query = existing_query.filter(Recipe.user_id.is_(None))
+
+        clean_folded = clean_title.casefold()
+        for er in existing_query.all():
+            if (er.title or "").strip().casefold() == clean_folded:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Рецепт с названием «{clean_title}» уже существует"
+                )
+
         new_recipe = Recipe(
             user_id=user_id,
-            title=target_title,
+            title=clean_title,
             description=f"Создано из буфера: {item.raw_text}",
         )
         db.add(new_recipe)
