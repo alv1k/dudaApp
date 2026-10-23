@@ -1,7 +1,7 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from app.database import get_db
 from app.models.entities import Recipe, RecipeIngredient, PantryItem, User
 from app.auth import get_optional_current_user
@@ -9,79 +9,9 @@ from app.schemas.dto import RecipeCreate, RecipeResponse
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
-# 20 эталонных рецептов, распределенных по 5 категориям
-CURATED_CATALOG = [
-    # 1. Напитки (drinks)
-    {
-        "title": "Домашний ягодный морс",
-        "description": "Освежающий морс из лесных ягод",
-        "category": "drinks",
-        "prep_time_minutes": 15,
-        "instructions": "Ягоды отжать, жмых проварить с сахаром 5 минут, процедить и соединить с соком.",
-        "ingredients": [
-            {"name": "Ягоды", "quantity": 200.0, "unit": "г"},
-            {"name": "Сахар", "quantity": 50.0, "unit": "г"},
-        ],
-    },
+# Каталог эталонных рецептов очищен по запросу пользователя
+CURATED_CATALOG = []
 
-    # 2. Супы (soup)
-    {
-        "title": "Домашний борщ со сметаной",
-        "description": "Насыщенный традиционный борщ на мясном бульоне",
-        "category": "soup",
-        "prep_time_minutes": 50,
-        "instructions": "Сварить мясо, пассеровать свеклу с морковью и луком, заправить капустой и картофелем.",
-        "ingredients": [
-            {"name": "Фарш домашний", "quantity": 300.0, "unit": "г"},
-            {"name": "Картофель", "quantity": 300.0, "unit": "г"},
-            {"name": "Сметана", "quantity": 50.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
-        ],
-    },
-
-    # 3. Вторые блюда (main)
-    {
-        "title": "Паста с говяжьим фаршем",
-        "description": "Быстрый сытный ужин по-итальянски за 20 минут",
-        "category": "main",
-        "prep_time_minutes": 20,
-        "instructions": "Обжарить фарш до золотистой корочки, отварить пасту аль-денте, соединить со сливочным маслом.",
-        "ingredients": [
-            {"name": "Макароны твердых сортов", "quantity": 300.0, "unit": "г"},
-            {"name": "Фарш домашний", "quantity": 400.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 30.0, "unit": "г"},
-        ],
-    },
-
-    # 4. Соусы (sauce)
-    {
-        "title": "Сливочно-чесночный соус",
-        "description": "Универсальный соус для пасты, мяса и картофеля",
-        "category": "sauce",
-        "prep_time_minutes": 10,
-        "instructions": "Растопить сливочное масло, прогреть измельченный чеснок, добавить сметану или сливки, перемешать.",
-        "ingredients": [
-            {"name": "Сметана", "quantity": 150.0, "unit": "г"},
-            {"name": "Чеснок", "quantity": 15.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 20.0, "unit": "г"},
-        ],
-    },
-
-    # 5. Десерты (dessert)
-    {
-        "title": "Пышные сырники со сметаной",
-        "description": "Золотистые нежные сырники с ванильным ароматом",
-        "category": "dessert",
-        "prep_time_minutes": 20,
-        "instructions": "Творог смешать с сахаром и мукой, сформировать шайбочки и обжарить на сливочном масле.",
-        "ingredients": [
-            {"name": "Творог", "quantity": 350.0, "unit": "г"},
-            {"name": "Сахар", "quantity": 40.0, "unit": "г"},
-            {"name": "Масло сливочное", "quantity": 25.0, "unit": "г"},
-            {"name": "Сметана", "quantity": 50.0, "unit": "г"},
-        ],
-    }
-]
 
 def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
     """Сопоставляет ингредиенты рецепта с наличием в кладовой."""
@@ -122,33 +52,12 @@ def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
     }
 
 def seed_recipes_if_needed(db: Session):
-    """Наполняет базу данных эталонными рецептами, если рецептов меньше 5."""
-    count = db.query(Recipe).count()
-    if count >= 5:
-        return
-
-    for rec_data in CURATED_CATALOG:
-        existing = db.query(Recipe).filter(Recipe.title == rec_data["title"]).first()
-        if existing:
-            continue
-        r = Recipe(
-            title=rec_data["title"],
-            description=rec_data["description"],
-            category=rec_data.get("category", "main"),
-            prep_time_minutes=rec_data.get("prep_time_minutes", 20),
-            instructions=rec_data.get("instructions", ""),
-            is_favorite=False,
-        )
-        db.add(r)
-        db.flush()
-        for ing in rec_data["ingredients"]:
-            db.add(RecipeIngredient(
-                recipe_id=r.id,
-                name=ing["name"],
-                quantity=ing["quantity"],
-                unit=ing["unit"],
-            ))
-    db.commit()
+    """Очищает устаревшие дефолтные рецепты без привязки к пользователю."""
+    default_recipes = db.query(Recipe).filter(Recipe.user_id.is_(None)).all()
+    if default_recipes:
+        for r in default_recipes:
+            db.delete(r)
+        db.commit()
 
 @router.get("", response_model=List[RecipeResponse])
 def get_recipes(
@@ -211,10 +120,10 @@ def get_recipes(
 
 @router.post("/seed-catalog", response_model=dict)
 def reload_curated_catalog(db: Session = Depends(get_db)):
-    """Принудительная загрузка/обновление онлайн-библиотеки рецептов."""
+    """Принудительная очистка/обновление онлайн-библиотеки рецептов."""
     seed_recipes_if_needed(db)
     total = db.query(Recipe).count()
-    return {"status": "synced", "total_recipes": total}
+    return {"status": "cleared", "total_recipes": total}
 
 @router.post("/{recipe_id}/toggle-favorite", response_model=RecipeResponse)
 def toggle_favorite(
@@ -252,10 +161,31 @@ def create_recipe(
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
+    clean_title = (payload.title or "").strip()
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Название рецепта не может быть пустым")
+
+    # Проверка на существование рецепта с таким же названием (регистронезависимо с поддержкой Юникода)
+    existing_query = db.query(Recipe)
+    if current_user:
+        existing_query = existing_query.filter(
+            or_(Recipe.user_id == current_user.id, Recipe.user_id.is_(None))
+        )
+    else:
+        existing_query = existing_query.filter(Recipe.user_id.is_(None))
+
+    clean_folded = clean_title.casefold()
+    for er in existing_query.all():
+        if (er.title or "").strip().casefold() == clean_folded:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Рецепт с названием «{clean_title}» уже существует"
+            )
+
     user_id = current_user.id if current_user else None
     recipe = Recipe(
         user_id=user_id,
-        title=payload.title,
+        title=clean_title,
         description=payload.description,
         category=payload.category or "main",
         instructions=payload.instructions,

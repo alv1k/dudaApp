@@ -960,24 +960,48 @@ export const RecipesAPI = {
     prep_time_minutes?: number;
     ingredients: Array<{ name: string; quantity: number; unit: string }>;
   }) => {
+    const cleanTitle = (recipe.title || '').trim();
+    if (!cleanTitle) {
+      throw new Error('Название рецепта не может быть пустым');
+    }
+
     const all = await LocalStorage.getRecipes();
-    const newRecipe = { id: Date.now(), ...recipe, can_cook: true };
-    await LocalStorage.setRecipes([...all, newRecipe]);
+    const existing = all.find(
+      (r: any) => (r.title || '').trim().toLowerCase() === cleanTitle.toLowerCase()
+    );
+    if (existing) {
+      throw new Error(`Рецепт с названием «${cleanTitle}» уже существует`);
+    }
 
     try {
-      console.log('reciept sending to backend')
-      return await request('/recipes', {
+      console.log('recipe sending to backend');
+      const serverRecipe = await request('/recipes', {
         method: 'POST',
-        body: JSON.stringify(recipe),
+        body: JSON.stringify({ ...recipe, title: cleanTitle }),
       });
-    } catch {
+      await LocalStorage.setRecipes([...all, serverRecipe]);
+      return serverRecipe;
+    } catch (err: any) {
+      if (err && err.message) {
+        const isNetworkErr =
+          err.message.includes('fetch') ||
+          err.message.includes('Network') ||
+          err.message.includes('недоступен') ||
+          err.message.includes('Превышено время');
+        if (!isNetworkErr) {
+          throw err;
+        }
+      }
+
+      const newRecipe = { id: Date.now(), ...recipe, title: cleanTitle, can_cook: true };
+      await LocalStorage.setRecipes([...all, newRecipe]);
       await LocalStorage.enqueueAction({
         type: 'RECIPE_CREATE',
         endpoint: '/recipes',
         method: 'POST',
-        body: recipe,
+        body: { ...recipe, title: cleanTitle },
       });
-      console.log('reciept sent to localstorage')
+      console.log('recipe saved to localstorage (offline)');
       return newRecipe;
     }
   },
