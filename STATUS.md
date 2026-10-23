@@ -102,6 +102,29 @@
 
 ---
 
+### 1.6. Комплекс безопасности и защита перед релизом (Security Hardening)
+1. **Аутентификация & Контроль доступа (RBAC & Isolation)**:
+   - Все приватные эндпоинты (`/api/tasks`, `/api/shopping`, `/api/pantry`, `/api/inbox`, `/api/recipes`) требуют обязательной валидации JWT токена (`get_current_user`).
+   - Изоляция данных: каждый пользователь видит и модифицирует строго свои записи (`user_id == current_user.id`).
+   - Рецепты и признак `is_favorite` изолированы per-user.
+   - Системный эндпоинт очистки каталога `POST /api/recipes/seed-catalog` защищен проверкой администратора (`get_current_admin_user`, список `ADMIN_USERS`).
+2. **Защита от брутфорса и DoS (In-Memory Sliding-Window Rate Limiter)**:
+   - Внедрен высокопроизводительный rate-limiter на базе `inbox_buffer` (O(1) в RAM).
+   - `/api/auth/login` и `/api/auth/register`: лимит 5 попыток в минуту с IP клиента (возврат HTTP 429 с заголовком `Retry-After`).
+   - `/api/pantry/ai-suggest`: лимит 10 генераций в час на пользователя для предотвращения исчерпания ресурсов инференса нейросети.
+3. **Безопасность сетевого уровня и сокрытие данных**:
+   - CORS приведен к безопасной спецификации W3C: `allow_origins=["*"]`, `allow_credentials=False`.
+   - Внутренние трейсы исключений 500 скрыты от клиентов (выводится нейтральное сообщение, а стек пишется в `sys.stderr` контейнера).
+   - Подготовлен Nginx reverse proxy конфиг с автовыпуском SSL-сертификата Let's Encrypt (`server/nginx/duda_ssl.conf` и `setup_ssl.sh`).
+   - В мобильном клиенте внедрен `network_security_config.xml` для перехода на HTTPS.
+4. **Гостевой оффлайн-режим (Privacy-by-Default)**:
+   - До входа в аккаунт приложение работает строго в локальном `AsyncStorage`, не отправляя неавторизованные запросы на сервер.
+   - При входе или регистрации локальные данные бесшовно мигрируют на сервер через `/api/auth/sync`, после чего очередь синхронизации очищается.
+5. **Релизная подпись APK (CI/CD assembleRelease)**:
+   - Сборка переведена на `assembleRelease` с поддержкой секретов `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`.
+
+---
+
 ## 2. Флоу для дальнейшей разработки (Git Workflow)
 
 Подробные правила работы описаны в **[CONTRIBUTING.md](file:///c:/Users/pc1/Documents/workingdir/dudaApp/CONTRIBUTING.md)** и **[AGENTS.md](file:///c:/Users/pc1/Documents/workingdir/dudaApp/AGENTS.md)**.

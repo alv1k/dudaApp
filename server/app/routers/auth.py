@@ -5,11 +5,16 @@ from app.models.entities import User, InboxItem, Task, PantryItem, ShoppingItem,
 from app.schemas.auth_dto import UserRegister, UserLogin, UserResponse, TokenResponse, SyncDataRequest, SyncDataResponse
 from app.schemas.dto import NotificationSettingsDTO
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
+from app.services.rate_limiter import rate_limit
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 @router.post("/register", response_model=TokenResponse)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
+def register(
+    payload: UserRegister,
+    db: Session = Depends(get_db),
+    _limiter: bool = Depends(rate_limit(max_requests=5, window_sec=60, key_prefix="auth_register"))
+):
     clean_username = payload.username.strip()
     if len(clean_username) < 3:
         raise HTTPException(
@@ -43,7 +48,11 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     )
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, db: Session = Depends(get_db)):
+def login(
+    payload: UserLogin,
+    db: Session = Depends(get_db),
+    _limiter: bool = Depends(rate_limit(max_requests=5, window_sec=60, key_prefix="auth_login"))
+):
     clean_username = payload.username.strip()
     user = db.query(User).filter(User.username == clean_username).first()
     if not user or not verify_password(payload.password, user.hashed_password):

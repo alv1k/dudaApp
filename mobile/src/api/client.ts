@@ -35,9 +35,15 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 async function request(endpoint: string, options: RequestInit = {}) {
   const token = await LocalStorage.getToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  const isAuthRequest = endpoint.startsWith('/auth');
+  const isAuthRequest = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+
+  // Гостевой режим: данные хранятся строго локально в AsyncStorage, запросы к защищенному бэкенду без токена не отправляются
+  if (!token && !isAuthRequest) {
+    throw new Error('Guest mode: offline storage only');
+  }
+
   const isAiRequest = endpoint.includes('/ai-') || endpoint.includes('/ai');
-  const timeout = isAiRequest ? 30000 : (isAuthRequest ? 10000 : 5000);
+  const timeout = isAiRequest ? 30000 : (endpoint.startsWith('/auth') ? 10000 : 5000);
 
   // 1. Сначала пробуем текущий сохраненный рабочий базовый URL
   try {
@@ -118,6 +124,9 @@ async function request(endpoint: string, options: RequestInit = {}) {
 
 // Фоновая отправка очереди изменений
 export async function syncOfflineMutations() {
+  const token = await LocalStorage.getToken();
+  if (!token) return; // Гости работают в оффлайн-хранилище, мутации не реплеятся до входа в аккаунт
+
   const queue = await LocalStorage.getQueue();
   if (queue.length === 0) return;
 
@@ -1175,6 +1184,8 @@ export const AuthAPI = {
           favorite_recipe_ids: favoriteRecipeIds,
         }),
       });
+      // Очищаем оффлайн очередь, т.к. актуальное состояние уже сохранено на сервере
+      await LocalStorage.clearQueue();
       return result;
     } catch (e) {
       console.warn('Sync guest data error:', e);
