@@ -6,13 +6,21 @@ services:
     container_name: duda_api
     restart: always
     ports:
-      - "8020:8000"
+      - "${DUDA_PORT_BINDING:-127.0.0.1:8022}:8000"
     volumes:
       # Сохраняем базу данных SQLite на хосте, чтобы данные не стирались при перезапуске
       - ./data:/app/data
     environment:
       - DATABASE_URL=sqlite:////app/data/app.db
-      - AGY_INFERENCE_URL=http://host.docker.internal:8000/v1
-      - AGY_MODEL_NAME=default
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - AGY_INFERENCE_URL=${AGY_INFERENCE_URL:-http://agy-inference:8799/v1}
+      - AGY_INTERNAL_KEY=${AGY_INTERNAL_KEY:-4f2011e39c28e8a696f460d1abae2a12c6194fb195c65bec}
+      - AGY_MODEL_NAME=${AGY_MODEL_NAME:-default}
+    networks:
+      - default
+      - agy_net
+
+networks:
+  default:
+  agy_net:
+    external: true
+    name: agy-net
