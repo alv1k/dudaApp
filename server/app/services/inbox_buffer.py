@@ -136,6 +136,30 @@ class InMemoryRedisStore:
         for dead in dead_connections:
             self.disconnect(dead, user_id)
 
+    # --- Rate Limiter (Token-Bucket / Sliding Window) ---
+    def check_rate_limit(self, key: str, max_requests: int, window_sec: int) -> Tuple[bool, int]:
+        """
+        Sliding-window rate limiter в памяти RAM.
+        key: уникальный ключ (например 'auth:192.168.1.1' или 'ai_chef:user_12')
+        max_requests: максимальное число запросов в течение window_sec
+        window_sec: временное окно в секундах
+        Возвращает (is_allowed, retry_after_seconds_or_remaining).
+        """
+        now = time.time()
+        store_key = f"ratelimit:{key}"
+        timestamps: List[float] = self.get(store_key) or []
+        # Оставляем только те отметки времени, что попали в текущее окно
+        valid_ts = [ts for ts in timestamps if (now - ts) < window_sec]
+        if len(valid_ts) >= max_requests:
+            oldest_ts = valid_ts[0]
+            retry_after = max(1, int(window_sec - (now - oldest_ts)))
+            return False, retry_after
+
+        valid_ts.append(now)
+        # Сохраняем с TTL равным длительности окна
+        self.set(store_key, valid_ts, ttl_sec=float(window_sec))
+        return True, max_requests - len(valid_ts)
+
     async def start_worker(self):
         """Запуск фонового обработчика очереди событий."""
         if self._worker_task is None or self._worker_task.done():

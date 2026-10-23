@@ -1,10 +1,10 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
 from app.database import get_db
 from app.models.entities import Recipe, RecipeIngredient, PantryItem, User
-from app.auth import get_optional_current_user
+from app.auth import get_current_user, get_current_admin_user
 from app.schemas.dto import RecipeCreate, RecipeResponse
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
@@ -65,19 +65,11 @@ def get_recipes(
     can_cook_only: bool = False,             # Только если хватает всех продуктов
     max_missing: Optional[int] = None,       # Например 2: показывать рецепты, где не хватает <= 2 ингредиентов
     favorite_only: bool = False,             # Только из Избранного
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # Автоматическое наполнение рецептами при первом обращении
-    seed_recipes_if_needed(db)
-
-    # Рецепты: общие (user_id is None) плюс личные рецепты текущего пользователя
-    if current_user:
-        query = db.query(Recipe).filter(
-            or_(Recipe.user_id.is_(None), Recipe.user_id == current_user.id)
-        )
-    else:
-        query = db.query(Recipe).filter(Recipe.user_id.is_(None))
+    # Рецепты строго привязаны к текущему пользователю
+    query = db.query(Recipe).filter(Recipe.user_id == current_user.id)
 
     if category and category != "all":
         query = query.filter(Recipe.category == category)
@@ -86,13 +78,8 @@ def get_recipes(
 
     recipes = query.all()
 
-    # Продукты в кладовой именно текущего пользователя (или гостя)
-    pantry_query = db.query(PantryItem)
-    if current_user:
-        pantry_query = pantry_query.filter(PantryItem.user_id == current_user.id)
-    else:
-        pantry_query = pantry_query.filter(PantryItem.user_id.is_(None))
-    pantry_items = pantry_query.all()
+    # Продукты в кладовой пользователя
+    pantry_items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
 
     results = []
     for r in recipes:
@@ -119,8 +106,11 @@ def get_recipes(
     return results
 
 @router.post("/seed-catalog", response_model=dict)
-def reload_curated_catalog(db: Session = Depends(get_db)):
-    """Принудительная очистка/обновление онлайн-библиотеки рецептов."""
+def reload_curated_catalog(
+    admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    """Принудительная очистка/обновление онлайн-библиотеки рецептов (только администратор)."""
     seed_recipes_if_needed(db)
     total = db.query(Recipe).count()
     return {"status": "cleared", "total_recipes": total}
@@ -128,25 +118,19 @@ def reload_curated_catalog(db: Session = Depends(get_db)):
 @router.post("/{recipe_id}/toggle-favorite", response_model=RecipeResponse)
 def toggle_favorite(
     recipe_id: int,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Добавить рецепт в Избранное или убрать из Избранного."""
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id).first()
+    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
     if not recipe:
-        raise HTTPException(status_code=404, detail="Recipe not found")
+        raise HTTPException(status_code=404, detail="Рецепт не найден")
 
     recipe.is_favorite = not recipe.is_favorite
     db.commit()
     db.refresh(recipe)
 
-    pantry_query = db.query(PantryItem)
-    if current_user:
-        pantry_query = pantry_query.filter(PantryItem.user_id == current_user.id)
-    else:
-        pantry_query = pantry_query.filter(PantryItem.user_id.is_(None))
-    pantry_items = pantry_query.all()
-
+    pantry_items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
     eval_data = evaluate_recipe(recipe, pantry_items)
     res = RecipeResponse.model_validate(recipe)
     res.can_cook = eval_data["can_cook"]
@@ -158,33 +142,26 @@ def toggle_favorite(
 @router.post("", response_model=RecipeResponse)
 def create_recipe(
     payload: RecipeCreate,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     clean_title = (payload.title or "").strip()
     if not clean_title:
         raise HTTPException(status_code=400, detail="Название рецепта не может быть пустым")
 
-    # Проверка на существование рецепта с таким же названием (регистронезависимо с поддержкой Юникода)
-    existing_query = db.query(Recipe)
-    if current_user:
-        existing_query = existing_query.filter(
-            or_(Recipe.user_id == current_user.id, Recipe.user_id.is_(None))
+    # Проверка на существование рецепта с таким же названием у данного пользователя
+    existing = db.query(Recipe).filter(
+        Recipe.user_id == current_user.id,
+        func.lower(Recipe.title) == clean_title.lower()
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Рецепт с названием «{clean_title}» уже существует"
         )
-    else:
-        existing_query = existing_query.filter(Recipe.user_id.is_(None))
 
-    clean_folded = clean_title.casefold()
-    for er in existing_query.all():
-        if (er.title or "").strip().casefold() == clean_folded:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Рецепт с названием «{clean_title}» уже существует"
-            )
-
-    user_id = current_user.id if current_user else None
     recipe = Recipe(
-        user_id=user_id,
+        user_id=current_user.id,
         title=clean_title,
         description=payload.description,
         category=payload.category or "main",
@@ -206,13 +183,7 @@ def create_recipe(
     db.commit()
     db.refresh(recipe)
 
-    pantry_query = db.query(PantryItem)
-    if current_user:
-        pantry_query = pantry_query.filter(PantryItem.user_id == current_user.id)
-    else:
-        pantry_query = pantry_query.filter(PantryItem.user_id.is_(None))
-    pantry_items = pantry_query.all()
-
+    pantry_items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
     eval_data = evaluate_recipe(recipe, pantry_items)
     res = RecipeResponse.model_validate(recipe)
     res.can_cook = eval_data["can_cook"]
@@ -224,20 +195,15 @@ def create_recipe(
 @router.post("/{recipe_id}/cook")
 def cook_recipe(
     recipe_id: int,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Списывает количество ингредиентов из кладовой."""
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id).first()
+    """Списывает количество ингредиентов из кладовой текущего пользователя."""
+    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
     if not recipe:
-        raise HTTPException(status_code=404, detail="Recipe not found")
+        raise HTTPException(status_code=404, detail="Рецепт не найден")
 
-    pantry_query = db.query(PantryItem)
-    if current_user:
-        pantry_query = pantry_query.filter(PantryItem.user_id == current_user.id)
-    else:
-        pantry_query = pantry_query.filter(PantryItem.user_id.is_(None))
-    pantry_items = pantry_query.all()
+    pantry_items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
 
     deducted = []
     for ing in recipe.ingredients:
@@ -259,19 +225,12 @@ def cook_recipe(
 @router.delete("/{recipe_id}")
 def delete_recipe(
     recipe_id: int,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Recipe).filter(Recipe.id == recipe_id)
-    if current_user:
-        query = query.filter(Recipe.user_id == current_user.id)
-    else:
-        query = query.filter(Recipe.user_id.is_(None))
-
-    recipe = query.first()
+    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
     if not recipe:
-        raise HTTPException(status_code=404, detail="Recipe not found")
+        raise HTTPException(status_code=404, detail="Рецепт не найден")
     db.delete(recipe)
     db.commit()
     return {"status": "deleted"}
-
