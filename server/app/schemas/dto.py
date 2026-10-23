@@ -171,8 +171,21 @@ class AIChefRequest(BaseModel):
     items: Optional[List[PantryItemCreate]] = None
 
 class AIChefResponse(BaseModel):
-    chef_greeting: str
+    chef_greeting: str = ""
     ideas: List[AIChefRecipeIdea] = []
     general_shopping_tip: Optional[str] = None
     is_fallback: bool = False
+    task_id: Optional[str] = None
+    status: Optional[str] = "ready"  # "ready" | "processing" | "failed"
+    stage: Optional[str] = None
+    progress: Optional[int] = 100
+
+class AIChefTaskStatusResponse(BaseModel):
+    task_id: str
+    status: str  # "processing" | "ready" | "failed"
+    stage: str
+    progress: int
+    result: Optional[AIChefResponse] = None
+    error: Optional[str] = None
+
 

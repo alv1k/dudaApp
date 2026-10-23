@@ -41,6 +41,11 @@ app = FastAPI(
     version="1.0.0",
 )
 
+@app.on_event("startup")
+async def on_startup():
+    from app.services.inbox_buffer import inbox_buffer
+    await inbox_buffer.start_worker()
+
 # Разрешаем запросы от мобильного приложения (React Native) и локальных клиентов
 app.add_middleware(
     CORSMiddleware,

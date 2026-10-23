@@ -30,6 +30,8 @@ export function KitchenScreen() {
   // AI Шеф-повар (agy-inference)
   const [chefModalVisible, setChefModalVisible] = useState(false);
   const [chefLoading, setChefLoading] = useState(false);
+  const [chefStage, setChefStage] = useState<string>('');
+  const [chefProgress, setChefProgress] = useState<number>(0);
   const [chefAdvice, setChefAdvice] = useState<any>(null);
 
   // Модалка добавления продукта в кладовую
@@ -157,6 +159,8 @@ export function KitchenScreen() {
   const handleAskAIChef = async () => {
     try {
       setChefLoading(true);
+      setChefStage('Анализ запасов кладовой...');
+      setChefProgress(20);
       let itemsToUse = pantryItems;
       if (!itemsToUse || itemsToUse.length === 0) {
         itemsToUse = await PantryAPI.getAll();
@@ -164,7 +168,10 @@ export function KitchenScreen() {
           setPantryItems(itemsToUse);
         }
       }
-      const data = await PantryAPI.getAIChefAdvice(itemsToUse);
+      const data = await PantryAPI.getAIChefAdvice(itemsToUse, (stage, progress) => {
+        setChefStage(stage);
+        setChefProgress(progress);
+      });
       setChefAdvice(data);
       setChefModalVisible(true);
     } catch (e) {
@@ -172,6 +179,8 @@ export function KitchenScreen() {
       Alert.alert('Шеф-повар', 'Не удалось получить советы шефа. Попробуйте еще раз.');
     } finally {
       setChefLoading(false);
+      setChefStage('');
+      setChefProgress(0);
     }
   };
 
@@ -599,6 +608,22 @@ export function KitchenScreen() {
                 )}
               </TouchableOpacity>
             </View>
+
+            {chefLoading && (
+              <View style={styles.chefProgressContainer}>
+                <View style={styles.chefProgressHeader}>
+                  <Text style={styles.chefProgressStage}>
+                    {chefStage || 'Подготовка запроса...'}
+                  </Text>
+                  <Text style={styles.chefProgressPercent}>
+                    {chefProgress > 0 ? `${chefProgress}%` : ''}
+                  </Text>
+                </View>
+                <View style={styles.chefProgressBarBg}>
+                  <View style={[styles.chefProgressBarFill, { width: `${Math.max(8, chefProgress)}%` }]} />
+                </View>
+              </View>
+            )}
           </View>
 
           {loading ? (
@@ -1149,6 +1174,41 @@ const styles = StyleSheet.create({
     minWidth: 95,
   },
   aiChefBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
+  chefProgressContainer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  chefProgressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  chefProgressStage: {
+    color: '#E0E7FF',
+    fontSize: 12,
+    fontWeight: '500',
+    flex: 1,
+    marginRight: 8,
+  },
+  chefProgressPercent: {
+    color: '#A5B4FC',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  chefProgressBarBg: {
+    height: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  chefProgressBarFill: {
+    height: '100%',
+    backgroundColor: '#6366F1',
+    borderRadius: 3,
+  },
 
   // AI Chef Modal
   chefModalContent: {
