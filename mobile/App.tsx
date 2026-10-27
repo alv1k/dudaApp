@@ -17,6 +17,7 @@ import { KitchenScreen } from './src/screens/KitchenScreen';
 import { ShoppingScreen } from './src/screens/ShoppingScreen';
 import { QuickCaptureModal } from './src/components/QuickCaptureModal';
 import { AuthModal } from './src/components/AuthModal';
+import { AppIcon } from './src/components/AppIcon';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
 import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI } from './src/api/client';
@@ -127,7 +128,7 @@ export default function App() {
             onPress={() => setAuthModalVisible(true)}
             activeOpacity={0.7}
           >
-            <Text style={styles.profileIcon}>{user ? '👤' : '🔑'}</Text>
+            <AppIcon name={user ? 'user' : 'key'} size={15} style={{ marginRight: 6 }} />
             <Text style={styles.profileUsername} numberOfLines={1}>
               {user ? user.username : 'Войти'}
             </Text>
@@ -149,7 +150,7 @@ export default function App() {
             style={styles.navItem}
             onPress={() => setCurrentTab('inbox')}
           >
-            <Text style={styles.navIcon}>📥</Text>
+            <AppIcon name="inbox" size={22} style={{ marginBottom: 3 }} />
             <Text style={[styles.navLabel, currentTab === 'inbox' && styles.navLabelActive]}>
               Буфер
             </Text>
@@ -159,7 +160,7 @@ export default function App() {
             style={styles.navItem}
             onPress={() => setCurrentTab('tasks')}
           >
-            <Text style={styles.navIcon}>📅</Text>
+            <AppIcon name="calendar" size={22} style={{ marginBottom: 3 }} />
             <Text style={[styles.navLabel, currentTab === 'tasks' && styles.navLabelActive]}>
               Задачи
             </Text>
@@ -169,7 +170,7 @@ export default function App() {
             style={styles.navItem}
             onPress={() => setCurrentTab('household')}
           >
-            <Text style={styles.navIcon}>🏠</Text>
+            <AppIcon name="household" size={22} style={{ marginBottom: 3 }} />
             <Text style={[styles.navLabel, currentTab === 'household' && styles.navLabelActive]}>
               Быт
             </Text>
@@ -179,7 +180,7 @@ export default function App() {
             style={styles.navItem}
             onPress={() => setCurrentTab('kitchen')}
           >
-            <Text style={styles.navIcon}>🍳</Text>
+            <AppIcon name="kitchen" size={22} style={{ marginBottom: 3 }} />
             <Text style={[styles.navLabel, currentTab === 'kitchen' && styles.navLabelActive]}>
               Кухня
             </Text>
@@ -189,7 +190,7 @@ export default function App() {
             style={styles.navItem}
             onPress={() => setCurrentTab('shopping')}
           >
-            <Text style={styles.navIcon}>🛒</Text>
+            <AppIcon name="cart" size={22} style={{ marginBottom: 3 }} />
             <Text style={[styles.navLabel, currentTab === 'shopping' && styles.navLabelActive]}>
               Покупки
             </Text>

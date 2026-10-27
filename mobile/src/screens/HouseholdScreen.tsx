@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
+import { IconName } from '../widgets/widgetIcons';
 
 type HouseholdFilter = 'all' | 'sizes' | 'hardware' | 'info';
 
@@ -95,15 +97,15 @@ export function HouseholdScreen() {
   };
 
   // Определение категории по ключевым словам для умной сортировки/фильтрации
-  const getItemTag = (title: string): { label: string; icon: string } => {
+  const getItemTag = (title: string): { label: string; iconName: IconName } => {
     const t = (title || '').toLowerCase();
     if (t.includes('размер') || t.includes('х') || t.includes('x') || t.includes('см') || t.includes('мм') || t.includes('одеял') || t.includes('подушк') || t.includes('матрас') || t.includes('простын') || t.includes('штор') || t.includes('стол') || t.includes('двер')) {
-      return { label: 'Размер', icon: '📐' };
+      return { label: 'Размер', iconName: 'ruler' };
     }
     if (t.includes('фильтр') || t.includes('ламп') || t.includes('цокол') || t.includes('батарейк') || t.includes('пылесос') || t.includes('мешок') || t.includes('шланг') || t.includes('кран') || t.includes('прокладк')) {
-      return { label: 'Оснащение', icon: '💡' };
+      return { label: 'Оснащение', iconName: 'bulb' };
     }
-    return { label: 'Инфо', icon: '🏠' };
+    return { label: 'Инфо', iconName: 'household' };
   };
 
   // Фильтрация списка по поиску и тегам
@@ -124,7 +126,10 @@ export function HouseholdScreen() {
     <View style={styles.container}>
       {/* Шапка */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>🏠 Быт и Домашнее Инфо</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AppIcon name="household" size={22} style={{ marginRight: 8 }} />
+          <Text style={styles.headerTitle}>Быт и Домашнее Инфо</Text>
+        </View>
         <Text style={styles.headerSubtitle}>
           Размеры вещей, параметры дома, фильтры, лампы и памятки
         </Text>
@@ -133,7 +138,7 @@ export function HouseholdScreen() {
       {/* Быстрый поиск (если записей больше 2) */}
       {items.length > 2 && (
         <View style={styles.searchRow}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <AppIcon name="search" size={16} />
           <TextInput
             style={styles.searchInput}
             placeholder="Найти размер или вещь..."
@@ -143,7 +148,7 @@ export function HouseholdScreen() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={styles.clearSearch}>✕</Text>
+              <AppIcon name="cross" size={14} />
             </TouchableOpacity>
           )}
         </View>
@@ -164,27 +169,36 @@ export function HouseholdScreen() {
           style={[styles.filterChip, activeFilter === 'sizes' && styles.filterChipActive]}
           onPress={() => setActiveFilter('sizes')}
         >
-          <Text style={[styles.filterChipText, activeFilter === 'sizes' && styles.filterChipTextActive]}>
-            📐 Размеры
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="ruler" size={13} style={{ marginRight: 4 }} />
+            <Text style={[styles.filterChipText, activeFilter === 'sizes' && styles.filterChipTextActive]}>
+              Размеры
+            </Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.filterChip, activeFilter === 'hardware' && styles.filterChipActive]}
           onPress={() => setActiveFilter('hardware')}
         >
-          <Text style={[styles.filterChipText, activeFilter === 'hardware' && styles.filterChipTextActive]}>
-            💡 Оснащение
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="bulb" size={13} style={{ marginRight: 4 }} />
+            <Text style={[styles.filterChipText, activeFilter === 'hardware' && styles.filterChipTextActive]}>
+              Оснащение
+            </Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.filterChip, activeFilter === 'info' && styles.filterChipActive]}
           onPress={() => setActiveFilter('info')}
         >
-          <Text style={[styles.filterChipText, activeFilter === 'info' && styles.filterChipTextActive]}>
-            🏠 Инфо
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="household" size={13} style={{ marginRight: 4 }} />
+            <Text style={[styles.filterChipText, activeFilter === 'info' && styles.filterChipTextActive]}>
+              Инфо
+            </Text>
+          </View>
         </TouchableOpacity>
       </View>
 
@@ -200,7 +214,8 @@ export function HouseholdScreen() {
           onSubmitEditing={handleAdd}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
-          <Text style={styles.addBtnText}>+ Сохранить</Text>
+          <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
+          <Text style={styles.addBtnText}>Сохранить</Text>
         </TouchableOpacity>
       </View>
 
@@ -225,9 +240,8 @@ export function HouseholdScreen() {
             return (
               <View style={styles.card}>
                 <View style={styles.tagBadge}>
-                  <Text style={styles.tagText}>
-                    {tag.icon} {tag.label}
-                  </Text>
+                  <AppIcon name={tag.iconName} size={12} style={{ marginRight: 4 }} />
+                  <Text style={styles.tagText}>{tag.label}</Text>
                 </View>
 
                 <View style={styles.contentCol}>
@@ -238,7 +252,7 @@ export function HouseholdScreen() {
                   style={styles.deleteBtn}
                   onPress={() => handleDelete(item.id)}
                 >
-                  <Text style={styles.deleteIcon}>✕</Text>
+                  <AppIcon name="cross" size={15} />
                 </TouchableOpacity>
               </View>
             );
