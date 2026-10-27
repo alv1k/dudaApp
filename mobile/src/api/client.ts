@@ -147,6 +147,7 @@ export async function syncOfflineMutations() {
   } else {
     await LocalStorage.setQueue(remaining);
   }
+  updateAppWidgets();
 }
 
 // 1. Буфер входящих
@@ -154,16 +155,18 @@ export const InboxAPI = {
   getAll: async (onlyPending = true) => {
     try {
       const data = await request(`/inbox?only_pending=${onlyPending}`);
+      const safeData = Array.isArray(data) ? data : [];
       // Сохраняем локальные несинхронизированные заметки, чтобы они не затирались ответом сервера
       const localItems = await LocalStorage.getInbox(false);
       const offlinePending = (localItems || []).filter(
         (i: any) =>
           typeof i.id === 'number' &&
           i.id > 1000000000000 &&
-          !data.some((d: any) => (d.raw_text || '').trim() === (i.raw_text || '').trim())
+          !safeData.some((d: any) => (d.raw_text || '').trim() === (i.raw_text || '').trim())
       );
-      const combined = [...offlinePending, ...data];
+      const combined = [...offlinePending, ...safeData];
       await LocalStorage.setInbox(combined);
+      updateAppWidgets();
       return combined;
     } catch {
       return await LocalStorage.getInbox(onlyPending);
@@ -293,14 +296,16 @@ export const TasksAPI = {
     const isFiltered = timeframe && timeframe !== 'all';
     try {
       const data = await request(`/tasks${isFiltered ? `?timeframe=${timeframe}` : ''}`);
+      const safeData = Array.isArray(data) ? data : [];
       if (isFiltered) {
         const allLocal = await LocalStorage.getTasks();
         const otherTasks = allLocal.filter((t: any) => t.timeframe !== timeframe);
-        await LocalStorage.setTasks([...otherTasks, ...data]);
+        await LocalStorage.setTasks([...otherTasks, ...safeData]);
       } else {
-        await LocalStorage.setTasks(data);
+        await LocalStorage.setTasks(safeData);
       }
-      return data;
+      updateAppWidgets();
+      return safeData;
     } catch {
       return await LocalStorage.getTasks(timeframe);
     }
@@ -855,10 +860,12 @@ export const ShoppingAPI = {
   getAll: async (bought?: boolean) => {
     try {
       const data = await request(`/shopping${bought !== undefined ? `?bought=${bought}` : ''}`);
+      const safeData = Array.isArray(data) ? data : [];
       if (bought === undefined) {
-        await LocalStorage.setShopping(data);
+        await LocalStorage.setShopping(safeData);
       }
-      return data;
+      updateAppWidgets();
+      return safeData;
     } catch {
       return await LocalStorage.getShopping(bought);
     }

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { AuthAPI, SettingsAPI } from '../api/client';
 import { LocalStorage } from '../api/storage';
+import { AppIcon } from './AppIcon';
 
 interface AuthModalProps {
   visible: boolean;
@@ -233,14 +234,20 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const renderNotificationSettings = () => (
     <View style={styles.notifCard}>
       <View style={styles.notifCardHeader}>
-        <Text style={styles.notifCardTitle}>🔔 Настройки уведомлений Duda</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AppIcon name="bell" size={18} style={{ marginRight: 8 }} />
+          <Text style={styles.notifCardTitle}>Настройки уведомлений Duda</Text>
+        </View>
       </View>
 
       {/* Блок Кладовой */}
       <View style={styles.notifSection}>
         <View style={styles.notifRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.notifSectionTitle}>🥫 Кладовая</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+              <AppIcon name="pantry" size={15} style={{ marginRight: 6 }} />
+              <Text style={styles.notifSectionTitle}>Кладовая</Text>
+            </View>
             <Text style={styles.notifSectionDesc}>
               Напоминания о запасах, остатках и ревизии продуктов
             </Text>
@@ -280,7 +287,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       <View style={styles.notifSection}>
         <View style={styles.notifRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.notifSectionTitle}>📅 Задачи</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+              <AppIcon name="calendar" size={15} style={{ marginRight: 6 }} />
+              <Text style={styles.notifSectionTitle}>Задачи</Text>
+            </View>
             <Text style={styles.notifSectionDesc}>
               Напоминания о планах на день и дедлайнах
             </Text>
@@ -296,10 +306,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         {tasksNotifEnabled && (
           <View style={styles.pillsRow}>
             {[
-              { id: '09:00', label: 'В 9:00 ☀️' },
-              { id: '13:00', label: 'В 13:00 ⛅' },
-              { id: '19:00', label: 'В 19:00 🌙' },
-              { id: '21:00', label: 'В 21:00 🛌' },
+              { id: '09:00', label: 'В 9:00' },
+              { id: '13:00', label: 'В 13:00' },
+              { id: '19:00', label: 'В 19:00' },
+              { id: '21:00', label: 'В 21:00' },
             ].map((item) => (
               <TouchableOpacity
                 key={item.id}
@@ -327,7 +337,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         {settingsSaving ? (
           <ActivityIndicator size="small" color="#FFFFFF" />
         ) : (
-          <Text style={styles.saveSettingsBtnText}>💾 Сохранить настройки уведомлений</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="save" size={16} style={{ marginRight: 6 }} />
+            <Text style={styles.saveSettingsBtnText}>Сохранить настройки уведомлений</Text>
+          </View>
         )}
       </TouchableOpacity>
     </View>
@@ -343,13 +356,13 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
           {/* Заголовок */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Text style={styles.headerIcon}>🔐</Text>
+              <AppIcon name={currentUser ? 'user' : 'lock'} size={20} style={{ marginRight: 8 }} />
               <Text style={styles.title}>
                 {currentUser ? 'Личный профиль' : 'Вход в Duda'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="cross" size={14} />
             </TouchableOpacity>
           </View>
 
@@ -399,7 +412,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   {loading ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <Text style={styles.syncBtnText}>🔄 Синхронизировать сейчас</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <AppIcon name="refresh" size={16} style={{ marginRight: 6 }} />
+                      <Text style={styles.syncBtnText}>Синхронизировать сейчас</Text>
+                    </View>
                   )}
                 </TouchableOpacity>
 

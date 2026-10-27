@@ -9,6 +9,7 @@ mobile/android/app/src/main/assets/index.android.bundle
 mobile/android/app/src/main/res/drawable-*
 mobile/android/app/src/main/res/raw/
 *.apk
+**/local.properties
 
 # Python / FastAPI
 server/venv/

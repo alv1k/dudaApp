@@ -12,6 +12,8 @@ import {
   Modal,
 } from 'react-native';
 import { RecipesAPI, PantryAPI, ShoppingAPI } from '../api/client';
+import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 type RecipeCategory = 'all' | 'soup' | 'main' | 'drinks' | 'sauce' | 'dessert';
 type AvailabilityFilter = 'all' | 'can_cook' | 'almost_cook' | 'favorites';
@@ -289,23 +291,27 @@ export function KitchenScreen() {
   const getCategoryLabel = (cat: string) => {
     switch (cat) {
       case 'soup':
-        return '🍲 Суп';
+        return 'Суп';
       case 'main':
-        return '🍛 Второе';
+        return 'Второе';
       case 'drinks':
-        return '☕ Напиток';
+        return 'Напиток';
       case 'sauce':
-        return '🥣 Соус';
+        return 'Соус';
       case 'dessert':
-        return '🍰 Десерт';
+        return 'Десерт';
       default:
-        return '🍲 Блюдо';
+        return 'Блюдо';
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headerTitle}>🍳 Кухня: Рецепты & Кладовая</Text>
+      <ScreenHeader
+        icon="kitchen"
+        title="Кухня и Кладовая"
+        subtitle="Рецепты, учет запасов и AI Шеф-повар"
+      />
 
       {/* Переключатель вкладок: Рецепты / Кладовая */}
       <View style={styles.tabs}>
@@ -313,17 +319,23 @@ export function KitchenScreen() {
           style={[styles.tab, activeTab === 'recipes' && styles.tabActive]}
           onPress={() => setActiveTab('recipes')}
         >
-          <Text style={[styles.tabText, activeTab === 'recipes' && styles.tabTextActive]}>
-            🍲 Рецепты
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="soup" size={16} style={{ marginRight: 6 }} />
+            <Text style={[styles.tabText, activeTab === 'recipes' && styles.tabTextActive]}>
+              Рецепты
+            </Text>
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'pantry' && styles.tabActive]}
           onPress={() => setActiveTab('pantry')}
         >
-          <Text style={[styles.tabText, activeTab === 'pantry' && styles.tabTextActive]}>
-            🥫 Кладовая ({pantryItems.length})
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="pantry" size={16} style={{ marginRight: 6 }} />
+            <Text style={[styles.tabText, activeTab === 'pantry' && styles.tabTextActive]}>
+              Кладовая ({pantryItems.length})
+            </Text>
+          </View>
         </TouchableOpacity>
       </View>
 
@@ -340,49 +352,67 @@ export function KitchenScreen() {
               style={[styles.catChip, selectedCategory === 'all' && styles.catChipActive]}
               onPress={() => setSelectedCategory('all')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'all' && styles.catChipTextActive]}>
-                📌 Все
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="pin" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'all' && styles.catChipTextActive]}>
+                  Все
+                </Text>
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.catChip, selectedCategory === 'soup' && styles.catChipActive]}
               onPress={() => setSelectedCategory('soup')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'soup' && styles.catChipTextActive]}>
-                🍲 Супы
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="soup" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'soup' && styles.catChipTextActive]}>
+                  Супы
+                </Text>
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.catChip, selectedCategory === 'main' && styles.catChipActive]}
               onPress={() => setSelectedCategory('main')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'main' && styles.catChipTextActive]}>
-                🍛 Вторые
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="meal" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'main' && styles.catChipTextActive]}>
+                  Вторые
+                </Text>
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.catChip, selectedCategory === 'drinks' && styles.catChipActive]}
               onPress={() => setSelectedCategory('drinks')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'drinks' && styles.catChipTextActive]}>
-                ☕ Напитки
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="coffee" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'drinks' && styles.catChipTextActive]}>
+                  Напитки
+                </Text>
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.catChip, selectedCategory === 'sauce' && styles.catChipActive]}
               onPress={() => setSelectedCategory('sauce')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'sauce' && styles.catChipTextActive]}>
-                🥣 Соусы
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="sauce" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'sauce' && styles.catChipTextActive]}>
+                  Соусы
+                </Text>
+              </View>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.catChip, selectedCategory === 'dessert' && styles.catChipActive]}
               onPress={() => setSelectedCategory('dessert')}
             >
-              <Text style={[styles.catChipText, selectedCategory === 'dessert' && styles.catChipTextActive]}>
-                🍰 Десерты
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="dessert" size={12} style={{ marginRight: 4 }} />
+                <Text style={[styles.catChipText, selectedCategory === 'dessert' && styles.catChipTextActive]}>
+                  Десерты
+                </Text>
+              </View>
             </TouchableOpacity>
           </ScrollView>
 
@@ -437,7 +467,10 @@ export function KitchenScreen() {
               {syncingRecipes ? (
                 <ActivityIndicator size="small" color="#38BDF8" />
               ) : (
-                <Text style={styles.syncBtnText}>🔄 Из сети</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <AppIcon name="refresh" size={13} style={{ marginRight: 4 }} />
+                  <Text style={styles.syncBtnText}>Из сети</Text>
+                </View>
               )}
             </TouchableOpacity>
 
@@ -449,7 +482,10 @@ export function KitchenScreen() {
               {chefLoading ? (
                 <ActivityIndicator size="small" color="#C084FC" />
               ) : (
-                <Text style={styles.aiChefSmallBtnText}>✨ Шеф-повар</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <AppIcon name="sparkles" size={13} style={{ marginRight: 4 }} />
+                  <Text style={styles.aiChefSmallBtnText}>Шеф-повар</Text>
+                </View>
               )}
             </TouchableOpacity>
           </ScrollView>
@@ -465,7 +501,10 @@ export function KitchenScreen() {
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyText}>Рецептов пока нет</Text>
                   <TouchableOpacity style={styles.emptySyncBtn} onPress={handleAskAIChef}>
-                    <Text style={styles.emptySyncBtnText}>✨ Придумать рецепт с Шеф-поваром</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <AppIcon name="sparkles" size={15} style={{ marginRight: 6 }} />
+                      <Text style={styles.emptySyncBtnText}>Придумать рецепт с Шеф-поваром</Text>
+                    </View>
                   </TouchableOpacity>
                 </View>
               }
@@ -491,9 +530,10 @@ export function KitchenScreen() {
                         onPress={() => handleToggleFavorite(item)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Text style={[styles.favStar, item.is_favorite ? styles.favStarActive : styles.favStarInactive]}>
-                          ★
-                        </Text>
+                        <AppIcon
+                          name={item.is_favorite ? 'star' : 'starEmpty'}
+                          size={18}
+                        />
                       </TouchableOpacity>
                     </View>
 
@@ -544,16 +584,22 @@ export function KitchenScreen() {
                           style={styles.cookBtn}
                           onPress={() => handleCook(item)}
                         >
-                          <Text style={styles.cookBtnText}>👨‍🍳 Приготовить и списать остатки</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <AppIcon name="chef" size={16} style={{ marginRight: 6 }} />
+                            <Text style={styles.cookBtnText}>Приготовить и списать остатки</Text>
+                          </View>
                         </TouchableOpacity>
                       ) : (
                         <TouchableOpacity
                           style={styles.buyBtn}
                           onPress={() => handleAddMissingToShopping(item)}
                         >
-                          <Text style={styles.buyBtnText}>
-                            🛒 Добавить недостающее в покупки ({missingCount})
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <AppIcon name="cart" size={16} style={{ marginRight: 6 }} />
+                            <Text style={styles.buyBtnText}>
+                              Добавить недостающее в покупки ({missingCount})
+                            </Text>
+                          </View>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -569,7 +615,10 @@ export function KitchenScreen() {
           <View style={styles.pantryHeaderRow}>
             <Text style={styles.subTitle}>Остатки мясных продуктов, круп, масла, сахара</Text>
             <TouchableOpacity style={styles.addPantryBtn} onPress={() => setAddPantryModal(true)}>
-              <Text style={styles.addPantryBtnText}>+ Продукт</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="plus" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
+                <Text style={styles.addPantryBtnText}>Продукт</Text>
+              </View>
             </TouchableOpacity>
           </View>
 
@@ -604,7 +653,10 @@ export function KitchenScreen() {
                 {chefLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.aiChefBtnText}>Спросить 💡</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={styles.aiChefBtnText}>Спросить </Text>
+                    <AppIcon name="bulb" size={14} color="#FFFFFF" />
+                  </View>
                 )}
               </TouchableOpacity>
             </View>
@@ -672,7 +724,7 @@ export function KitchenScreen() {
                         style={styles.deletePantryBtn}
                         onPress={() => handleDeletePantryItem(item.id, item.name)}
                       >
-                        <Text style={styles.deleteIcon}>🗑️</Text>
+                        <AppIcon name="trash" size={15} color="#EF4444" />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -685,7 +737,10 @@ export function KitchenScreen() {
           <Modal visible={addPantryModal} transparent animationType="fade">
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>🥫 Новый продукт в кладовую</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                  <AppIcon name="pantry" size={18} color="#F59E0B" style={{ marginRight: 8 }} />
+                  <Text style={styles.modalTitle}>Новый продукт в кладовую</Text>
+                </View>
 
                 <TextInput
                   style={styles.modalInput}
@@ -751,7 +806,10 @@ export function KitchenScreen() {
             <View style={styles.chefModalHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 }}>
-                  <Text style={styles.chefModalTitle}>👨‍🍳 Шеф-повар Duda</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <AppIcon name="chef" size={20} color="#3B82F6" style={{ marginRight: 6 }} />
+                    <Text style={styles.chefModalTitle}>Шеф-повар Duda</Text>
+                  </View>
                   {chefAdvice && (
                     <View
                       style={[
@@ -765,7 +823,7 @@ export function KitchenScreen() {
                           chefAdvice.is_fallback ? styles.chefStatusOfflineText : styles.chefStatusOnlineText,
                         ]}
                       >
-                        {chefAdvice.is_fallback ? '⚡ Автономный шеф (оффлайн)' : '🤖 Нейрошеф agy-inference'}
+                        {chefAdvice.is_fallback ? 'Автономный шеф (оффлайн)' : 'Нейрошеф agy-inference'}
                       </Text>
                     </View>
                   )}
@@ -776,7 +834,7 @@ export function KitchenScreen() {
                 style={styles.chefCloseBtn}
                 onPress={() => setChefModalVisible(false)}
               >
-                <Text style={styles.chefCloseBtnText}>✕</Text>
+                <AppIcon name="cross" size={14} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
@@ -796,7 +854,10 @@ export function KitchenScreen() {
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
                             <Text style={styles.categoryBadge}>{getCategoryLabel(idea.category)}</Text>
-                            <Text style={styles.prepTime}>⏱ {idea.prep_time_minutes || 20} мин</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
+                              <AppIcon name="hourglass" size={12} color="#94A3B8" style={{ marginRight: 3 }} />
+                              <Text style={styles.prepTime}>{idea.prep_time_minutes || 20} мин</Text>
+                            </View>
                           </View>
                           <Text style={styles.chefIdeaTitle}>{idea.title}</Text>
                         </View>
@@ -809,7 +870,7 @@ export function KitchenScreen() {
                       {/* Ингредиенты из кладовой */}
                       {idea.used_pantry_ingredients && idea.used_pantry_ingredients.length > 0 && (
                         <View style={styles.chefIngBox}>
-                          <Text style={styles.chefIngTitle}>🟢 Из кладовой:</Text>
+                          <Text style={styles.chefIngTitle}>Из кладовой:</Text>
                           <Text style={styles.chefIngText}>
                             {idea.used_pantry_ingredients.join(', ')}
                           </Text>
@@ -819,7 +880,7 @@ export function KitchenScreen() {
                       {/* Недостающие ингредиенты */}
                       {hasMissing && (
                         <View style={styles.chefMissingBox}>
-                          <Text style={styles.chefMissingTitle}>🟡 Докупить:</Text>
+                          <Text style={styles.chefMissingTitle}>Докупить:</Text>
                           <Text style={styles.chefMissingText}>
                             {idea.missing_ingredients.join(', ')}
                           </Text>
@@ -829,7 +890,10 @@ export function KitchenScreen() {
                       {/* Шаги приготовления */}
                       {idea.instructions ? (
                         <View style={styles.chefInstructionsBox}>
-                          <Text style={styles.chefInstructionsTitle}>👨‍🍳 Приготовление:</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                            <AppIcon name="chef" size={14} color="#94A3B8" style={{ marginRight: 4 }} />
+                            <Text style={styles.chefInstructionsTitle}>Приготовление:</Text>
+                          </View>
                           <Text style={styles.chefInstructionsText}>{idea.instructions}</Text>
                         </View>
                       ) : null}
@@ -840,7 +904,10 @@ export function KitchenScreen() {
                           style={styles.chefSaveBtn}
                           onPress={() => handleSaveChefRecipe(idea)}
                         >
-                          <Text style={styles.chefSaveBtnText}>💾 В рецепты</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <AppIcon name="save" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
+                            <Text style={styles.chefSaveBtnText}>В рецепты</Text>
+                          </View>
                         </TouchableOpacity>
 
                         {hasMissing && (
@@ -848,9 +915,12 @@ export function KitchenScreen() {
                             style={styles.chefBuyBtn}
                             onPress={() => handleAddChefMissingToShopping(idea)}
                           >
-                            <Text style={styles.chefBuyBtnText}>
-                              🛒 В покупки ({idea.missing_ingredients.length})
-                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <AppIcon name="cart" size={13} color="#1E293B" style={{ marginRight: 5 }} />
+                              <Text style={styles.chefBuyBtnText}>
+                                В покупки ({idea.missing_ingredients.length})
+                              </Text>
+                            </View>
                           </TouchableOpacity>
                         )}
                       </View>
@@ -865,7 +935,10 @@ export function KitchenScreen() {
 
               {chefAdvice?.general_shopping_tip ? (
                 <View style={styles.chefTipBox}>
-                  <Text style={styles.chefTipTitle}>💡 Совет шефа:</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                    <AppIcon name="bulb" size={14} color="#F59E0B" style={{ marginRight: 6 }} />
+                    <Text style={styles.chefTipTitle}>Совет шефа:</Text>
+                  </View>
                   <Text style={styles.chefTipText}>{chefAdvice.general_shopping_tip}</Text>
                 </View>
               ) : null}

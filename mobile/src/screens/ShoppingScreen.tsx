@@ -9,6 +9,9 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { ShoppingAPI } from '../api/client';
+import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function ShoppingScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -25,6 +28,7 @@ export function ShoppingScreen() {
       setLoading(true);
       const data = await ShoppingAPI.getAll();
       setItems(data);
+      updateAppWidgets();
     } catch (e) {
       console.warn('Error loading shopping:', e);
     } finally {
@@ -84,12 +88,16 @@ export function ShoppingScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>🛒 Список покупок</Text>
-        <TouchableOpacity style={styles.clearBtn} onPress={handleClearBought}>
-          <Text style={styles.clearBtnText}>Очистить купленное</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        icon="cart"
+        title="Список покупок"
+        subtitle="Продукты, хозтовары и покупки для дома"
+        rightElement={
+          <TouchableOpacity style={styles.clearBtn} onPress={handleClearBought}>
+            <Text style={styles.clearBtnText}>Очистить купленное</Text>
+          </TouchableOpacity>
+        }
+      />
 
       {/* Быстрое добавление товара */}
       <View style={styles.inputRow}>
@@ -103,7 +111,8 @@ export function ShoppingScreen() {
           onSubmitEditing={handleAdd}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
-          <Text style={styles.addBtnText}>+ Купить</Text>
+          <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
+          <Text style={styles.addBtnText}>Купить</Text>
         </TouchableOpacity>
       </View>
 
@@ -117,7 +126,7 @@ export function ShoppingScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Список покупок пуст! 🎉</Text>
+              <Text style={styles.emptyText}>Список покупок пуст!</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -125,7 +134,11 @@ export function ShoppingScreen() {
               style={[styles.card, item.is_bought && styles.cardBought]}
               onPress={() => handleToggle(item.id)}
             >
-              <Text style={styles.checkbox}>{item.is_bought ? '✅' : '⚪'}</Text>
+              <AppIcon
+                name={item.is_bought ? 'shoppingChecked' : 'shoppingUnchecked'}
+                size={20}
+                style={{ marginRight: 10 }}
+              />
               <View style={{ flex: 1 }}>
                 <Text
                   style={[
@@ -140,7 +153,10 @@ export function ShoppingScreen() {
                 </Text>
               </View>
               {item.from_pantry && (
-                <Text style={styles.pantryBadge}>🥫 из кладовой</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#134E4A', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 }}>
+                  <AppIcon name="pantry" size={12} style={{ marginRight: 4 }} />
+                  <Text style={styles.pantryBadge}>из кладовой</Text>
+                </View>
               )}
             </TouchableOpacity>
           )}
@@ -169,6 +185,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#10B981',
     borderRadius: 10,
     justifyContent: 'center',
