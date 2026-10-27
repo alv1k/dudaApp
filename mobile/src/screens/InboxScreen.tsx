@@ -18,6 +18,7 @@ import { subscribeToInboxEvents } from '../api/inboxSocket';
 import { LocalStorage } from '../api/storage';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -258,13 +259,11 @@ export function InboxScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Шапка быстрого ввода */}
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginRight: 8 }}>
-            <AppIcon name="inbox" size={22} style={{ marginRight: 8 }} />
-            <Text style={styles.headerTitle} numberOfLines={1}>Буфер</Text>
-          </View>
+      <ScreenHeader
+        icon="inbox"
+        title="Буфер"
+        subtitle="Быстрый сбор мыслей и задач: надиктуйте голосом или напечатайте"
+        rightElement={
           <TouchableOpacity
             style={[styles.syncBadge, isOnline ? styles.syncOnline : styles.syncOffline]}
             onPress={handleSync}
@@ -278,11 +277,8 @@ export function InboxScreen() {
               </Text>
             )}
           </TouchableOpacity>
-        </View>
-        <Text style={styles.headerSubtitle}>
-          Быстрый сбор мыслей и задач: надиктуйте голосом или напечатайте
-        </Text>
-      </View>
+        }
+      />
 
       {/* Поле ввода + кнопка микрофона */}
       <View style={styles.inputContainer}>
