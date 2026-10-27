@@ -26,23 +26,59 @@ export async function updateAppWidgets() {
     ];
     const shoppingItems = await LocalStorage.getShopping(false);
 
-    // 1. Дела на сегодня / Объединенный виджет (Задачи + Покупки + Буфер)
-    const activeTabToday = await LocalStorage.getWidgetTab('TodayTasksWidget');
+    // 1. Дела на сегодня: компактный (2x3), средний (3x4) и большой (4x5)
+    const activeTabCompact = await LocalStorage.getWidgetTab('TodayTasksWidget');
     try {
       await requestWidgetUpdate({
         widgetName: 'TodayTasksWidget',
         renderWidget: () => (
           <TodayTasksWidget
-            activeTab={activeTabToday || 'all'}
+            variant="compact"
+            activeTab={activeTabCompact || 'all'}
             tasks={todayTasks}
             unallocated={unallocated}
             shoppingItems={shoppingItems}
           />
         ),
       });
-      console.log('TodayTasksWidget updated successfully!');
     } catch (e) {
       console.warn('TodayTasksWidget update error:', e);
+    }
+
+    const activeTabMedium = await LocalStorage.getWidgetTab('TodayTasksWidgetMedium');
+    try {
+      await requestWidgetUpdate({
+        widgetName: 'TodayTasksWidgetMedium',
+        renderWidget: () => (
+          <TodayTasksWidget
+            variant="medium"
+            activeTab={activeTabMedium || 'all'}
+            tasks={todayTasks}
+            unallocated={unallocated}
+            shoppingItems={shoppingItems}
+          />
+        ),
+      });
+    } catch (e) {
+      console.warn('TodayTasksWidgetMedium update error:', e);
+    }
+
+    const activeTabLarge = await LocalStorage.getWidgetTab('TodayTasksWidgetLarge');
+    try {
+      await requestWidgetUpdate({
+        widgetName: 'TodayTasksWidgetLarge',
+        renderWidget: () => (
+          <TodayTasksWidget
+            variant="large"
+            activeTab={activeTabLarge || 'all'}
+            tasks={todayTasks}
+            unallocated={unallocated}
+            shoppingItems={shoppingItems}
+          />
+        ),
+      });
+    } catch (e) {
+      console.warn('TodayTasksWidgetLarge update error:', e);
     }
 
     // 3. Быстрый ввод (2 ячейки)

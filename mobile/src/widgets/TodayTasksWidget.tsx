@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, TextWidget, SvgWidget } from 'react-native-android-widget';
+import { WidgetIcons } from './widgetIcons';
 
 export interface TaskItem {
   id: number;
@@ -31,6 +32,7 @@ export interface CombinedWidgetProps {
   unallocated?: UnallocatedItem[];
   shoppingItems?: ShoppingItem[];
   items?: ShoppingItem[]; // Совместимость
+  variant?: 'compact' | 'medium' | 'large';
 }
 
 /**
@@ -48,11 +50,11 @@ function formatFirstLine(text: string | undefined | null, maxChars = 34): string
 }
 
 /**
- * Единый компактный виджет рабочего стола Android:
- * Отображает:
- * 1. Дела на сегодня (мелкий чёткий шрифт, интерактивные чекбоксы)
- * 2. Буфер входящих
- * 3. Список покупок
+ * Универсальный виджет задач, покупок и входящих для Android
+ * Поддерживает 3 размера:
+ * - compact (2x3 ячейки): базовый размер
+ * - medium (3x4 ячейки): +1x+1 (больше строк, шире текст)
+ * - large (4x5 ячеек): +2x+2 (максимальный дашборд)
  */
 export function TodayTasksWidget({
   activeTab = 'all',
@@ -60,6 +62,7 @@ export function TodayTasksWidget({
   unallocated = [],
   shoppingItems = [],
   items = [],
+  variant = 'compact',
 }: CombinedWidgetProps) {
   const actualShopping = shoppingItems.length > 0 ? shoppingItems : items;
 
@@ -102,13 +105,38 @@ export function TodayTasksWidget({
   );
   const uncompletedTasksCount = uniqueTasks.filter((t) => !t.is_completed).length;
 
+  // Адаптивные лимиты и размеры под размер виджета
+  const isLarge = variant === 'large';
+  const isMedium = variant === 'medium';
+
+  // Лимиты элементов в сводном режиме (all)
+  const allTasksLimit = isLarge ? 10 : (isMedium ? 7 : 4);
+  const allUnallocLimit = isLarge ? 7 : (isMedium ? 5 : 3);
+  const allShopLimit = isLarge ? 7 : (isMedium ? 5 : 3);
+
+  // Лимиты элементов в моно-вкладках
+  const monoLimit = isLarge ? 20 : (isMedium ? 14 : 9);
+
+  // Лимиты символов
+  const taskTitleChars = isLarge ? 58 : (isMedium ? 46 : 34);
+  const unallocTitleChars = isLarge ? 54 : (isMedium ? 44 : 32);
+  const shopTitleChars = isLarge ? 58 : (isMedium ? 46 : 34);
+
+  // Размеры иконок и шрифтов
+  const iconSize = isLarge ? 13 : (isMedium ? 12 : 11);
+  const sectionIconSize = isLarge ? 14 : (isMedium ? 13 : 12);
+  const textSize = isLarge ? 10.5 : (isMedium ? 10 : 9);
+  const headerTitleSize = isLarge ? 12 : (isMedium ? 11 : 10);
+  const sectionTitleSize = isLarge ? 10.5 : (isMedium ? 10 : 9);
+  const itemPaddingV = isLarge ? 3 : (isMedium ? 2.5 : 1.5);
+
   return (
     <FlexWidget
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        paddingHorizontal: 6,
-        paddingVertical: 6,
+        paddingHorizontal: isLarge ? 8 : 6,
+        paddingVertical: isLarge ? 8 : 6,
       }}
     >
       <FlexWidget
@@ -116,22 +144,22 @@ export function TodayTasksWidget({
           height: 'match_parent',
           width: 'match_parent',
           backgroundColor: '#0B0F19',
-          borderRadius: 3,
+          borderRadius: 4,
           overflow: 'hidden',
           borderWidth: 1,
           borderColor: '#334155',
-          padding: 5,
+          padding: isLarge ? 8 : (isMedium ? 6 : 5),
           flexDirection: 'column',
         }}
       >
-        {/* Верхняя компактная панель: заголовок и счетчики-переключатели */}
+        {/* Верхняя панель: логотип и быстрые переключатели вкладок */}
         <FlexWidget
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingBottom: 4,
-            marginBottom: 4,
+            paddingBottom: isLarge ? 6 : 4,
+            marginBottom: isLarge ? 6 : 4,
             borderBottomWidth: 1,
             borderBottomColor: '#1E293B',
           }}
@@ -143,8 +171,8 @@ export function TodayTasksWidget({
               style={{ flexDirection: 'row', alignItems: 'center' }}
             >
               <TextWidget
-                text="Duda"
-                style={{ fontSize: 10, fontWeight: 'bold', color: '#F8FAFC' }}
+                text={isLarge ? 'Duda Tasks' : 'Duda'}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#F8FAFC' }}
               />
             </FlexWidget>
           ) : (
@@ -155,19 +183,26 @@ export function TodayTasksWidget({
                 backgroundColor: '#2563EB',
                 borderRadius: 3,
                 overflow: 'hidden',
-                paddingHorizontal: 5,
-                paddingVertical: 2,
+                paddingHorizontal: 6,
+                paddingVertical: 2.5,
+                flexDirection: 'row',
+                alignItems: 'center',
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.backArrow}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
               <TextWidget
-                text="← Все"
-                style={{ fontSize: 9, fontWeight: 'bold', color: '#FFFFFF' }}
+                text="Все"
+                style={{ fontSize: textSize, fontWeight: 'bold', color: '#FFFFFF' }}
               />
             </FlexWidget>
           )}
 
-          {/* Быстрые фильтры-счетчики */}
+          {/* Быстрые фильтры-счетчики с векторными иконками */}
           <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {/* Сегодня */}
             <FlexWidget
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'today' }}
@@ -175,21 +210,28 @@ export function TodayTasksWidget({
                 backgroundColor: activeTab === 'today' ? '#1E3A8A' : '#1E293B',
                 borderRadius: 3,
                 overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 1.5,
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
                 marginLeft: 2,
+                flexDirection: 'row',
+                alignItems: 'center',
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.calendar}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
               <TextWidget
-                text={`📅 ${uncompletedTasksCount}`}
+                text={`${uncompletedTasksCount}`}
                 style={{
-                  fontSize: 8.5,
+                  fontSize: textSize,
                   color: activeTab === 'today' ? '#60A5FA' : '#94A3B8',
                   fontWeight: 'bold',
                 }}
               />
             </FlexWidget>
 
+            {/* Буфер */}
             <FlexWidget
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'unallocated' }}
@@ -197,21 +239,28 @@ export function TodayTasksWidget({
                 backgroundColor: activeTab === 'unallocated' ? '#78350F' : '#1E293B',
                 borderRadius: 3,
                 overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 1.5,
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
                 marginLeft: 3,
+                flexDirection: 'row',
+                alignItems: 'center',
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.inbox}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
               <TextWidget
-                text={`📥 ${uniqueUnallocated.length}`}
+                text={`${uniqueUnallocated.length}`}
                 style={{
-                  fontSize: 8.5,
+                  fontSize: textSize,
                   color: activeTab === 'unallocated' ? '#FBBF24' : '#94A3B8',
                   fontWeight: 'bold',
                 }}
               />
             </FlexWidget>
 
+            {/* Покупки */}
             <FlexWidget
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'shopping' }}
@@ -219,15 +268,21 @@ export function TodayTasksWidget({
                 backgroundColor: activeTab === 'shopping' ? '#064E3B' : '#1E293B',
                 borderRadius: 3,
                 overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 1.5,
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
                 marginLeft: 3,
+                flexDirection: 'row',
+                alignItems: 'center',
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.cart}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
               <TextWidget
-                text={`🛒 ${uniqueShopping.length}`}
+                text={`${uniqueShopping.length}`}
                 style={{
-                  fontSize: 8.5,
+                  fontSize: textSize,
                   color: activeTab === 'shopping' ? '#34D399' : '#94A3B8',
                   fontWeight: 'bold',
                 }}
@@ -238,7 +293,7 @@ export function TodayTasksWidget({
 
         {/* 2. Контентная область */}
 
-        {/* РЕЖИМ 1: "ВСЕ" — Сводный виджет по 3 секциям: Сегодня, Нераспределенные, Покупки */}
+        {/* РЕЖИМ 1: "ВСЕ" — Сводный виджет по 3 секциям */}
         {activeTab === 'all' && (
           <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
             {/* Секция: Сегодня */}
@@ -251,13 +306,17 @@ export function TodayTasksWidget({
                 marginBottom: 2,
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.calendar}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`📅 СЕГОДНЯ (${uncompletedTasksCount})`}
-                style={{ fontSize: 9, fontWeight: 'bold', color: '#60A5FA' }}
+                text={`СЕГОДНЯ (${uncompletedTasksCount})`}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#60A5FA' }}
               />
             </FlexWidget>
 
-            {sortedTasks.slice(0, 4).map((t) => (
+            {sortedTasks.slice(0, allTasksLimit).map((t) => (
               <FlexWidget
                 key={`task-${t.id}`}
                 style={{
@@ -267,7 +326,7 @@ export function TodayTasksWidget({
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
-                  paddingVertical: 1.5,
+                  paddingVertical: itemPaddingV,
                   marginBottom: 2,
                 }}
               >
@@ -276,9 +335,9 @@ export function TodayTasksWidget({
                   clickActionData={{ taskId: t.id }}
                   style={{ marginRight: 4 }}
                 >
-                  <TextWidget
-                    text={t.is_completed ? '✅' : '⬜'}
-                    style={{ fontSize: 9 }}
+                  <SvgWidget
+                    svg={t.is_completed ? WidgetIcons.taskChecked : WidgetIcons.taskUnchecked}
+                    style={{ width: iconSize + 1, height: iconSize + 1 }}
                   />
                 </FlexWidget>
                 <FlexWidget
@@ -287,11 +346,11 @@ export function TodayTasksWidget({
                   style={{ flex: 1 }}
                 >
                   <TextWidget
-                    text={formatFirstLine(t.title, 34)}
+                    text={formatFirstLine(t.title, taskTitleChars)}
                     maxLines={1}
                     truncate="END"
                     style={{
-                      fontSize: 9,
+                      fontSize: textSize,
                       color: t.is_completed ? '#64748B' : '#F1F5F9',
                     }}
                   />
@@ -306,7 +365,7 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="• Дел на сегодня нет"
-                  style={{ fontSize: 8.5, color: '#64748B' }}
+                  style={{ fontSize: textSize - 0.5, color: '#64748B' }}
                 />
               </FlexWidget>
             )}
@@ -318,17 +377,21 @@ export function TodayTasksWidget({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                marginTop: 3,
+                marginTop: isLarge ? 5 : 3,
                 marginBottom: 2,
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.inbox}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`📥 БУФЕР (${uniqueUnallocated.length})`}
-                style={{ fontSize: 9, fontWeight: 'bold', color: '#FBBF24' }}
+                text={`БУФЕР (${uniqueUnallocated.length})`}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#FBBF24' }}
               />
             </FlexWidget>
 
-            {uniqueUnallocated.slice(0, 3).map((u) => (
+            {uniqueUnallocated.slice(0, allUnallocLimit).map((u) => (
               <FlexWidget
                 key={`unallocated-${u.id}`}
                 clickAction="OPEN_URI"
@@ -340,21 +403,27 @@ export function TodayTasksWidget({
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
-                  paddingVertical: 1.5,
+                  paddingVertical: itemPaddingV,
                   marginBottom: 2,
                 }}
               >
-                <TextWidget
-                  text={u.isInbox ? '📥 ' : (u.timeframe === 'household' ? '🏠 ' : '⏳ ')}
-                  style={{ fontSize: 9, marginRight: 4 }}
+                <SvgWidget
+                  svg={
+                    u.isInbox
+                      ? WidgetIcons.inbox
+                      : u.timeframe === 'household'
+                      ? WidgetIcons.household
+                      : WidgetIcons.hourglass
+                  }
+                  style={{ width: iconSize, height: iconSize, marginRight: 4 }}
                 />
                 <FlexWidget style={{ flex: 1 }}>
                   <TextWidget
-                    text={formatFirstLine(u.title, 32)}
+                    text={formatFirstLine(u.title, unallocTitleChars)}
                     maxLines={1}
                     truncate="END"
                     style={{
-                      fontSize: 9,
+                      fontSize: textSize,
                       color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
                     }}
                   />
@@ -364,7 +433,7 @@ export function TodayTasksWidget({
             {uniqueUnallocated.length === 0 && (
               <TextWidget
                 text="• Буфер пуст"
-                style={{ fontSize: 8.5, color: '#64748B', marginBottom: 2 }}
+                style={{ fontSize: textSize - 0.5, color: '#64748B', marginBottom: 2 }}
               />
             )}
 
@@ -375,17 +444,21 @@ export function TodayTasksWidget({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                marginTop: 3,
+                marginTop: isLarge ? 5 : 3,
                 marginBottom: 2,
               }}
             >
+              <SvgWidget
+                svg={WidgetIcons.cart}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`🛒 ПОКУПКИ (${uniqueShopping.length})`}
-                style={{ fontSize: 9, fontWeight: 'bold', color: '#34D399' }}
+                text={`ПОКУПКИ (${uniqueShopping.length})`}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#34D399' }}
               />
             </FlexWidget>
 
-            {uniqueShopping.slice(0, 3).map((item) => (
+            {uniqueShopping.slice(0, allShopLimit).map((item) => (
               <FlexWidget
                 key={`shop-${item.id}`}
                 style={{
@@ -395,7 +468,7 @@ export function TodayTasksWidget({
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
-                  paddingVertical: 1.5,
+                  paddingVertical: itemPaddingV,
                   marginBottom: 2,
                 }}
               >
@@ -404,7 +477,10 @@ export function TodayTasksWidget({
                   clickActionData={{ itemId: item.id }}
                   style={{ marginRight: 4 }}
                 >
-                  <TextWidget text="🔘" style={{ fontSize: 9 }} />
+                  <SvgWidget
+                    svg={item.is_bought ? WidgetIcons.shoppingChecked : WidgetIcons.shoppingUnchecked}
+                    style={{ width: iconSize + 1, height: iconSize + 1 }}
+                  />
                 </FlexWidget>
                 <FlexWidget
                   clickAction="OPEN_URI"
@@ -412,11 +488,16 @@ export function TodayTasksWidget({
                   style={{ flex: 1 }}
                 >
                   <TextWidget
-                    text={formatFirstLine(`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`, 34)}
+                    text={formatFirstLine(
+                      `${item.name || ''}${
+                        item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''
+                      }`,
+                      shopTitleChars
+                    )}
                     maxLines={1}
                     truncate="END"
                     style={{
-                      fontSize: 9,
+                      fontSize: textSize,
                       color: '#F1F5F9',
                     }}
                   />
@@ -426,7 +507,7 @@ export function TodayTasksWidget({
             {uniqueShopping.length === 0 && (
               <TextWidget
                 text="• Список покупок пуст"
-                style={{ fontSize: 8.5, color: '#64748B' }}
+                style={{ fontSize: textSize - 0.5, color: '#64748B' }}
               />
             )}
           </FlexWidget>
@@ -438,11 +519,15 @@ export function TodayTasksWidget({
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'duda://tasks' }}
-              style={{ marginBottom: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}
             >
+              <SvgWidget
+                svg={WidgetIcons.calendar}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`📅 Все задачи на сегодня (${uncompletedTasksCount})`}
-                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#60A5FA' }}
+                text={`Все задачи на сегодня (${uncompletedTasksCount})`}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#60A5FA' }}
               />
             </FlexWidget>
 
@@ -454,11 +539,11 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="🎉 Все дела на сегодня выполнены!"
-                  style={{ fontSize: 9, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: '#64748B' }}
                 />
               </FlexWidget>
             ) : (
-              sortedTasks.slice(0, 10).map((t) => (
+              sortedTasks.slice(0, monoLimit).map((t) => (
                 <FlexWidget
                   key={`today-full-${t.id}`}
                   style={{
@@ -468,7 +553,7 @@ export function TodayTasksWidget({
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
-                    paddingVertical: 2,
+                    paddingVertical: itemPaddingV,
                     marginBottom: 2,
                   }}
                 >
@@ -477,9 +562,9 @@ export function TodayTasksWidget({
                     clickActionData={{ taskId: t.id }}
                     style={{ marginRight: 4 }}
                   >
-                    <TextWidget
-                      text={t.is_completed ? '✅' : '⬜'}
-                      style={{ fontSize: 9 }}
+                    <SvgWidget
+                      svg={t.is_completed ? WidgetIcons.taskChecked : WidgetIcons.taskUnchecked}
+                      style={{ width: iconSize + 1, height: iconSize + 1 }}
                     />
                   </FlexWidget>
                   <FlexWidget
@@ -488,11 +573,11 @@ export function TodayTasksWidget({
                     style={{ flex: 1 }}
                   >
                     <TextWidget
-                      text={formatFirstLine(t.title, 34)}
+                      text={formatFirstLine(t.title, taskTitleChars)}
                       maxLines={1}
                       truncate="END"
                       style={{
-                        fontSize: 9,
+                        fontSize: textSize,
                         color: t.is_completed ? '#64748B' : '#E2E8F0',
                       }}
                     />
@@ -509,11 +594,15 @@ export function TodayTasksWidget({
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'duda://inbox' }}
-              style={{ marginBottom: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}
             >
+              <SvgWidget
+                svg={WidgetIcons.inbox}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`📥 Буфер (${uniqueUnallocated.length})`}
-                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#FBBF24' }}
+                text={`Буфер (${uniqueUnallocated.length})`}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#FBBF24' }}
               />
             </FlexWidget>
 
@@ -525,11 +614,11 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="✨ Буфер пуст!"
-                  style={{ fontSize: 9, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: '#64748B' }}
                 />
               </FlexWidget>
             ) : (
-              uniqueUnallocated.slice(0, 8).map((u) => (
+              uniqueUnallocated.slice(0, monoLimit).map((u) => (
                 <FlexWidget
                   key={`unalloc-full-${u.id}`}
                   clickAction="OPEN_URI"
@@ -541,21 +630,27 @@ export function TodayTasksWidget({
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
-                    paddingVertical: 2,
+                    paddingVertical: itemPaddingV,
                     marginBottom: 2,
                   }}
                 >
-                  <TextWidget
-                    text={u.isInbox ? '📥 ' : (u.timeframe === 'household' ? '🏠 ' : '⏳ ')}
-                    style={{ fontSize: 9, marginRight: 4 }}
+                  <SvgWidget
+                    svg={
+                      u.isInbox
+                        ? WidgetIcons.inbox
+                        : u.timeframe === 'household'
+                        ? WidgetIcons.household
+                        : WidgetIcons.hourglass
+                    }
+                    style={{ width: iconSize, height: iconSize, marginRight: 4 }}
                   />
                   <FlexWidget style={{ flex: 1 }}>
                     <TextWidget
-                      text={formatFirstLine(u.title, 32)}
+                      text={formatFirstLine(u.title, unallocTitleChars)}
                       maxLines={1}
                       truncate="END"
                       style={{
-                        fontSize: 9,
+                        fontSize: textSize,
                         color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
                       }}
                     />
@@ -572,11 +667,15 @@ export function TodayTasksWidget({
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'duda://shopping' }}
-              style={{ marginBottom: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}
             >
+              <SvgWidget
+                svg={WidgetIcons.cart}
+                style={{ width: sectionIconSize, height: sectionIconSize, marginRight: 4 }}
+              />
               <TextWidget
-                text={`🛒 Список покупок (${uniqueShopping.length})`}
-                style={{ fontSize: 9.5, fontWeight: 'bold', color: '#34D399' }}
+                text={`Список покупок (${uniqueShopping.length})`}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#34D399' }}
               />
             </FlexWidget>
 
@@ -588,11 +687,11 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="✨ Список покупок пуст!"
-                  style={{ fontSize: 9, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: '#64748B' }}
                 />
               </FlexWidget>
             ) : (
-              uniqueShopping.slice(0, 8).map((item) => (
+              uniqueShopping.slice(0, monoLimit).map((item) => (
                 <FlexWidget
                   key={`shop-full-${item.id}`}
                   style={{
@@ -602,7 +701,7 @@ export function TodayTasksWidget({
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
-                    paddingVertical: 2,
+                    paddingVertical: itemPaddingV,
                     marginBottom: 2,
                   }}
                 >
@@ -611,7 +710,10 @@ export function TodayTasksWidget({
                     clickActionData={{ itemId: item.id }}
                     style={{ marginRight: 4 }}
                   >
-                    <TextWidget text="🔘" style={{ fontSize: 9 }} />
+                    <SvgWidget
+                      svg={item.is_bought ? WidgetIcons.shoppingChecked : WidgetIcons.shoppingUnchecked}
+                      style={{ width: iconSize + 1, height: iconSize + 1 }}
+                    />
                   </FlexWidget>
                   <FlexWidget
                     clickAction="OPEN_URI"
@@ -619,10 +721,15 @@ export function TodayTasksWidget({
                     style={{ flex: 1 }}
                   >
                     <TextWidget
-                      text={formatFirstLine(`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`, 34)}
+                      text={formatFirstLine(
+                        `${item.name || ''}${
+                          item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''
+                        }`,
+                        shopTitleChars
+                      )}
                       maxLines={1}
                       truncate="END"
-                      style={{ fontSize: 9, color: '#E2E8F0' }}
+                      style={{ fontSize: textSize, color: '#E2E8F0' }}
                     />
                   </FlexWidget>
                 </FlexWidget>

@@ -58,18 +58,28 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       break;
     }
 
-    case 'TodayTasksWidget': {
+    case 'TodayTasksWidget':
+    case 'TodayTasksWidgetMedium':
+    case 'TodayTasksWidgetLarge': {
+      const variant =
+        widgetInfo.widgetName === 'TodayTasksWidgetLarge'
+          ? 'large'
+          : widgetInfo.widgetName === 'TodayTasksWidgetMedium'
+          ? 'medium'
+          : 'compact';
+
       // 1. Сразу считываем локальные данные и рендерим без задержек (0-5 мс)
       const tasks = await LocalStorage.getTasks('today');
       const inbox = await LocalStorage.getInbox(true);
       const allLocal = await LocalStorage.getTasks();
-      const soon = allLocal.filter((t: any) => t.timeframe === 'soon');
+      const extraLocal = allLocal.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
       const unallocated = [
         ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-        ...soon.map((t: any) => ({
+        ...extraLocal.map((t: any) => ({
           id: t.id,
           title: t.title,
           isInbox: false,
+          timeframe: t.timeframe,
           is_completed: t.is_completed,
         })),
       ];
@@ -79,6 +89,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
 
       renderWidget(
         <TodayTasksWidget
+          variant={variant}
           activeTab={activeTab}
           tasks={tasks}
           unallocated={unallocated}
@@ -101,19 +112,21 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
 
           if (Array.isArray(remoteTasks) && Array.isArray(remoteInbox) && Array.isArray(remoteShopping)) {
             const freshAll = await LocalStorage.getTasks();
-            const freshSoon = freshAll.filter((t: any) => t.timeframe === 'soon');
+            const freshExtra = freshAll.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
             const freshUnalloc = [
               ...remoteInbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-              ...freshSoon.map((t: any) => ({
+              ...freshExtra.map((t: any) => ({
                 id: t.id,
                 title: t.title,
                 isInbox: false,
+                timeframe: t.timeframe,
                 is_completed: t.is_completed,
               })),
             ];
 
             renderWidget(
               <TodayTasksWidget
+                variant={variant}
                 activeTab={activeTab}
                 tasks={remoteTasks}
                 unallocated={freshUnalloc}
