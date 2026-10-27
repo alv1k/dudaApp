@@ -12,6 +12,7 @@ export interface UnallocatedItem {
   id: number | string;
   title: string;
   isInbox?: boolean;
+  timeframe?: string;
   is_completed?: boolean;
 }
 
@@ -344,7 +345,7 @@ export function TodayTasksWidget({
                 }}
               >
                 <TextWidget
-                  text={u.isInbox ? '📥 ' : '⏳ '}
+                  text={u.isInbox ? '📥 ' : (u.timeframe === 'household' ? '🏠 ' : '⏳ ')}
                   style={{ fontSize: 9, marginRight: 4 }}
                 />
                 <FlexWidget style={{ flex: 1 }}>
@@ -354,7 +355,7 @@ export function TodayTasksWidget({
                     truncate="END"
                     style={{
                       fontSize: 9,
-                      color: '#FEF08A',
+                      color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
                     }}
                   />
                 </FlexWidget>
@@ -545,7 +546,7 @@ export function TodayTasksWidget({
                   }}
                 >
                   <TextWidget
-                    text={u.isInbox ? '📥 ' : '⏳ '}
+                    text={u.isInbox ? '📥 ' : (u.timeframe === 'household' ? '🏠 ' : '⏳ ')}
                     style={{ fontSize: 9, marginRight: 4 }}
                   />
                   <FlexWidget style={{ flex: 1 }}>
@@ -553,7 +554,10 @@ export function TodayTasksWidget({
                       text={formatFirstLine(u.title, 32)}
                       maxLines={1}
                       truncate="END"
-                      style={{ fontSize: 9, color: '#FEF08A' }}
+                      style={{
+                        fontSize: 9,
+                        color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
+                      }}
                     />
                   </FlexWidget>
                 </FlexWidget>
