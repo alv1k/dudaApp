@@ -393,7 +393,7 @@ export function TodayTasksWidget({
                   style={{ flex: 1 }}
                 >
                   <TextWidget
-                    text={`${item.name} (${item.quantity} ${item.unit})`}
+                    text={`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`}
                     style={{
                       fontSize: 9,
                       color: '#F1F5F9',
@@ -591,7 +591,7 @@ export function TodayTasksWidget({
                     style={{ flex: 1 }}
                   >
                     <TextWidget
-                      text={`${item.name} (${item.quantity} ${item.unit})`}
+                      text={`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`}
                       style={{ fontSize: 9, color: '#E2E8F0' }}
                     />
                   </FlexWidget>

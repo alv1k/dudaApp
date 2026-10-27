@@ -15,6 +15,8 @@ import {
 import Voice from '@react-native-voice/voice';
 import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
 import { subscribeToInboxEvents } from '../api/inboxSocket';
+import { LocalStorage } from '../api/storage';
+import { updateAppWidgets } from '../api/widgetSync';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -34,15 +36,30 @@ export function InboxScreen() {
     const unsubscribeWs = subscribeToInboxEvents((event) => {
       if (event.type === 'INBOX_ITEM_CREATED' && event.data) {
         setItems((prev) => {
+          let updated: any[];
           if (prev.some((i) => i.id === event.data.id || (i.raw_text || '').trim() === (event.data.raw_text || '').trim())) {
-            return prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+            updated = prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+          } else {
+            updated = [event.data, ...prev];
           }
-          return [event.data, ...prev];
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
         });
       } else if (event.type === 'INBOX_ITEM_DELETED' && event.data) {
-        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+        setItems((prev) => {
+          const updated = prev.filter((i) => i.id !== event.data.id);
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
+        });
       } else if (event.type === 'INBOX_ITEM_CONVERTED' && event.data) {
-        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+        setItems((prev) => {
+          const updated = prev.filter((i) => i.id !== event.data.id);
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
+        });
       }
     });
 

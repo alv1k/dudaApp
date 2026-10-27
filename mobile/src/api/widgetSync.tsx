@@ -39,8 +39,9 @@ export async function updateAppWidgets() {
           />
         ),
       });
-    } catch {
-      // Игнорируем если виджет не вынесен на экран
+      console.log('TodayTasksWidget updated successfully!');
+    } catch (e) {
+      console.warn('TodayTasksWidget update error:', e);
     }
 
     // 3. Быстрый ввод / счетчик буфера (2 ячейки)

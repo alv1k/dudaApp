@@ -51,68 +51,41 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     }
   }
 
-  // 2. Отрисовка актуального состояния виджетов (работает и онлайн, и оффлайн)
+  // 2. Отрисовка актуального состояния виджетов (мгновенно из локального кэша)
   switch (widgetInfo.widgetName) {
     case 'QuickCaptureWidget': {
-      let pendingCount = 0;
-      try {
-        const inboxItems = await InboxAPI.getAll(true);
-        pendingCount = inboxItems.length;
-      } catch {
-        const local = await LocalStorage.getInbox(true);
-        pendingCount = local.length;
+      const localInbox = await LocalStorage.getInbox(true);
+      renderWidget(<QuickCaptureWidget pendingCount={localInbox.length} />);
+
+      // В фоне (если есть сеть) проверяем обновления без блокировки отрисовки
+      if (widgetAction !== 'WIDGET_CLICK') {
+        try {
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject('timeout'), 3000));
+          const inboxItems = (await Promise.race([InboxAPI.getAll(true), timeoutPromise])) as any[];
+          if (Array.isArray(inboxItems) && inboxItems.length !== localInbox.length) {
+            renderWidget(<QuickCaptureWidget pendingCount={inboxItems.length} />);
+          }
+        } catch { }
       }
-      renderWidget(<QuickCaptureWidget pendingCount={pendingCount} />);
       break;
     }
 
     case 'TodayTasksWidget': {
-      let tasks: any[] = [];
-      let unallocated: any[] = [];
-      let shopping: any[] = [];
-
-      // Загрузка дел на сегодня
-      try {
-        tasks = await TasksAPI.getAll('today');
-      } catch {
-        tasks = await LocalStorage.getTasks('today');
-      }
-
-      // Загрузка нераспределенных дел (буфер входящих + дела "скоро")
-      try {
-        const inbox = await InboxAPI.getAll(true);
-        const soon = await TasksAPI.getAll('soon');
-        unallocated = [
-          ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-          ...soon.map((t: any) => ({
-            id: t.id,
-            title: t.title,
-            isInbox: false,
-            is_completed: t.is_completed,
-          })),
-        ];
-      } catch {
-        const inbox = await LocalStorage.getInbox(true);
-        const allLocal = await LocalStorage.getTasks();
-        const soon = allLocal.filter((t: any) => t.timeframe === 'soon');
-        unallocated = [
-          ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-          ...soon.map((t: any) => ({
-            id: t.id,
-            title: t.title,
-            isInbox: false,
-            is_completed: t.is_completed,
-          })),
-        ];
-      }
-
-      // Загрузка списка покупок
-      try {
-        shopping = await ShoppingAPI.getAll(false);
-      } catch {
-        shopping = await LocalStorage.getShopping(false);
-      }
-
+      // 1. Сразу считываем локальные данные и рендерим без задержек (0-5 мс)
+      const tasks = await LocalStorage.getTasks('today');
+      const inbox = await LocalStorage.getInbox(true);
+      const allLocal = await LocalStorage.getTasks();
+      const soon = allLocal.filter((t: any) => t.timeframe === 'soon');
+      const unallocated = [
+        ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
+        ...soon.map((t: any) => ({
+          id: t.id,
+          title: t.title,
+          isInbox: false,
+          is_completed: t.is_completed,
+        })),
+      ];
+      const shopping = await LocalStorage.getShopping(false);
       const storedTab = await LocalStorage.getWidgetTab(widgetInfo.widgetName);
       const activeTab = storedTab || 'all';
 
@@ -124,6 +97,44 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
           shoppingItems={shopping}
         />
       );
+
+      // 2. Если это плановое фоновое обновление (не клик), пробуем короткий фоновый запрос к API
+      if (widgetAction !== 'WIDGET_CLICK') {
+        try {
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject('timeout'), 3500));
+          const [remoteTasks, remoteInbox, remoteShopping] = (await Promise.race([
+            Promise.all([
+              TasksAPI.getAll('today'),
+              InboxAPI.getAll(true),
+              ShoppingAPI.getAll(false),
+            ]),
+            timeoutPromise,
+          ])) as [any[], any[], any[]];
+
+          if (Array.isArray(remoteTasks) && Array.isArray(remoteInbox) && Array.isArray(remoteShopping)) {
+            const freshAll = await LocalStorage.getTasks();
+            const freshSoon = freshAll.filter((t: any) => t.timeframe === 'soon');
+            const freshUnalloc = [
+              ...remoteInbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
+              ...freshSoon.map((t: any) => ({
+                id: t.id,
+                title: t.title,
+                isInbox: false,
+                is_completed: t.is_completed,
+              })),
+            ];
+
+            renderWidget(
+              <TodayTasksWidget
+                activeTab={activeTab}
+                tasks={remoteTasks}
+                unallocated={freshUnalloc}
+                shoppingItems={remoteShopping}
+              />
+            );
+          }
+        } catch { }
+      }
       break;
     }
 
