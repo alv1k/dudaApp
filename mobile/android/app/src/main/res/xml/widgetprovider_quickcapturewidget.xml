@@ -10,6 +10,6 @@
     android:maxResizeHeight="100dp"
     android:resizeMode="horizontal|vertical"
     android:initialLayout="@layout/rn_widget"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen">
 </appwidget-provider>

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { ShoppingAPI } from '../api/client';
+import { updateAppWidgets } from '../api/widgetSync';
 
 export function ShoppingScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -25,6 +26,7 @@ export function ShoppingScreen() {
       setLoading(true);
       const data = await ShoppingAPI.getAll();
       setItems(data);
+      updateAppWidgets();
     } catch (e) {
       console.warn('Error loading shopping:', e);
     } finally {

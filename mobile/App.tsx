@@ -8,6 +8,7 @@ import {
   StatusBar,
   Linking,
   Image,
+  AppState,
 } from 'react-native';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
@@ -17,7 +18,7 @@ import { QuickCaptureModal } from './src/components/QuickCaptureModal';
 import { AuthModal } from './src/components/AuthModal';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
-import { AuthAPI } from './src/api/client';
+import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI } from './src/api/client';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'kitchen' | 'shopping'>('inbox');
@@ -31,8 +32,18 @@ export default function App() {
     // Загружаем текущего пользователя
     loadCurrentUser();
 
-    // Обновляем виджеты при старте
+    // Обновляем виджеты при старте из локального кэша
     updateAppWidgets();
+
+    // Фоновая синхронизация свежих данных с сервера при запуске
+    syncInitialData();
+
+    // Слушатель состояния приложения: обновление виджетов при сворачивании и выходе на рабочий стол
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'active') {
+        updateAppWidgets();
+      }
+    });
 
     // 1. Обработка открытия из закрытого состояния
     Linking.getInitialURL().then((url) => {
@@ -44,8 +55,23 @@ export default function App() {
       handleDeepLink(url);
     });
 
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      appStateSub.remove();
+    };
   }, []);
+
+  const syncInitialData = async () => {
+    try {
+      await Promise.allSettled([
+        TasksAPI.getAll('today'),
+        TasksAPI.getAll('soon'),
+        InboxAPI.getAll(true),
+        ShoppingAPI.getAll(false),
+      ]);
+      updateAppWidgets();
+    } catch { }
+  };
 
   const loadCurrentUser = async () => {
     const localUser = await LocalStorage.getUser();
