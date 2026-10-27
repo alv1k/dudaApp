@@ -11,6 +11,7 @@ import {
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { IconName } from '../widgets/widgetIcons';
 
 type HouseholdFilter = 'all' | 'sizes' | 'hardware' | 'info';
@@ -124,16 +125,11 @@ export function HouseholdScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Шапка */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <AppIcon name="household" size={22} style={{ marginRight: 8 }} />
-          <Text style={styles.headerTitle} numberOfLines={1}>Быт и заметки</Text>
-        </View>
-        <Text style={styles.headerSubtitle}>
-          Размеры вещей, параметры дома, фильтры, лампы и памятки
-        </Text>
-      </View>
+      <ScreenHeader
+        icon="household"
+        title="Быт и заметки"
+        subtitle="Размеры вещей, параметры дома, фильтры, лампы и памятки"
+      />
 
       {/* Быстрый поиск (если записей больше 2) */}
       {items.length > 2 && (
@@ -259,9 +255,6 @@ export function HouseholdScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
-  header: { marginBottom: 12 },
-  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC' },
-  headerSubtitle: { fontSize: 12, color: '#94A3B8', marginTop: 3 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',

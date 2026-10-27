@@ -11,6 +11,7 @@ import {
 import { ShoppingAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function ShoppingScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -87,15 +88,16 @@ export function ShoppingScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <AppIcon name="cart" size={22} style={{ marginRight: 8 }} />
-          <Text style={styles.headerTitle}>Список покупок</Text>
-        </View>
-        <TouchableOpacity style={styles.clearBtn} onPress={handleClearBought}>
-          <Text style={styles.clearBtnText}>Очистить купленное</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        icon="cart"
+        title="Список покупок"
+        subtitle="Продукты, хозтовары и покупки для дома"
+        rightElement={
+          <TouchableOpacity style={styles.clearBtn} onPress={handleClearBought}>
+            <Text style={styles.clearBtnText}>Очистить купленное</Text>
+          </TouchableOpacity>
+        }
+      />
 
       {/* Быстрое добавление товара */}
       <View style={styles.inputRow}>

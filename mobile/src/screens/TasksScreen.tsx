@@ -11,6 +11,7 @@ import {
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
@@ -135,10 +136,11 @@ export function TasksScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-        <AppIcon name="calendar" size={22} style={{ marginRight: 8 }} />
-        <Text style={styles.headerTitle}>Задачи и Планирование</Text>
-      </View>
+      <ScreenHeader
+        icon="calendar"
+        title="Задачи и Планирование"
+        subtitle="Текущие дела, ближайшие планы и задачи на будущее"
+      />
 
       {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
       <View style={styles.tabs}>
@@ -203,62 +205,63 @@ export function TasksScreen() {
       </View>
 
       {/* Список задач */}
-      {loading && tasks.length === 0 ? (
-        <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          data={tasks}
-          keyExtractor={(item) => item.id.toString()}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 30 }}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Нет записей в этой категории</Text>
-            </View>
-          }
-          renderItem={({ item }) => {
-            const badge = getTimeframeBadge(item.timeframe);
-            return (
-              <View style={styles.taskCard}>
-                <TouchableOpacity
-                  style={styles.checkbox}
-                  onPress={() => handleToggle(item.id)}
-                >
-                  <AppIcon
-                    name={item.is_completed ? 'taskChecked' : 'taskUnchecked'}
-                    size={20}
-                  />
-                </TouchableOpacity>
-
-                <View style={styles.taskContent}>
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      item.is_completed && styles.taskTitleCompleted,
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                  <View style={[styles.badge, badge.style]}>
-                    <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
-                  </View>
-                </View>
-
-                <TouchableOpacity onPress={() => handleDelete(item.id)}>
-                  <AppIcon name="cross" size={16} />
-                </TouchableOpacity>
+      {
+        loading && tasks.length === 0 ? (
+          <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
+        ) : (
+          <FlatList
+            data={tasks}
+            keyExtractor={(item) => item.id.toString()}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 30 }}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>Нет записей в этой категории</Text>
               </View>
-            );
-          }}
-        />
-      )}
-    </View>
+            }
+            renderItem={({ item }) => {
+              const badge = getTimeframeBadge(item.timeframe);
+              return (
+                <View style={styles.taskCard}>
+                  <TouchableOpacity
+                    style={styles.checkbox}
+                    onPress={() => handleToggle(item.id)}
+                  >
+                    <AppIcon
+                      name={item.is_completed ? 'taskChecked' : 'taskUnchecked'}
+                      size={20}
+                    />
+                  </TouchableOpacity>
+
+                  <View style={styles.taskContent}>
+                    <Text
+                      style={[
+                        styles.taskTitle,
+                        item.is_completed && styles.taskTitleCompleted,
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    <View style={[styles.badge, badge.style]}>
+                      <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity onPress={() => handleDelete(item.id)}>
+                    <AppIcon name="cross" size={16} />
+                  </TouchableOpacity>
+                </View>
+              );
+            }}
+          />
+        )
+      }
+    </View >
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
-  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC', marginBottom: 12 },
   tabs: {
     flexDirection: 'row',
     backgroundColor: '#1E293B',
