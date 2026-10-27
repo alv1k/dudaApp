@@ -11,7 +11,7 @@ import {
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 
-type TabType = 'all' | 'today' | 'soon' | '1_6_months' | 'household';
+type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -43,6 +43,8 @@ export function TasksScreen() {
 
       const unique = sorted.filter((item: any) => {
         if (!item) return false;
+        // Бытовые заметки вынесены на отдельный экран «Быт»
+        if (activeTab === 'all' && item.timeframe === 'household') return false;
 
         if (item.id !== undefined && item.id !== null) {
           if (seenIds.has(item.id)) return false;
@@ -67,10 +69,9 @@ export function TasksScreen() {
     }
   };
 
-  const getTargetTimeframe = (): 'today' | 'soon' | '1_6_months' | 'household' => {
+  const getTargetTimeframe = (): 'today' | 'soon' | '1_6_months' => {
     if (activeTab === 'soon') return 'soon';
     if (activeTab === '1_6_months') return '1_6_months';
-    if (activeTab === 'household') return 'household';
     return 'today';
   };
 
@@ -135,7 +136,7 @@ export function TasksScreen() {
     <View style={styles.container}>
       <Text style={styles.headerTitle}>📅 Задачи и Планирование</Text>
 
-      {/* Вкладки: Все / Сегодня / Скоро / В долгую / Бытовое */}
+      {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
       <View style={styles.tabs}>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
@@ -169,14 +170,6 @@ export function TasksScreen() {
             В долгую
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'household' && styles.tabActiveHousehold]}
-          onPress={() => setActiveTab('household')}
-        >
-          <Text style={[styles.tabText, activeTab === 'household' && styles.tabTextActiveHousehold]}>
-            🏠 Быт
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {/* Строка быстрого ввода */}
@@ -189,9 +182,7 @@ export function TasksScreen() {
               ? 'Дело на ближайшие дни (скоро)...'
               : activeTab === '1_6_months'
                 ? 'Долгосрочная цель (в долгую)...'
-                : activeTab === 'household'
-                  ? 'Бытовая заметка, размер (одеяло 136х200)...'
-                  : 'Новое дело на сегодня...'
+                : 'Новое дело на сегодня...'
           }
           placeholderTextColor="#94A3B8"
           value={newTitle}

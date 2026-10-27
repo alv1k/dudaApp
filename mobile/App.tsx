@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { TasksScreen } from './src/screens/TasksScreen';
+import { HouseholdScreen } from './src/screens/HouseholdScreen';
 import { KitchenScreen } from './src/screens/KitchenScreen';
 import { ShoppingScreen } from './src/screens/ShoppingScreen';
 import { QuickCaptureModal } from './src/components/QuickCaptureModal';
@@ -21,7 +22,7 @@ import { LocalStorage } from './src/api/storage';
 import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI } from './src/api/client';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'kitchen' | 'shopping'>('inbox');
+  const [currentTab, setCurrentTab] = useState<'inbox' | 'tasks' | 'household' | 'kitchen' | 'shopping'>('inbox');
   const [quickModalMode, setQuickModalMode] = useState<'voice' | 'text' | null>(null);
   const [isFromWidget, setIsFromWidget] = useState(false);
   const [authModalVisible, setAuthModalVisible] = useState(false);
@@ -97,6 +98,8 @@ export default function App() {
       setQuickModalMode('text');
     } else if (url.includes('tasks')) {
       setCurrentTab('tasks');
+    } else if (url.includes('household')) {
+      setCurrentTab('household');
     } else if (url.includes('shopping')) {
       setCurrentTab('shopping');
     } else if (url.includes('inbox')) {
@@ -135,6 +138,7 @@ export default function App() {
         <View style={styles.content} key={refreshKey}>
           {currentTab === 'inbox' && <InboxScreen />}
           {currentTab === 'tasks' && <TasksScreen />}
+          {currentTab === 'household' && <HouseholdScreen />}
           {currentTab === 'kitchen' && <KitchenScreen />}
           {currentTab === 'shopping' && <ShoppingScreen />}
         </View>
@@ -158,6 +162,16 @@ export default function App() {
             <Text style={styles.navIcon}>📅</Text>
             <Text style={[styles.navLabel, currentTab === 'tasks' && styles.navLabelActive]}>
               Задачи
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setCurrentTab('household')}
+          >
+            <Text style={styles.navIcon}>🏠</Text>
+            <Text style={[styles.navLabel, currentTab === 'household' && styles.navLabelActive]}>
+              Быт
             </Text>
           </TouchableOpacity>
 
