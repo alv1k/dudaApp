@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
@@ -134,7 +135,10 @@ export function TasksScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headerTitle}>📅 Задачи и Планирование</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+        <AppIcon name="calendar" size={22} style={{ marginRight: 8 }} />
+        <Text style={styles.headerTitle}>Задачи и Планирование</Text>
+      </View>
 
       {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
       <View style={styles.tabs}>
@@ -142,9 +146,12 @@ export function TasksScreen() {
           style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
           onPress={() => setActiveTab('all')}
         >
-          <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActiveAll]}>
-            📌 Все
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="pin" size={12} style={{ marginRight: 4 }} />
+            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActiveAll]}>
+              Все
+            </Text>
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'today' && styles.tabActiveToday]}
@@ -190,7 +197,8 @@ export function TasksScreen() {
           onSubmitEditing={handleAddTask}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAddTask}>
-          <Text style={styles.addBtnText}>+ Добавить</Text>
+          <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
+          <Text style={styles.addBtnText}>Добавить</Text>
         </TouchableOpacity>
       </View>
 
@@ -216,7 +224,10 @@ export function TasksScreen() {
                   style={styles.checkbox}
                   onPress={() => handleToggle(item.id)}
                 >
-                  <Text style={{ fontSize: 16 }}>{item.is_completed ? '✅' : '⬜'}</Text>
+                  <AppIcon
+                    name={item.is_completed ? 'taskChecked' : 'taskUnchecked'}
+                    size={20}
+                  />
                 </TouchableOpacity>
 
                 <View style={styles.taskContent}>
@@ -234,7 +245,7 @@ export function TasksScreen() {
                 </View>
 
                 <TouchableOpacity onPress={() => handleDelete(item.id)}>
-                  <Text style={styles.deleteIcon}>✕</Text>
+                  <AppIcon name="cross" size={16} />
                 </TouchableOpacity>
               </View>
             );

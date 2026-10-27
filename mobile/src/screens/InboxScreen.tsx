@@ -17,6 +17,7 @@ import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
 import { subscribeToInboxEvents } from '../api/inboxSocket';
 import { LocalStorage } from '../api/storage';
 import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -260,7 +261,10 @@ export function InboxScreen() {
       {/* Шапка быстрого ввода */}
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>📥 Буфер / Входящие</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="inbox" size={22} style={{ marginRight: 8 }} />
+            <Text style={styles.headerTitle}>Буфер / Входящие</Text>
+          </View>
           <TouchableOpacity
             style={[styles.syncBadge, isOnline ? styles.syncOnline : styles.syncOffline]}
             onPress={handleSync}
@@ -295,10 +299,14 @@ export function InboxScreen() {
           style={[styles.voiceBtn, isRecording && styles.voiceBtnActive]}
           onPress={toggleRecording}
         >
-          <Text style={styles.voiceBtnText}>{isRecording ? '🔴' : '🎙️'}</Text>
+          <AppIcon
+            name="microphone"
+            size={18}
+            color={isRecording ? '#EF4444' : '#FFFFFF'}
+          />
         </TouchableOpacity>
         <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
-          <Text style={styles.sendBtnText}>➔</Text>
+          <AppIcon name="send" size={16} />
         </TouchableOpacity>
       </View>
 
@@ -313,7 +321,7 @@ export function InboxScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны 🚀</Text>
+              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -323,15 +331,22 @@ export function InboxScreen() {
             >
               <View style={styles.cardHeaderRow}>
                 <View style={{ gap: 5, width: '60%' }}>
-                  <Text style={styles.cardSource}>
-                    {item.source === 'voice' ? '🎙️ Голос' : '✏️ Текст'} •{' '}
-                    {(() => {
-                      const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
-                      return !isNaN(d.getTime())
-                        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        : '';
-                    })()}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <AppIcon
+                      name={item.source === 'voice' ? 'microphone' : 'pencil'}
+                      size={13}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text style={styles.cardSource}>
+                      {item.source === 'voice' ? 'Голос' : 'Текст'} •{' '}
+                      {(() => {
+                        const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
+                        return !isNaN(d.getTime())
+                          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                          : '';
+                      })()}
+                    </Text>
+                  </View>
                   <Text style={styles.cardText}>{item.raw_text}</Text>
                 </View>
                 <TouchableOpacity
@@ -344,7 +359,7 @@ export function InboxScreen() {
                   style={styles.deleteCardBtn}
                   onPress={() => handleDelete(item.id)}
                 >
-                  <Text style={styles.deleteCardBtnText}>🗑️</Text>
+                  <AppIcon name="trash" size={16} />
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -364,7 +379,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnToday]}
                 onPress={() => handleConvert('task', 'today')}
               >
-                <Text style={styles.actionBtnIcon}>📅</Text>
+                <AppIcon name="calendar" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#38BDF8' }]}>Дело на Сегодня</Text>
                   <Text style={styles.actionBtnSubtitle}>Текущие задачи и срочные дела</Text>
@@ -375,7 +390,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnSoon]}
                 onPress={() => handleConvert('task', 'soon')}
               >
-                <Text style={styles.actionBtnIcon}>⏳</Text>
+                <AppIcon name="hourglass" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#818CF8' }]}>В скором времени</Text>
                   <Text style={styles.actionBtnSubtitle}>Ближайшие дни и недели</Text>
@@ -386,7 +401,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnLong]}
                 onPress={() => handleConvert('task', '1_6_months')}
               >
-                <Text style={styles.actionBtnIcon}>🔭</Text>
+                <AppIcon name="telescope" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#C084FC' }]}>Через 1–6 месяцев</Text>
                   <Text style={styles.actionBtnSubtitle}>Долгосрочные цели и планы</Text>
@@ -397,7 +412,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnHousehold]}
                 onPress={() => handleConvert('task', 'household')}
               >
-                <Text style={styles.actionBtnIcon}>🏠</Text>
+                <AppIcon name="household" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#FB923C' }]}>Бытовое и Заметки</Text>
                   <Text style={styles.actionBtnSubtitle}>Размеры (одеяла, окна), параметры дома</Text>
@@ -408,7 +423,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnShopping]}
                 onPress={() => handleConvert('shopping')}
               >
-                <Text style={styles.actionBtnIcon}>🛒</Text>
+                <AppIcon name="cart" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#34D399' }]}>В список покупок</Text>
                   <Text style={styles.actionBtnSubtitle}>Продукты и товары для дома</Text>
@@ -419,7 +434,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnPantry]}
                 onPress={() => handleConvert('pantry')}
               >
-                <Text style={styles.actionBtnIcon}>🥫</Text>
+                <AppIcon name="pantry" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#2DD4BF' }]}>В кладовую</Text>
                   <Text style={styles.actionBtnSubtitle}>Учет домашних припасов</Text>
@@ -430,7 +445,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnRecipe]}
                 onPress={() => handleConvert('recipe')}
               >
-                <Text style={styles.actionBtnIcon}>🍳</Text>
+                <AppIcon name="kitchen" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#FB7185' }]}>Идея рецепта</Text>
                   <Text style={styles.actionBtnSubtitle}>Кулинарные идеи и блюда</Text>
@@ -442,7 +457,7 @@ export function InboxScreen() {
                 style={[styles.actionBtn, styles.btnDelete]}
                 onPress={() => handleDelete(selectedItem.id)}
               >
-                <Text style={styles.actionBtnIcon}>🗑️</Text>
+                <AppIcon name="trash" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
                   <Text style={[styles.actionBtnTitle, { color: '#F87171' }]}>Удалить из буфера</Text>
                 </View>
