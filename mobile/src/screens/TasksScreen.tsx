@@ -291,6 +291,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#3B82F6',
     borderRadius: 10,
     justifyContent: 'center',

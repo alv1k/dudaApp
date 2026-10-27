@@ -128,7 +128,7 @@ export function HouseholdScreen() {
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <AppIcon name="household" size={22} style={{ marginRight: 8 }} />
-          <Text style={styles.headerTitle}>Быт и Домашнее Инфо</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>Быт и заметки</Text>
         </View>
         <Text style={styles.headerSubtitle}>
           Размеры вещей, параметры дома, фильтры, лампы и памятки
@@ -138,7 +138,7 @@ export function HouseholdScreen() {
       {/* Быстрый поиск (если записей больше 2) */}
       {items.length > 2 && (
         <View style={styles.searchRow}>
-          <AppIcon name="search" size={16} />
+          <AppIcon name="search" size={16} style={{ marginRight: 8 }} />
           <TextInput
             style={styles.searchInput}
             placeholder="Найти размер или вещь..."
@@ -147,7 +147,7 @@ export function HouseholdScreen() {
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <AppIcon name="cross" size={14} />
             </TouchableOpacity>
           )}
@@ -169,36 +169,30 @@ export function HouseholdScreen() {
           style={[styles.filterChip, activeFilter === 'sizes' && styles.filterChipActive]}
           onPress={() => setActiveFilter('sizes')}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="ruler" size={13} style={{ marginRight: 4 }} />
-            <Text style={[styles.filterChipText, activeFilter === 'sizes' && styles.filterChipTextActive]}>
-              Размеры
-            </Text>
-          </View>
+          <AppIcon name="ruler" size={13} style={{ marginRight: 4 }} />
+          <Text style={[styles.filterChipText, activeFilter === 'sizes' && styles.filterChipTextActive]}>
+            Размеры
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.filterChip, activeFilter === 'hardware' && styles.filterChipActive]}
           onPress={() => setActiveFilter('hardware')}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="bulb" size={13} style={{ marginRight: 4 }} />
-            <Text style={[styles.filterChipText, activeFilter === 'hardware' && styles.filterChipTextActive]}>
-              Оснащение
-            </Text>
-          </View>
+          <AppIcon name="bulb" size={13} style={{ marginRight: 4 }} />
+          <Text style={[styles.filterChipText, activeFilter === 'hardware' && styles.filterChipTextActive]}>
+            Оснащение
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.filterChip, activeFilter === 'info' && styles.filterChipActive]}
           onPress={() => setActiveFilter('info')}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="household" size={13} style={{ marginRight: 4 }} />
-            <Text style={[styles.filterChipText, activeFilter === 'info' && styles.filterChipTextActive]}>
-              Инфо
-            </Text>
-          </View>
+          <AppIcon name="household" size={13} style={{ marginRight: 4 }} />
+          <Text style={[styles.filterChipText, activeFilter === 'info' && styles.filterChipTextActive]}>
+            Инфо
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -287,8 +281,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 9,
-    paddingVertical: 4.5,
+    paddingVertical: 5,
     borderRadius: 7,
     backgroundColor: '#1E293B',
     borderWidth: 1,
@@ -320,6 +316,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#EA580C',
     borderRadius: 10,
     justifyContent: 'center',
@@ -339,9 +337,11 @@ const styles = StyleSheet.create({
     borderColor: '#7C2D1240',
   },
   tagBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#7C2D1230',
     paddingHorizontal: 6,
-    paddingVertical: 2.5,
+    paddingVertical: 3,
     borderRadius: 5,
     borderWidth: 1,
     borderColor: '#EA580C80',
