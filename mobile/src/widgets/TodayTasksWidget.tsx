@@ -152,7 +152,7 @@ export function TodayTasksWidget({
           flexDirection: 'column',
         }}
       >
-        {/* Верхняя панель: логотип и быстрые переключатели вкладок */}
+        {/* Верхняя панель: быстрые переключатели вкладок (слева) и логотип (справа) */}
         <FlexWidget
           style={{
             flexDirection: 'row',
@@ -164,6 +164,96 @@ export function TodayTasksWidget({
             borderBottomColor: '#1E293B',
           }}
         >
+          {/* Быстрые фильтры-счетчики с векторными иконками (слева) */}
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {/* Сегодня */}
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'today' }}
+              style={{
+                backgroundColor: activeTab === 'today' ? '#1E3A8A' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
+                marginRight: 3,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <SvgWidget
+                svg={WidgetIcons.calendar}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
+              <TextWidget
+                text={`${uncompletedTasksCount}`}
+                style={{
+                  fontSize: textSize,
+                  color: activeTab === 'today' ? '#60A5FA' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+
+            {/* Буфер */}
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'unallocated' }}
+              style={{
+                backgroundColor: activeTab === 'unallocated' ? '#78350F' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
+                marginRight: 3,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <SvgWidget
+                svg={WidgetIcons.inbox}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
+              <TextWidget
+                text={`${uniqueUnallocated.length}`}
+                style={{
+                  fontSize: textSize,
+                  color: activeTab === 'unallocated' ? '#FBBF24' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+
+            {/* Покупки */}
+            <FlexWidget
+              clickAction="SELECT_TAB"
+              clickActionData={{ tab: 'shopping' }}
+              style={{
+                backgroundColor: activeTab === 'shopping' ? '#064E3B' : '#1E293B',
+                borderRadius: 3,
+                overflow: 'hidden',
+                paddingHorizontal: isLarge ? 6 : 4,
+                paddingVertical: 2,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <SvgWidget
+                svg={WidgetIcons.cart}
+                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
+              />
+              <TextWidget
+                text={`${uniqueShopping.length}`}
+                style={{
+                  fontSize: textSize,
+                  color: activeTab === 'shopping' ? '#34D399' : '#94A3B8',
+                  fontWeight: 'bold',
+                }}
+              />
+            </FlexWidget>
+          </FlexWidget>
+
+          {/* Название приложения или кнопка возврата "Все" (справа) */}
           {activeTab === 'all' ? (
             <FlexWidget
               clickAction="OPEN_URI"
@@ -199,96 +289,6 @@ export function TodayTasksWidget({
               />
             </FlexWidget>
           )}
-
-          {/* Быстрые фильтры-счетчики с векторными иконками */}
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {/* Сегодня */}
-            <FlexWidget
-              clickAction="SELECT_TAB"
-              clickActionData={{ tab: 'today' }}
-              style={{
-                backgroundColor: activeTab === 'today' ? '#1E3A8A' : '#1E293B',
-                borderRadius: 3,
-                overflow: 'hidden',
-                paddingHorizontal: isLarge ? 6 : 4,
-                paddingVertical: 2,
-                marginLeft: 2,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <SvgWidget
-                svg={WidgetIcons.calendar}
-                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
-              />
-              <TextWidget
-                text={`${uncompletedTasksCount}`}
-                style={{
-                  fontSize: textSize,
-                  color: activeTab === 'today' ? '#60A5FA' : '#94A3B8',
-                  fontWeight: 'bold',
-                }}
-              />
-            </FlexWidget>
-
-            {/* Буфер */}
-            <FlexWidget
-              clickAction="SELECT_TAB"
-              clickActionData={{ tab: 'unallocated' }}
-              style={{
-                backgroundColor: activeTab === 'unallocated' ? '#78350F' : '#1E293B',
-                borderRadius: 3,
-                overflow: 'hidden',
-                paddingHorizontal: isLarge ? 6 : 4,
-                paddingVertical: 2,
-                marginLeft: 3,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <SvgWidget
-                svg={WidgetIcons.inbox}
-                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
-              />
-              <TextWidget
-                text={`${uniqueUnallocated.length}`}
-                style={{
-                  fontSize: textSize,
-                  color: activeTab === 'unallocated' ? '#FBBF24' : '#94A3B8',
-                  fontWeight: 'bold',
-                }}
-              />
-            </FlexWidget>
-
-            {/* Покупки */}
-            <FlexWidget
-              clickAction="SELECT_TAB"
-              clickActionData={{ tab: 'shopping' }}
-              style={{
-                backgroundColor: activeTab === 'shopping' ? '#064E3B' : '#1E293B',
-                borderRadius: 3,
-                overflow: 'hidden',
-                paddingHorizontal: isLarge ? 6 : 4,
-                paddingVertical: 2,
-                marginLeft: 3,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <SvgWidget
-                svg={WidgetIcons.cart}
-                style={{ width: iconSize, height: iconSize, marginRight: 3 }}
-              />
-              <TextWidget
-                text={`${uniqueShopping.length}`}
-                style={{
-                  fontSize: textSize,
-                  color: activeTab === 'shopping' ? '#34D399' : '#94A3B8',
-                  fontWeight: 'bold',
-                }}
-              />
-            </FlexWidget>
-          </FlexWidget>
         </FlexWidget>
 
         {/* 2. Контентная область */}
