@@ -9,9 +9,9 @@ interface QuickCaptureWidgetProps {
  * Виджет рабочего стола Android: "Быстрый ввод" (2 ячейки по горизонтали: 2x1)
  * Содержит 2 интерактивные кнопки только с иконками:
  * - 1-я ячейка: Текстовая запись (✏️)
- * - 2-я ячейка: Мгновенная голосовая запись (🎙️) с индикатором неразобранного буфера
+ * - 2-я ячейка: Мгновенная голосовая запись (🎙️)
  */
-export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps = {}) {
+export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
   return (
     <FlexWidget
       style={{
@@ -59,7 +59,7 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
           />
         </FlexWidget>
 
-        {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
+        {/* 2-я ячейка: Голосовая запись (только иконка) */}
         <FlexWidget
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'duda://quick-voice' }}
@@ -81,27 +81,6 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
               fontSize: 18,
             }}
           />
-          {pendingCount > 0 && (
-            <FlexWidget
-              style={{
-                backgroundColor: '#EF4444',
-                borderRadius: 3,
-                overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 1,
-                marginLeft: 3,
-              }}
-            >
-              <TextWidget
-                text={pendingCount > 9 ? '9+' : pendingCount.toString()}
-                style={{
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  color: '#FFFFFF',
-                }}
-              />
-            </FlexWidget>
-          )}
         </FlexWidget>
       </FlexWidget>
     </FlexWidget>

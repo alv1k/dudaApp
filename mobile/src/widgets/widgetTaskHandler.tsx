@@ -54,19 +54,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   // 2. Отрисовка актуального состояния виджетов (мгновенно из локального кэша)
   switch (widgetInfo.widgetName) {
     case 'QuickCaptureWidget': {
-      const localInbox = await LocalStorage.getInbox(true);
-      renderWidget(<QuickCaptureWidget pendingCount={localInbox.length} />);
-
-      // В фоне (если есть сеть) проверяем обновления без блокировки отрисовки
-      if (widgetAction !== 'WIDGET_CLICK') {
-        try {
-          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject('timeout'), 3000));
-          const inboxItems = (await Promise.race([InboxAPI.getAll(true), timeoutPromise])) as any[];
-          if (Array.isArray(inboxItems) && inboxItems.length !== localInbox.length) {
-            renderWidget(<QuickCaptureWidget pendingCount={inboxItems.length} />);
-          }
-        } catch { }
-      }
+      renderWidget(<QuickCaptureWidget />);
       break;
     }
 
