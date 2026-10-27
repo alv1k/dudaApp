@@ -361,53 +361,91 @@ export function InboxScreen() {
 
             <View style={styles.actionGrid}>
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#3B82F6' }]}
+                style={[styles.actionBtn, styles.btnToday]}
                 onPress={() => handleConvert('task', 'today')}
               >
-                <Text style={styles.actionBtnText}>📅 Дело на Сегодня</Text>
+                <Text style={styles.actionBtnIcon}>📅</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#38BDF8' }]}>Дело на Сегодня</Text>
+                  <Text style={styles.actionBtnSubtitle}>Текущие задачи и срочные дела</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#6366F1' }]}
+                style={[styles.actionBtn, styles.btnSoon]}
                 onPress={() => handleConvert('task', 'soon')}
               >
-                <Text style={styles.actionBtnText}>⏳ В скором времени</Text>
+                <Text style={styles.actionBtnIcon}>⏳</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#818CF8' }]}>В скором времени</Text>
+                  <Text style={styles.actionBtnSubtitle}>Ближайшие дни и недели</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#8B5CF6' }]}
+                style={[styles.actionBtn, styles.btnLong]}
                 onPress={() => handleConvert('task', '1_6_months')}
               >
-                <Text style={styles.actionBtnText}>🔭 Через 1–6 месяцев</Text>
+                <Text style={styles.actionBtnIcon}>🔭</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#C084FC' }]}>Через 1–6 месяцев</Text>
+                  <Text style={styles.actionBtnSubtitle}>Долгосрочные цели и планы</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#10B981' }]}
+                style={[styles.actionBtn, styles.btnHousehold]}
+                onPress={() => handleConvert('task', 'household')}
+              >
+                <Text style={styles.actionBtnIcon}>🏠</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#FB923C' }]}>Бытовое и Заметки</Text>
+                  <Text style={styles.actionBtnSubtitle}>Размеры (одеяла, окна), параметры дома</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.btnShopping]}
                 onPress={() => handleConvert('shopping')}
               >
-                <Text style={styles.actionBtnText}>🛒 В список покупок</Text>
+                <Text style={styles.actionBtnIcon}>🛒</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#34D399' }]}>В список покупок</Text>
+                  <Text style={styles.actionBtnSubtitle}>Продукты и товары для дома</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#F59E0B' }]}
+                style={[styles.actionBtn, styles.btnPantry]}
                 onPress={() => handleConvert('pantry')}
               >
-                <Text style={styles.actionBtnText}>🥫 В кладовую (запас)</Text>
+                <Text style={styles.actionBtnIcon}>🥫</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#2DD4BF' }]}>В кладовую</Text>
+                  <Text style={styles.actionBtnSubtitle}>Учет домашних припасов</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#EC4899' }]}
+                style={[styles.actionBtn, styles.btnRecipe]}
                 onPress={() => handleConvert('recipe')}
               >
-                <Text style={styles.actionBtnText}>🍳 Идея рецепта</Text>
+                <Text style={styles.actionBtnIcon}>🍳</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#FB7185' }]}>Идея рецепта</Text>
+                  <Text style={styles.actionBtnSubtitle}>Кулинарные идеи и блюда</Text>
+                </View>
               </TouchableOpacity>
 
               {/* Кнопка удаления прямо из модалки */}
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#EF4444', marginTop: 4 }]}
+                style={[styles.actionBtn, styles.btnDelete]}
                 onPress={() => handleDelete(selectedItem.id)}
               >
-                <Text style={styles.actionBtnText}>🗑️ Удалить из буфера</Text>
+                <Text style={styles.actionBtnIcon}>🗑️</Text>
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#F87171' }]}>Удалить из буфера</Text>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -519,8 +557,26 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 4 },
   modalItemText: { fontSize: 13, color: '#94A3B8', marginBottom: 14, fontStyle: 'italic' },
   actionGrid: { gap: 6 },
-  actionBtn: { paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
-  actionBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  actionBtnIcon: { fontSize: 18, marginRight: 10 },
+  actionBtnContent: { flex: 1 },
+  actionBtnTitle: { fontSize: 13, fontWeight: 'bold' },
+  actionBtnSubtitle: { fontSize: 10, color: '#94A3B8', marginTop: 1 },
+  btnToday: { backgroundColor: '#0C4A6E25', borderColor: '#0284C7' },
+  btnSoon: { backgroundColor: '#312E8125', borderColor: '#4F46E5' },
+  btnLong: { backgroundColor: '#581C8725', borderColor: '#9333EA' },
+  btnHousehold: { backgroundColor: '#7C2D1225', borderColor: '#EA580C' },
+  btnShopping: { backgroundColor: '#064E3B25', borderColor: '#059669' },
+  btnPantry: { backgroundColor: '#134E4A25', borderColor: '#0D9488' },
+  btnRecipe: { backgroundColor: '#88133725', borderColor: '#E11D48' },
+  btnDelete: { backgroundColor: '#450A0A25', borderColor: '#DC2626', marginTop: 4 },
   cancelBtn: { marginTop: 10, paddingVertical: 8, alignItems: 'center' },
   cancelBtnText: { color: '#94A3B8', fontSize: 13 },
 });
