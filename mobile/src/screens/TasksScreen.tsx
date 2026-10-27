@@ -11,7 +11,7 @@ import {
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 
-type TabType = 'all' | 'today' | 'soon' | '1_6_months';
+type TabType = 'all' | 'today' | 'soon' | '1_6_months' | 'household';
 
 export function TasksScreen() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -67,9 +67,10 @@ export function TasksScreen() {
     }
   };
 
-  const getTargetTimeframe = (): 'today' | 'soon' | '1_6_months' => {
+  const getTargetTimeframe = (): 'today' | 'soon' | '1_6_months' | 'household' => {
     if (activeTab === 'soon') return 'soon';
     if (activeTab === '1_6_months') return '1_6_months';
+    if (activeTab === 'household') return 'household';
     return 'today';
   };
 
@@ -118,13 +119,15 @@ export function TasksScreen() {
   const getTimeframeBadge = (timeframe: string) => {
     switch (timeframe) {
       case 'today':
-        return { label: 'Сегодня', style: styles.badgeToday };
+        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
       case 'soon':
-        return { label: 'Скоро', style: styles.badgeSoon };
+        return { label: 'Скоро', style: styles.badgeSoon, textStyle: styles.badgeTextSoon };
       case '1_6_months':
-        return { label: 'В долгую', style: styles.badgeLong };
+        return { label: 'В долгую', style: styles.badgeLong, textStyle: styles.badgeTextLong };
+      case 'household':
+        return { label: 'Бытовое', style: styles.badgeHousehold, textStyle: styles.badgeTextHousehold };
       default:
-        return { label: 'Сегодня', style: styles.badgeToday };
+        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
     }
   };
 
@@ -132,38 +135,46 @@ export function TasksScreen() {
     <View style={styles.container}>
       <Text style={styles.headerTitle}>📅 Задачи и Планирование</Text>
 
-      {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
+      {/* Вкладки: Все / Сегодня / Скоро / В долгую / Бытовое */}
       <View style={styles.tabs}>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'all' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
           onPress={() => setActiveTab('all')}
         >
-          <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActiveAll]}>
             📌 Все
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'today' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'today' && styles.tabActiveToday]}
           onPress={() => setActiveTab('today')}
         >
-          <Text style={[styles.tabText, activeTab === 'today' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === 'today' && styles.tabTextActiveToday]}>
             Сегодня
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'soon' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'soon' && styles.tabActiveSoon]}
           onPress={() => setActiveTab('soon')}
         >
-          <Text style={[styles.tabText, activeTab === 'soon' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === 'soon' && styles.tabTextActiveSoon]}>
             Скоро
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === '1_6_months' && styles.tabActive]}
+          style={[styles.tab, activeTab === '1_6_months' && styles.tabActiveLong]}
           onPress={() => setActiveTab('1_6_months')}
         >
-          <Text style={[styles.tabText, activeTab === '1_6_months' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === '1_6_months' && styles.tabTextActiveLong]}>
             В долгую
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'household' && styles.tabActiveHousehold]}
+          onPress={() => setActiveTab('household')}
+        >
+          <Text style={[styles.tabText, activeTab === 'household' && styles.tabTextActiveHousehold]}>
+            🏠 Быт
           </Text>
         </TouchableOpacity>
       </View>
@@ -178,7 +189,9 @@ export function TasksScreen() {
               ? 'Дело на ближайшие дни (скоро)...'
               : activeTab === '1_6_months'
                 ? 'Долгосрочная цель (в долгую)...'
-                : 'Новое дело на сегодня...'
+                : activeTab === 'household'
+                  ? 'Бытовая заметка, размер (одеяло 136х200)...'
+                  : 'Новое дело на сегодня...'
           }
           placeholderTextColor="#94A3B8"
           value={newTitle}
@@ -201,7 +214,7 @@ export function TasksScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Нет задач в этой категории</Text>
+              <Text style={styles.emptyText}>Нет записей в этой категории</Text>
             </View>
           }
           renderItem={({ item }) => {
@@ -225,7 +238,7 @@ export function TasksScreen() {
                     {item.title}
                   </Text>
                   <View style={[styles.badge, badge.style]}>
-                    <Text style={styles.badgeText}>{badge.label}</Text>
+                    <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
                   </View>
                 </View>
 
@@ -251,10 +264,18 @@ const styles = StyleSheet.create({
     padding: 3,
     marginBottom: 10,
   },
-  tab: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 8 },
-  tabActive: { backgroundColor: '#3B82F6' },
-  tabText: { color: '#94A3B8', fontSize: 12, fontWeight: '600' },
-  tabTextActive: { color: '#FFFFFF', fontWeight: 'bold' },
+  tab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 7 },
+  tabText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },
+  tabActiveAll: { backgroundColor: '#334155', borderWidth: 1, borderColor: '#64748B' },
+  tabTextActiveAll: { color: '#F8FAFC', fontWeight: 'bold' },
+  tabActiveToday: { backgroundColor: '#0C4A6E35', borderWidth: 1, borderColor: '#0284C7' },
+  tabTextActiveToday: { color: '#38BDF8', fontWeight: 'bold' },
+  tabActiveSoon: { backgroundColor: '#312E8135', borderWidth: 1, borderColor: '#4F46E5' },
+  tabTextActiveSoon: { color: '#818CF8', fontWeight: 'bold' },
+  tabActiveLong: { backgroundColor: '#581C8735', borderWidth: 1, borderColor: '#9333EA' },
+  tabTextActiveLong: { color: '#C084FC', fontWeight: 'bold' },
+  tabActiveHousehold: { backgroundColor: '#7C2D1235', borderWidth: 1, borderColor: '#EA580C' },
+  tabTextActiveHousehold: { color: '#FB923C', fontWeight: 'bold' },
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
@@ -280,7 +301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#1E293B',
     borderRadius: 10,
-    paddingVertical: 5, // Маленький вертикальный паддинг
+    paddingVertical: 5,
     paddingHorizontal: 10,
     marginBottom: 6,
     borderWidth: 1,
@@ -305,14 +326,20 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   badge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
+    borderWidth: 1,
   },
-  badgeToday: { backgroundColor: '#1E3A8A' },
-  badgeSoon: { backgroundColor: '#78350F' },
-  badgeLong: { backgroundColor: '#581C87' },
-  badgeText: { color: '#E2E8F0', fontSize: 10, fontWeight: '600' },
+  badgeToday: { backgroundColor: '#0C4A6E25', borderColor: '#0284C7' },
+  badgeTextToday: { color: '#38BDF8', fontSize: 10, fontWeight: '700' },
+  badgeSoon: { backgroundColor: '#312E8125', borderColor: '#4F46E5' },
+  badgeTextSoon: { color: '#818CF8', fontSize: 10, fontWeight: '700' },
+  badgeLong: { backgroundColor: '#581C8725', borderColor: '#9333EA' },
+  badgeTextLong: { color: '#C084FC', fontSize: 10, fontWeight: '700' },
+  badgeHousehold: { backgroundColor: '#7C2D1225', borderColor: '#EA580C' },
+  badgeTextHousehold: { color: '#FB923C', fontSize: 10, fontWeight: '700' },
+  badgeText: { fontSize: 10, fontWeight: '600' },
   deleteIcon: { color: '#EF4444', fontSize: 15, paddingHorizontal: 6 },
   emptyBox: { alignItems: 'center', marginTop: 40 },
   emptyText: { color: '#64748B', fontSize: 13 },

@@ -13,13 +13,14 @@ export async function updateAppWidgets() {
     const todayTasks = await LocalStorage.getTasks('today');
     const inboxItems = await LocalStorage.getInbox(true);
     const allTasks = await LocalStorage.getTasks();
-    const soonTasks = allTasks.filter((t: any) => t.timeframe === 'soon');
+    const extraTasks = allTasks.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
     const unallocated = [
       ...inboxItems.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-      ...soonTasks.map((t: any) => ({
+      ...extraTasks.map((t: any) => ({
         id: t.id,
         title: t.title,
         isInbox: false,
+        timeframe: t.timeframe,
         is_completed: t.is_completed,
       })),
     ];
