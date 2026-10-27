@@ -11,10 +11,19 @@ export interface ScreenHeaderProps {
   containerStyle?: ViewStyle;
 }
 
+const screenThemeColors: Partial<Record<IconName, { color: string; bg: string; shadow: string }>> = {
+  calendar: { color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.15)', shadow: '#38BDF8' },
+  household: { color: '#FB923C', bg: 'rgba(251, 146, 60, 0.15)', shadow: '#FB923C' },
+  inbox: { color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)', shadow: '#FBBF24' },
+  cart: { color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)', shadow: '#10B981' },
+  kitchen: { color: '#34D399', bg: 'rgba(52, 211, 153, 0.15)', shadow: '#34D399' },
+};
+
 /**
  * Единый компонент шапки экрана приложения Duda.
  * Обеспечивает строгое вертикальное выравнивание векторной SVG-иконки
- * и заголовка, поддержку подзаголовка и правого блока действий (кнопки/бейджи).
+ * и заголовка, поддержку подзаголовка и правого блока действий (кнопки/бейджи),
+ * а также цветную тень и акцентную подсветку для очевидного индикатора экрана.
  */
 export function ScreenHeader({
   icon,
@@ -23,11 +32,24 @@ export function ScreenHeader({
   rightElement,
   containerStyle,
 }: ScreenHeaderProps) {
+  const theme = screenThemeColors[icon];
+
   return (
     <View style={[styles.header, containerStyle]}>
       <View style={styles.titleRow}>
         <View style={styles.titleLeft}>
-          <AppIcon name={icon} size={22} style={styles.icon} />
+          <View
+            style={[
+              styles.iconWrapper,
+              theme && {
+                backgroundColor: theme.bg,
+                shadowColor: theme.shadow,
+                borderColor: theme.color + '40',
+              },
+            ]}
+          >
+            <AppIcon name={icon} size={22} color={theme?.color} />
+          </View>
           <Text style={styles.titleText} numberOfLines={1}>
             {title}
           </Text>
@@ -54,8 +76,15 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginRight: 8,
   },
-  icon: {
-    marginRight: 8,
+  iconWrapper: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   titleText: {
     fontSize: 22,
