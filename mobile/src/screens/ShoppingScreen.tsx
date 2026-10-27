@@ -183,6 +183,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#10B981',
     borderRadius: 10,
     justifyContent: 'center',

@@ -261,9 +261,9 @@ export function InboxScreen() {
       {/* Шапка быстрого ввода */}
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginRight: 8 }}>
             <AppIcon name="inbox" size={22} style={{ marginRight: 8 }} />
-            <Text style={styles.headerTitle}>Буфер / Входящие</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>Буфер</Text>
           </View>
           <TouchableOpacity
             style={[styles.syncBadge, isOnline ? styles.syncOnline : styles.syncOffline]}
@@ -274,7 +274,7 @@ export function InboxScreen() {
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <Text style={styles.syncBadgeText}>
-                {isOnline ? '🟢 Онлайн' : '🟡 Оффлайн-кэш (Синхр)'}
+                {isOnline ? '🟢 Онлайн' : '🟡 Оффлайн'}
               </Text>
             )}
           </TouchableOpacity>
@@ -330,11 +330,11 @@ export function InboxScreen() {
               onPress={() => setSelectedItem(item)}
             >
               <View style={styles.cardHeaderRow}>
-                <View style={{ gap: 5, width: '60%' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
                     <AppIcon
                       name={item.source === 'voice' ? 'microphone' : 'pencil'}
-                      size={13}
+                      size={12}
                       style={{ marginRight: 4 }}
                     />
                     <Text style={styles.cardSource}>
@@ -350,7 +350,7 @@ export function InboxScreen() {
                   <Text style={styles.cardText}>{item.raw_text}</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.cardMiddleRow}
+                  style={styles.triageBtn}
                   onPress={() => setSelectedItem(item)}
                 >
                   <Text style={styles.triageBtnText}>Распределить ➔</Text>
@@ -538,20 +538,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  cardSource: { fontSize: 10, color: '#64748B', marginBottom: 5 },
-  deleteCardBtn: { padding: 2 },
+  cardSource: { fontSize: 10, color: '#64748B' },
+  deleteCardBtn: { padding: 4, marginLeft: 6 },
   deleteCardBtnText: { fontSize: 13 },
-  cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17, marginBottom: 5 },
-  cardMiddleRow: {
-    flexDirection: 'row',
-    height: '100%',
-    alignItems: 'center',
-  },
+  cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17 },
   triageBtn: {
     backgroundColor: '#334155',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 5,
     borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   triageBtnText: { color: '#38BDF8', fontSize: 11, fontWeight: '600' },
   emptyBox: { alignItems: 'center', marginTop: 40 },
