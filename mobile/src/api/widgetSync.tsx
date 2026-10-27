@@ -44,11 +44,11 @@ export async function updateAppWidgets() {
       console.warn('TodayTasksWidget update error:', e);
     }
 
-    // 3. Быстрый ввод / счетчик буфера (2 ячейки)
+    // 3. Быстрый ввод (2 ячейки)
     try {
       await requestWidgetUpdate({
         widgetName: 'QuickCaptureWidget',
-        renderWidget: () => <QuickCaptureWidget pendingCount={inboxItems.length} />,
+        renderWidget: () => <QuickCaptureWidget />,
       });
       console.log('QuickCaptureWidget updated successfully!');
     } catch (e) {
