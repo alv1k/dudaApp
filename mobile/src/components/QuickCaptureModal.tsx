@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Voice from '@react-native-voice/voice';
 import { InboxAPI } from '../api/client';
+import { AppIcon } from './AppIcon';
 
 interface QuickCaptureModalProps {
   visible: boolean;
@@ -158,11 +159,18 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         <View style={styles.card}>
           {/* Заголовок */}
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {mode === 'voice' ? '🎙️ Голосовой ввод' : '✏️ Быстрая запись'}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <AppIcon
+                name={mode === 'voice' ? 'microphone' : 'pencil'}
+                size={18}
+                style={{ marginRight: 8 }}
+              />
+              <Text style={styles.title}>
+                {mode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
+              </Text>
+            </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="cross" size={14} />
             </TouchableOpacity>
           </View>
 
@@ -173,7 +181,11 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 style={[styles.bigMicBtn, isRecording && styles.bigMicActive]}
                 onPress={isRecording ? () => Voice.stop() : startVoiceSession}
               >
-                <Text style={styles.bigMicText}>{isRecording ? '🔴' : '🎙️'}</Text>
+                <AppIcon
+                  name="microphone"
+                  size={36}
+                  color={isRecording ? '#EF4444' : '#FFFFFF'}
+                />
               </TouchableOpacity>
 
               <Text style={[styles.statusText, savedSuccess && styles.statusSuccess]}>
@@ -214,7 +226,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                   style={styles.switchModeBtn}
                   onPress={() => startVoiceSession()}
                 >
-                  <Text style={{ fontSize: 18 }}>🎙️</Text>
+                  <AppIcon name="microphone" size={18} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -225,7 +237,10 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                   {saving ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <Text style={styles.sendBtnText}>Отправить ➔</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.sendBtnText, { marginRight: 6 }]}>Отправить</Text>
+                      <AppIcon name="send" size={14} />
+                    </View>
                   )}
                 </TouchableOpacity>
               </View>
