@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, SvgWidget } from 'react-native-android-widget';
+import { WidgetIcons } from './widgetIcons';
 
 interface QuickCaptureWidgetProps {
   pendingCount?: number;
@@ -7,11 +8,11 @@ interface QuickCaptureWidgetProps {
 
 /**
  * Виджет рабочего стола Android: "Быстрый ввод" (2 ячейки по горизонтали: 2x1)
- * Содержит 2 интерактивные кнопки только с иконками:
- * - 1-я ячейка: Текстовая запись (✏️)
- * - 2-я ячейка: Мгновенная голосовая запись (🎙️) с индикатором неразобранного буфера
+ * Содержит 2 интерактивные кнопки с векторными иконками:
+ * - 1-я ячейка: Текстовая запись (карандаш)
+ * - 2-я ячейка: Мгновенная голосовая запись (микрофон)
  */
-export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps = {}) {
+export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
   return (
     <FlexWidget
       style={{
@@ -36,7 +37,7 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
           padding: 4,
         }}
       >
-        {/* 1-я ячейка: Текстовая заметка (только иконка) */}
+        {/* 1-я ячейка: Текстовая заметка */}
         <FlexWidget
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'duda://quick-text' }}
@@ -51,15 +52,16 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
             marginRight: 2,
           }}
         >
-          <TextWidget
-            text="✏️"
+          <SvgWidget
+            svg={WidgetIcons.pencil}
             style={{
-              fontSize: 18,
+              width: 22,
+              height: 22,
             }}
           />
         </FlexWidget>
 
-        {/* 2-я ячейка: Голосовая запись (только иконка + счетчик) */}
+        {/* 2-я ячейка: Голосовая запись */}
         <FlexWidget
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'duda://quick-voice' }}
@@ -75,33 +77,13 @@ export function QuickCaptureWidget({ pendingCount = 0 }: QuickCaptureWidgetProps
             marginLeft: 2,
           }}
         >
-          <TextWidget
-            text="🎙️"
+          <SvgWidget
+            svg={WidgetIcons.microphone}
             style={{
-              fontSize: 18,
+              width: 22,
+              height: 22,
             }}
           />
-          {pendingCount > 0 && (
-            <FlexWidget
-              style={{
-                backgroundColor: '#EF4444',
-                borderRadius: 3,
-                overflow: 'hidden',
-                paddingHorizontal: 4,
-                paddingVertical: 1,
-                marginLeft: 3,
-              }}
-            >
-              <TextWidget
-                text={pendingCount > 9 ? '9+' : pendingCount.toString()}
-                style={{
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  color: '#FFFFFF',
-                }}
-              />
-            </FlexWidget>
-          )}
         </FlexWidget>
       </FlexWidget>
     </FlexWidget>

@@ -10,11 +10,13 @@ import {
 } from 'react-native';
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
-  const [activeTab, setActiveTab] = useState<TabType>('all');
+  const [activeTab, setActiveTab] = useState<TabType>('today');
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,11 +31,23 @@ export function TasksScreen() {
       setLoading(true);
       const data = await TasksAPI.getAll(activeTab);
 
-      // Сортировка: сначала активные (незавершенные), затем новые
+      // Сортировка: сначала активные (Сегодня -> Скоро -> В долгую), затем завершенные
+      const timeframeOrder: Record<string, number> = {
+        today: 1,
+        soon: 2,
+        '1_6_months': 3,
+      };
+
       const sorted = [...(data || [])].sort((a: any, b: any) => {
         const aComp = a.is_completed ? 1 : 0;
         const bComp = b.is_completed ? 1 : 0;
         if (aComp !== bComp) return aComp - bComp;
+
+        // Приоритет: сначала Сегодня, затем Скоро, затем В долгую
+        const aTime = timeframeOrder[a.timeframe] || 99;
+        const bTime = timeframeOrder[b.timeframe] || 99;
+        if (aTime !== bTime) return aTime - bTime;
+
         return (b.id || 0) - (a.id || 0);
       });
 
@@ -43,6 +57,8 @@ export function TasksScreen() {
 
       const unique = sorted.filter((item: any) => {
         if (!item) return false;
+        // Бытовые заметки вынесены на отдельный экран «Быт»
+        if (activeTab === 'all' && item.timeframe === 'household') return false;
 
         if (item.id !== undefined && item.id !== null) {
           if (seenIds.has(item.id)) return false;
@@ -118,51 +134,60 @@ export function TasksScreen() {
   const getTimeframeBadge = (timeframe: string) => {
     switch (timeframe) {
       case 'today':
-        return { label: 'Сегодня', style: styles.badgeToday };
+        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
       case 'soon':
-        return { label: 'Скоро', style: styles.badgeSoon };
+        return { label: 'Скоро', style: styles.badgeSoon, textStyle: styles.badgeTextSoon };
       case '1_6_months':
-        return { label: 'В долгую', style: styles.badgeLong };
+        return { label: 'В долгую', style: styles.badgeLong, textStyle: styles.badgeTextLong };
+      case 'household':
+        return { label: 'Бытовое', style: styles.badgeHousehold, textStyle: styles.badgeTextHousehold };
       default:
-        return { label: 'Сегодня', style: styles.badgeToday };
+        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headerTitle}>📅 Задачи и Планирование</Text>
+      <ScreenHeader
+        icon="calendar"
+        title="Задачи и Планирование"
+        subtitle="Текущие дела, ближайшие планы и задачи на будущее"
+      />
 
-      {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
+      {/* Вкладки: Все / Скоро / В долгую / Сегодня */}
       <View style={styles.tabs}>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'all' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
           onPress={() => setActiveTab('all')}
         >
-          <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
-            📌 Все
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppIcon name="pin" size={12} style={{ marginRight: 4 }} />
+            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActiveAll]}>
+              Все
+            </Text>
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'today' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'today' && styles.tabActiveToday]}
           onPress={() => setActiveTab('today')}
         >
-          <Text style={[styles.tabText, activeTab === 'today' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === 'today' && styles.tabTextActiveToday]}>
             Сегодня
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'soon' && styles.tabActive]}
+          style={[styles.tab, activeTab === 'soon' && styles.tabActiveSoon]}
           onPress={() => setActiveTab('soon')}
         >
-          <Text style={[styles.tabText, activeTab === 'soon' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === 'soon' && styles.tabTextActiveSoon]}>
             Скоро
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === '1_6_months' && styles.tabActive]}
+          style={[styles.tab, activeTab === '1_6_months' && styles.tabActiveLong]}
           onPress={() => setActiveTab('1_6_months')}
         >
-          <Text style={[styles.tabText, activeTab === '1_6_months' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeTab === '1_6_months' && styles.tabTextActiveLong]}>
             В долгую
           </Text>
         </TouchableOpacity>
@@ -186,64 +211,69 @@ export function TasksScreen() {
           onSubmitEditing={handleAddTask}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAddTask}>
-          <Text style={styles.addBtnText}>+ Добавить</Text>
+          <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
+          <Text style={styles.addBtnText}>Добавить</Text>
         </TouchableOpacity>
       </View>
 
       {/* Список задач */}
-      {loading && tasks.length === 0 ? (
-        <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          data={tasks}
-          keyExtractor={(item) => item.id.toString()}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 30 }}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Нет задач в этой категории</Text>
-            </View>
-          }
-          renderItem={({ item }) => {
-            const badge = getTimeframeBadge(item.timeframe);
-            return (
-              <View style={styles.taskCard}>
-                <TouchableOpacity
-                  style={styles.checkbox}
-                  onPress={() => handleToggle(item.id)}
-                >
-                  <Text style={{ fontSize: 16 }}>{item.is_completed ? '✅' : '⬜'}</Text>
-                </TouchableOpacity>
-
-                <View style={styles.taskContent}>
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      item.is_completed && styles.taskTitleCompleted,
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                  <View style={[styles.badge, badge.style]}>
-                    <Text style={styles.badgeText}>{badge.label}</Text>
-                  </View>
-                </View>
-
-                <TouchableOpacity onPress={() => handleDelete(item.id)}>
-                  <Text style={styles.deleteIcon}>✕</Text>
-                </TouchableOpacity>
+      {
+        loading && tasks.length === 0 ? (
+          <ActivityIndicator size="large" color="#3B82F6" style={{ marginTop: 40 }} />
+        ) : (
+          <FlatList
+            data={tasks}
+            keyExtractor={(item) => item.id.toString()}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 30 }}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>Нет записей в этой категории</Text>
               </View>
-            );
-          }}
-        />
-      )}
-    </View>
+            }
+            renderItem={({ item }) => {
+              const badge = getTimeframeBadge(item.timeframe);
+              return (
+                <View style={styles.taskCard}>
+                  <TouchableOpacity
+                    style={styles.checkbox}
+                    onPress={() => handleToggle(item.id)}
+                  >
+                    <AppIcon
+                      name={item.is_completed ? 'taskChecked' : 'taskUnchecked'}
+                      size={20}
+                    />
+                  </TouchableOpacity>
+
+                  <View style={styles.taskContent}>
+                    <Text
+                      style={[
+                        styles.taskTitle,
+                        item.is_completed && styles.taskTitleCompleted,
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    <View style={[styles.badge, badge.style]}>
+                      <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity onPress={() => handleDelete(item.id)}>
+                    <AppIcon name="cross" size={16} />
+                  </TouchableOpacity>
+                </View>
+              );
+            }}
+          />
+        )
+      }
+    </View >
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
-  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC', marginBottom: 12 },
   tabs: {
     flexDirection: 'row',
     backgroundColor: '#1E293B',
@@ -251,10 +281,49 @@ const styles = StyleSheet.create({
     padding: 3,
     marginBottom: 10,
   },
-  tab: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 8 },
-  tabActive: { backgroundColor: '#3B82F6' },
-  tabText: { color: '#94A3B8', fontSize: 12, fontWeight: '600' },
-  tabTextActive: { color: '#FFFFFF', fontWeight: 'bold' },
+  tab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 7 },
+  tabText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },
+  tabActiveAll: {
+    backgroundColor: '#334155',
+    borderWidth: 1,
+    borderColor: '#94A3B8',
+    shadowColor: '#94A3B8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  tabTextActiveAll: { color: '#F8FAFC', fontWeight: 'bold' },
+  tabActiveToday: {
+    backgroundColor: '#0284C725',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+  },
+  tabTextActiveToday: { color: '#38BDF8', fontWeight: 'bold' },
+  tabActiveSoon: {
+    backgroundColor: '#4F46E525',
+    borderWidth: 1,
+    borderColor: '#818CF8',
+    shadowColor: '#818CF8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.7,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  tabTextActiveSoon: { color: '#818CF8', fontWeight: 'bold' },
+  tabActiveLong: {
+    backgroundColor: '#9333EA25',
+    borderWidth: 1,
+    borderColor: '#C084FC',
+    shadowColor: '#C084FC',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.7,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  tabTextActiveLong: { color: '#C084FC', fontWeight: 'bold' },
+  tabActiveHousehold: { backgroundColor: '#7C2D1235', borderWidth: 1, borderColor: '#EA580C' },
+  tabTextActiveHousehold: { color: '#FB923C', fontWeight: 'bold' },
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
@@ -268,6 +337,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#3B82F6',
     borderRadius: 10,
     justifyContent: 'center',
@@ -280,7 +351,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#1E293B',
     borderRadius: 10,
-    paddingVertical: 5, // Маленький вертикальный паддинг
+    paddingVertical: 5,
     paddingHorizontal: 10,
     marginBottom: 6,
     borderWidth: 1,
@@ -305,14 +376,20 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   badge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
+    borderWidth: 1,
   },
-  badgeToday: { backgroundColor: '#1E3A8A' },
-  badgeSoon: { backgroundColor: '#78350F' },
-  badgeLong: { backgroundColor: '#581C87' },
-  badgeText: { color: '#E2E8F0', fontSize: 10, fontWeight: '600' },
+  badgeToday: { backgroundColor: '#0C4A6E25', borderColor: '#0284C7' },
+  badgeTextToday: { color: '#38BDF8', fontSize: 10, fontWeight: '700' },
+  badgeSoon: { backgroundColor: '#312E8125', borderColor: '#4F46E5' },
+  badgeTextSoon: { color: '#818CF8', fontSize: 10, fontWeight: '700' },
+  badgeLong: { backgroundColor: '#581C8725', borderColor: '#9333EA' },
+  badgeTextLong: { color: '#C084FC', fontSize: 10, fontWeight: '700' },
+  badgeHousehold: { backgroundColor: '#7C2D1225', borderColor: '#EA580C' },
+  badgeTextHousehold: { color: '#FB923C', fontSize: 10, fontWeight: '700' },
+  badgeText: { fontSize: 10, fontWeight: '600' },
   deleteIcon: { color: '#EF4444', fontSize: 15, paddingHorizontal: 6 },
   emptyBox: { alignItems: 'center', marginTop: 40 },
   emptyText: { color: '#64748B', fontSize: 13 },

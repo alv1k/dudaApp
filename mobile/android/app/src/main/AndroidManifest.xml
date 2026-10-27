@@ -54,11 +54,11 @@
           android:resource="@xml/widgetprovider_quickcapturewidget" />
       </receiver>
 
-      <!-- TodayTasksWidget Receiver -->
+      <!-- TodayTasksWidget Receiver (Compact 2x3) -->
       <receiver
         android:name=".widget.TodayTasksWidget"
         android:exported="false"
-        android:label="Дела на сегодня (Duda)">
+        android:label="Дела на сегодня (Duda, 2x3)">
         <intent-filter>
           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
           <action android:name="com.testrn.WIDGET_CLICK" />
@@ -66,6 +66,34 @@
         <meta-data
           android:name="android.appwidget.provider"
           android:resource="@xml/widgetprovider_todaytaskswidget" />
+      </receiver>
+
+      <!-- TodayTasksWidgetMedium Receiver (+1x+1: 3x4) -->
+      <receiver
+        android:name=".widget.TodayTasksWidgetMedium"
+        android:exported="false"
+        android:label="Дела на сегодня (Duda, 3x4)">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+          <action android:name="com.testrn.WIDGET_CLICK" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widgetprovider_todaytaskswidget_medium" />
+      </receiver>
+
+      <!-- TodayTasksWidgetLarge Receiver (+2x+2: 4x5) -->
+      <receiver
+        android:name=".widget.TodayTasksWidgetLarge"
+        android:exported="false"
+        android:label="Дела на сегодня (Duda, 4x5)">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+          <action android:name="com.testrn.WIDGET_CLICK" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widgetprovider_todaytaskswidget_large" />
       </receiver>
     </application>
 </manifest>

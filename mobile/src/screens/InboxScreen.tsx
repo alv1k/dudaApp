@@ -15,6 +15,10 @@ import {
 import Voice from '@react-native-voice/voice';
 import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
 import { subscribeToInboxEvents } from '../api/inboxSocket';
+import { LocalStorage } from '../api/storage';
+import { updateAppWidgets } from '../api/widgetSync';
+import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -34,15 +38,30 @@ export function InboxScreen() {
     const unsubscribeWs = subscribeToInboxEvents((event) => {
       if (event.type === 'INBOX_ITEM_CREATED' && event.data) {
         setItems((prev) => {
+          let updated: any[];
           if (prev.some((i) => i.id === event.data.id || (i.raw_text || '').trim() === (event.data.raw_text || '').trim())) {
-            return prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+            updated = prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+          } else {
+            updated = [event.data, ...prev];
           }
-          return [event.data, ...prev];
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
         });
       } else if (event.type === 'INBOX_ITEM_DELETED' && event.data) {
-        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+        setItems((prev) => {
+          const updated = prev.filter((i) => i.id !== event.data.id);
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
+        });
       } else if (event.type === 'INBOX_ITEM_CONVERTED' && event.data) {
-        setItems((prev) => prev.filter((i) => i.id !== event.data.id));
+        setItems((prev) => {
+          const updated = prev.filter((i) => i.id !== event.data.id);
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
+        });
       }
     });
 
@@ -240,10 +259,11 @@ export function InboxScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Шапка быстрого ввода */}
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>📥 Буфер / Входящие</Text>
+      <ScreenHeader
+        icon="inbox"
+        title="Буфер"
+        subtitle="Быстрый сбор мыслей и задач: надиктуйте голосом или напечатайте"
+        rightElement={
           <TouchableOpacity
             style={[styles.syncBadge, isOnline ? styles.syncOnline : styles.syncOffline]}
             onPress={handleSync}
@@ -253,15 +273,12 @@ export function InboxScreen() {
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <Text style={styles.syncBadgeText}>
-                {isOnline ? '🟢 Онлайн' : '🟡 Оффлайн-кэш (Синхр)'}
+                {isOnline ? '🟢 Онлайн' : '🟡 Оффлайн'}
               </Text>
             )}
           </TouchableOpacity>
-        </View>
-        <Text style={styles.headerSubtitle}>
-          Быстрый сбор мыслей и задач: надиктуйте голосом или напечатайте
-        </Text>
-      </View>
+        }
+      />
 
       {/* Поле ввода + кнопка микрофона */}
       <View style={styles.inputContainer}>
@@ -278,10 +295,14 @@ export function InboxScreen() {
           style={[styles.voiceBtn, isRecording && styles.voiceBtnActive]}
           onPress={toggleRecording}
         >
-          <Text style={styles.voiceBtnText}>{isRecording ? '🔴' : '🎙️'}</Text>
+          <AppIcon
+            name="microphone"
+            size={18}
+            color={isRecording ? '#EF4444' : '#FFFFFF'}
+          />
         </TouchableOpacity>
         <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
-          <Text style={styles.sendBtnText}>➔</Text>
+          <AppIcon name="send" size={16} />
         </TouchableOpacity>
       </View>
 
@@ -296,7 +317,7 @@ export function InboxScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны 🚀</Text>
+              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -305,20 +326,27 @@ export function InboxScreen() {
               onPress={() => setSelectedItem(item)}
             >
               <View style={styles.cardHeaderRow}>
-                <View style={{ gap: 5, width: '60%' }}>
-                  <Text style={styles.cardSource}>
-                    {item.source === 'voice' ? '🎙️ Голос' : '✏️ Текст'} •{' '}
-                    {(() => {
-                      const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
-                      return !isNaN(d.getTime())
-                        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        : '';
-                    })()}
-                  </Text>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                    <AppIcon
+                      name={item.source === 'voice' ? 'microphone' : 'pencil'}
+                      size={12}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text style={styles.cardSource}>
+                      {item.source === 'voice' ? 'Голос' : 'Текст'} •{' '}
+                      {(() => {
+                        const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
+                        return !isNaN(d.getTime())
+                          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                          : '';
+                      })()}
+                    </Text>
+                  </View>
                   <Text style={styles.cardText}>{item.raw_text}</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.cardMiddleRow}
+                  style={styles.triageBtn}
                   onPress={() => setSelectedItem(item)}
                 >
                   <Text style={styles.triageBtnText}>Распределить ➔</Text>
@@ -327,7 +355,7 @@ export function InboxScreen() {
                   style={styles.deleteCardBtn}
                   onPress={() => handleDelete(item.id)}
                 >
-                  <Text style={styles.deleteCardBtnText}>🗑️</Text>
+                  <AppIcon name="trash" size={16} />
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -344,53 +372,91 @@ export function InboxScreen() {
 
             <View style={styles.actionGrid}>
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#3B82F6' }]}
+                style={[styles.actionBtn, styles.btnToday]}
                 onPress={() => handleConvert('task', 'today')}
               >
-                <Text style={styles.actionBtnText}>📅 Дело на Сегодня</Text>
+                <AppIcon name="calendar" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#38BDF8' }]}>Дело на Сегодня</Text>
+                  <Text style={styles.actionBtnSubtitle}>Текущие задачи и срочные дела</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#6366F1' }]}
+                style={[styles.actionBtn, styles.btnSoon]}
                 onPress={() => handleConvert('task', 'soon')}
               >
-                <Text style={styles.actionBtnText}>⏳ В скором времени</Text>
+                <AppIcon name="hourglass" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#818CF8' }]}>В скором времени</Text>
+                  <Text style={styles.actionBtnSubtitle}>Ближайшие дни и недели</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#8B5CF6' }]}
+                style={[styles.actionBtn, styles.btnLong]}
                 onPress={() => handleConvert('task', '1_6_months')}
               >
-                <Text style={styles.actionBtnText}>🔭 Через 1–6 месяцев</Text>
+                <AppIcon name="telescope" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#C084FC' }]}>Через 1–6 месяцев</Text>
+                  <Text style={styles.actionBtnSubtitle}>Долгосрочные цели и планы</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#10B981' }]}
+                style={[styles.actionBtn, styles.btnHousehold]}
+                onPress={() => handleConvert('task', 'household')}
+              >
+                <AppIcon name="household" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#FB923C' }]}>Бытовое и Заметки</Text>
+                  <Text style={styles.actionBtnSubtitle}>Размеры (одеяла, окна), параметры дома</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.btnShopping]}
                 onPress={() => handleConvert('shopping')}
               >
-                <Text style={styles.actionBtnText}>🛒 В список покупок</Text>
+                <AppIcon name="cart" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#34D399' }]}>В список покупок</Text>
+                  <Text style={styles.actionBtnSubtitle}>Продукты и товары для дома</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#F59E0B' }]}
+                style={[styles.actionBtn, styles.btnPantry]}
                 onPress={() => handleConvert('pantry')}
               >
-                <Text style={styles.actionBtnText}>🥫 В кладовую (запас)</Text>
+                <AppIcon name="pantry" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#2DD4BF' }]}>В кладовую</Text>
+                  <Text style={styles.actionBtnSubtitle}>Учет домашних припасов</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#EC4899' }]}
+                style={[styles.actionBtn, styles.btnRecipe]}
                 onPress={() => handleConvert('recipe')}
               >
-                <Text style={styles.actionBtnText}>🍳 Идея рецепта</Text>
+                <AppIcon name="kitchen" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#FB7185' }]}>Идея рецепта</Text>
+                  <Text style={styles.actionBtnSubtitle}>Кулинарные идеи и блюда</Text>
+                </View>
               </TouchableOpacity>
 
               {/* Кнопка удаления прямо из модалки */}
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#EF4444', marginTop: 4 }]}
+                style={[styles.actionBtn, styles.btnDelete]}
                 onPress={() => handleDelete(selectedItem.id)}
               >
-                <Text style={styles.actionBtnText}>🗑️ Удалить из буфера</Text>
+                <AppIcon name="trash" size={20} style={{ marginRight: 10 }} />
+                <View style={styles.actionBtnContent}>
+                  <Text style={[styles.actionBtnTitle, { color: '#F87171' }]}>Удалить из буфера</Text>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -468,20 +534,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  cardSource: { fontSize: 10, color: '#64748B', marginBottom: 5 },
-  deleteCardBtn: { padding: 2 },
+  cardSource: { fontSize: 10, color: '#64748B' },
+  deleteCardBtn: { padding: 4, marginLeft: 6 },
   deleteCardBtnText: { fontSize: 13 },
-  cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17, marginBottom: 5 },
-  cardMiddleRow: {
-    flexDirection: 'row',
-    height: '100%',
-    alignItems: 'center',
-  },
+  cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17 },
   triageBtn: {
     backgroundColor: '#334155',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 5,
     borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   triageBtnText: { color: '#38BDF8', fontSize: 11, fontWeight: '600' },
   emptyBox: { alignItems: 'center', marginTop: 40 },
@@ -502,8 +566,26 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 4 },
   modalItemText: { fontSize: 13, color: '#94A3B8', marginBottom: 14, fontStyle: 'italic' },
   actionGrid: { gap: 6 },
-  actionBtn: { paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
-  actionBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  actionBtnIcon: { fontSize: 18, marginRight: 10 },
+  actionBtnContent: { flex: 1 },
+  actionBtnTitle: { fontSize: 13, fontWeight: 'bold' },
+  actionBtnSubtitle: { fontSize: 10, color: '#94A3B8', marginTop: 1 },
+  btnToday: { backgroundColor: '#0C4A6E25', borderColor: '#0284C7' },
+  btnSoon: { backgroundColor: '#312E8125', borderColor: '#4F46E5' },
+  btnLong: { backgroundColor: '#581C8725', borderColor: '#9333EA' },
+  btnHousehold: { backgroundColor: '#7C2D1225', borderColor: '#EA580C' },
+  btnShopping: { backgroundColor: '#064E3B25', borderColor: '#059669' },
+  btnPantry: { backgroundColor: '#134E4A25', borderColor: '#0D9488' },
+  btnRecipe: { backgroundColor: '#88133725', borderColor: '#E11D48' },
+  btnDelete: { backgroundColor: '#450A0A25', borderColor: '#DC2626', marginTop: 4 },
   cancelBtn: { marginTop: 10, paddingVertical: 8, alignItems: 'center' },
   cancelBtnText: { color: '#94A3B8', fontSize: 13 },
 });

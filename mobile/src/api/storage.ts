@@ -33,6 +33,7 @@ const INITIAL_TASKS = [
   { id: 3, title: 'Заплатить за коммунальные услуги', timeframe: 'today', is_completed: false, description: '' },
   { id: 4, title: 'Записаться к стоматологу', timeframe: 'soon', is_completed: false, description: '' },
   { id: 5, title: 'Пройти плановое ТО автомобиля', timeframe: '1_6_months', is_completed: false, description: '' },
+  { id: 6, title: 'Размер одеяла 136х200', timeframe: 'household', is_completed: false, description: '' },
 ];
 
 const INITIAL_SHOPPING = [
