@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { RecipesAPI, PantryAPI, ShoppingAPI } from '../api/client';
 import { AppIcon } from '../components/AppIcon';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 type RecipeCategory = 'all' | 'soup' | 'main' | 'drinks' | 'sauce' | 'dessert';
 type AvailabilityFilter = 'all' | 'can_cook' | 'almost_cook' | 'favorites';
@@ -306,10 +307,11 @@ export function KitchenScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-        <AppIcon name="kitchen" size={24} style={{ marginRight: 8 }} />
-        <Text style={styles.headerTitle}>Кухня: Рецепты & Кладовая</Text>
-      </View>
+      <ScreenHeader
+        icon="kitchen"
+        title="Кухня и Кладовая"
+        subtitle="Рецепты, учет запасов и AI Шеф-повар"
+      />
 
       {/* Переключатель вкладок: Рецепты / Кладовая */}
       <View style={styles.tabs}>
