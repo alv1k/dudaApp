@@ -33,10 +33,24 @@ export interface CombinedWidgetProps {
 }
 
 /**
+ * Форматирует строку для компактного отображения в виджете:
+ * 1. Берет только первую строчку (до перевода строки \n).
+ * 2. Если длина превышает maxChars, обрезает и добавляет '...'.
+ */
+function formatFirstLine(text: string | undefined | null, maxChars = 34): string {
+  if (!text) return '';
+  const firstLine = text.split(/\r?\n/)[0].trim();
+  if (firstLine.length > maxChars) {
+    return firstLine.slice(0, maxChars).trim() + '...';
+  }
+  return firstLine;
+}
+
+/**
  * Единый компактный виджет рабочего стола Android:
  * Отображает:
  * 1. Дела на сегодня (мелкий чёткий шрифт, интерактивные чекбоксы)
- * 2. Нераспределенные записи из буфера входящих
+ * 2. Буфер входящих
  * 3. Список покупок
  */
 export function TodayTasksWidget({
@@ -272,7 +286,9 @@ export function TodayTasksWidget({
                   style={{ flex: 1 }}
                 >
                   <TextWidget
-                    text={t.title}
+                    text={formatFirstLine(t.title, 34)}
+                    maxLines={1}
+                    truncate="END"
                     style={{
                       fontSize: 9,
                       color: t.is_completed ? '#64748B' : '#F1F5F9',
@@ -294,7 +310,7 @@ export function TodayTasksWidget({
               </FlexWidget>
             )}
 
-            {/* Секция: Нераспределенные */}
+            {/* Секция: Буфер */}
             <FlexWidget
               clickAction="OPEN_URI"
               clickActionData={{ uri: 'duda://inbox' }}
@@ -306,7 +322,7 @@ export function TodayTasksWidget({
               }}
             >
               <TextWidget
-                text={`📥 НЕРАСПРЕДЕЛЕННЫЕ (${uniqueUnallocated.length})`}
+                text={`📥 БУФЕР (${uniqueUnallocated.length})`}
                 style={{ fontSize: 9, fontWeight: 'bold', color: '#FBBF24' }}
               />
             </FlexWidget>
@@ -333,7 +349,9 @@ export function TodayTasksWidget({
                 />
                 <FlexWidget style={{ flex: 1 }}>
                   <TextWidget
-                    text={u.title}
+                    text={formatFirstLine(u.title, 32)}
+                    maxLines={1}
+                    truncate="END"
                     style={{
                       fontSize: 9,
                       color: '#FEF08A',
@@ -344,7 +362,7 @@ export function TodayTasksWidget({
             ))}
             {uniqueUnallocated.length === 0 && (
               <TextWidget
-                text="• Все мысли распределены"
+                text="• Буфер пуст"
                 style={{ fontSize: 8.5, color: '#64748B', marginBottom: 2 }}
               />
             )}
@@ -393,7 +411,9 @@ export function TodayTasksWidget({
                   style={{ flex: 1 }}
                 >
                   <TextWidget
-                    text={`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`}
+                    text={formatFirstLine(`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`, 34)}
+                    maxLines={1}
+                    truncate="END"
                     style={{
                       fontSize: 9,
                       color: '#F1F5F9',
@@ -467,7 +487,9 @@ export function TodayTasksWidget({
                     style={{ flex: 1 }}
                   >
                     <TextWidget
-                      text={t.title}
+                      text={formatFirstLine(t.title, 34)}
+                      maxLines={1}
+                      truncate="END"
                       style={{
                         fontSize: 9,
                         color: t.is_completed ? '#64748B' : '#E2E8F0',
@@ -480,7 +502,7 @@ export function TodayTasksWidget({
           </FlexWidget>
         )}
 
-        {/* РЕЖИМ 3: "НЕРАСПРЕДЕЛЕННЫЕ" */}
+        {/* РЕЖИМ 3: "БУФЕР" */}
         {activeTab === 'unallocated' && (
           <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
             <FlexWidget
@@ -489,7 +511,7 @@ export function TodayTasksWidget({
               style={{ marginBottom: 4 }}
             >
               <TextWidget
-                text={`📥 Нераспределенные (${uniqueUnallocated.length})`}
+                text={`📥 Буфер (${uniqueUnallocated.length})`}
                 style={{ fontSize: 9.5, fontWeight: 'bold', color: '#FBBF24' }}
               />
             </FlexWidget>
@@ -501,7 +523,7 @@ export function TodayTasksWidget({
                 style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
               >
                 <TextWidget
-                  text="✨ Все записи распределены!"
+                  text="✨ Буфер пуст!"
                   style={{ fontSize: 9, color: '#64748B' }}
                 />
               </FlexWidget>
@@ -528,7 +550,9 @@ export function TodayTasksWidget({
                   />
                   <FlexWidget style={{ flex: 1 }}>
                     <TextWidget
-                      text={u.title}
+                      text={formatFirstLine(u.title, 32)}
+                      maxLines={1}
+                      truncate="END"
                       style={{ fontSize: 9, color: '#FEF08A' }}
                     />
                   </FlexWidget>
@@ -591,7 +615,9 @@ export function TodayTasksWidget({
                     style={{ flex: 1 }}
                   >
                     <TextWidget
-                      text={`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`}
+                      text={formatFirstLine(`${item.name || ''}${item.quantity ? ` (${item.quantity}${item.unit ? ' ' + item.unit : ''})` : ''}`, 34)}
+                      maxLines={1}
+                      truncate="END"
                       style={{ fontSize: 9, color: '#E2E8F0' }}
                     />
                   </FlexWidget>
