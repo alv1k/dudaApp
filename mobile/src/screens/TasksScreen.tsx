@@ -16,7 +16,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
-  const [activeTab, setActiveTab] = useState<TabType>('all');
+  const [activeTab, setActiveTab] = useState<TabType>('today');
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31,11 +31,23 @@ export function TasksScreen() {
       setLoading(true);
       const data = await TasksAPI.getAll(activeTab);
 
-      // Сортировка: сначала активные (незавершенные), затем новые
+      // Сортировка: сначала активные (Сегодня -> Скоро -> В долгую), затем завершенные
+      const timeframeOrder: Record<string, number> = {
+        today: 1,
+        soon: 2,
+        '1_6_months': 3,
+      };
+
       const sorted = [...(data || [])].sort((a: any, b: any) => {
         const aComp = a.is_completed ? 1 : 0;
         const bComp = b.is_completed ? 1 : 0;
         if (aComp !== bComp) return aComp - bComp;
+
+        // Приоритет: сначала Сегодня, затем Скоро, затем В долгую
+        const aTime = timeframeOrder[a.timeframe] || 99;
+        const bTime = timeframeOrder[b.timeframe] || 99;
+        if (aTime !== bTime) return aTime - bTime;
+
         return (b.id || 0) - (a.id || 0);
       });
 
@@ -142,7 +154,7 @@ export function TasksScreen() {
         subtitle="Текущие дела, ближайшие планы и задачи на будущее"
       />
 
-      {/* Вкладки: Все / Сегодня / Скоро / В долгую */}
+      {/* Вкладки: Все / Скоро / В долгую / Сегодня */}
       <View style={styles.tabs}>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
@@ -271,13 +283,44 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 7 },
   tabText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },
-  tabActiveAll: { backgroundColor: '#334155', borderWidth: 1, borderColor: '#64748B' },
+  tabActiveAll: {
+    backgroundColor: '#334155',
+    borderWidth: 1,
+    borderColor: '#94A3B8',
+    shadowColor: '#94A3B8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    elevation: 3,
+  },
   tabTextActiveAll: { color: '#F8FAFC', fontWeight: 'bold' },
-  tabActiveToday: { backgroundColor: '#0C4A6E35', borderWidth: 1, borderColor: '#0284C7' },
+  tabActiveToday: {
+    backgroundColor: '#0284C725',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+  },
   tabTextActiveToday: { color: '#38BDF8', fontWeight: 'bold' },
-  tabActiveSoon: { backgroundColor: '#312E8135', borderWidth: 1, borderColor: '#4F46E5' },
+  tabActiveSoon: {
+    backgroundColor: '#4F46E525',
+    borderWidth: 1,
+    borderColor: '#818CF8',
+    shadowColor: '#818CF8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.7,
+    shadowRadius: 6,
+    elevation: 4,
+  },
   tabTextActiveSoon: { color: '#818CF8', fontWeight: 'bold' },
-  tabActiveLong: { backgroundColor: '#581C8735', borderWidth: 1, borderColor: '#9333EA' },
+  tabActiveLong: {
+    backgroundColor: '#9333EA25',
+    borderWidth: 1,
+    borderColor: '#C084FC',
+    shadowColor: '#C084FC',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.7,
+    shadowRadius: 6,
+    elevation: 4,
+  },
   tabTextActiveLong: { color: '#C084FC', fontWeight: 'bold' },
   tabActiveHousehold: { backgroundColor: '#7C2D1235', borderWidth: 1, borderColor: '#EA580C' },
   tabTextActiveHousehold: { color: '#FB923C', fontWeight: 'bold' },
