@@ -19,6 +19,7 @@ import { LocalStorage } from '../api/storage';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { copyWithToast } from '../utils/clipboard';
 
 export function InboxScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -37,13 +38,19 @@ export function InboxScreen() {
     // Слушатель WebSocket событий буфера (In-Memory Queue)
     const unsubscribeWs = subscribeToInboxEvents((event) => {
       if (event.type === 'INBOX_ITEM_CREATED' && event.data) {
+        const serverItem = { ...event.data, is_offline: false };
         setItems((prev) => {
           let updated: any[];
-          if (prev.some((i) => i.id === event.data.id || (i.raw_text || '').trim() === (event.data.raw_text || '').trim())) {
-            updated = prev.map((i) => ((i.raw_text || '').trim() === (event.data.raw_text || '').trim() ? event.data : i));
+          if (prev.some((i) => i.id === serverItem.id || (i.raw_text || '').trim() === (serverItem.raw_text || '').trim())) {
+            updated = prev.map((i) => ((i.raw_text || '').trim() === (serverItem.raw_text || '').trim() ? serverItem : i));
           } else {
-            updated = [event.data, ...prev];
+            updated = [serverItem, ...prev];
           }
+          updated.sort((a: any, b: any) => {
+            const timeA = a.created_at ? new Date(a.created_at).getTime() : (typeof a.id === 'number' ? a.id : 0);
+            const timeB = b.created_at ? new Date(b.created_at).getTime() : (typeof b.id === 'number' ? b.id : 0);
+            return timeB - timeA;
+          });
           LocalStorage.setInbox(updated);
           updateAppWidgets();
           return updated;
@@ -95,8 +102,12 @@ export function InboxScreen() {
     try {
       setLoading(true);
       const data = await InboxAPI.getAll(true);
-      setItems(data);
-      console.log(data, 'data here')
+      const sorted = [...(data || [])].sort((a: any, b: any) => {
+        const timeA = a.created_at ? new Date(a.created_at).getTime() : (typeof a.id === 'number' ? a.id : 0);
+        const timeB = b.created_at ? new Date(b.created_at).getTime() : (typeof b.id === 'number' ? b.id : 0);
+        return timeB - timeA;
+      });
+      setItems(sorted);
     } catch (e) {
       console.warn('Error loading inbox:', e);
     } finally {
@@ -146,19 +157,23 @@ export function InboxScreen() {
         isSavingVoiceRef.current = false;
         return;
       }
-      // Оптимистичное добавление голосовой заметки
+      // Оптимистичное добавление голосовой заметки (одна галочка - оффлайн)
       const tempItem = {
         id: Date.now(),
         raw_text: phrase,
         source: 'voice',
         status: 'pending',
         is_processed: false,
+        is_offline: true,
         created_at: new Date().toISOString(),
       };
       setItems((prev) => [tempItem, ...prev]);
 
       try {
-        await InboxAPI.add(phrase, 'voice');
+        const res = await InboxAPI.add(phrase, 'voice');
+        if (res && res.id) {
+          setItems((prev) => prev.map((i) => (i.id === tempItem.id ? { ...res, is_offline: false } : i)));
+        }
         await loadInbox();
       } catch (err) {
         console.warn('Error saving voice note:', err);
@@ -207,19 +222,23 @@ export function InboxScreen() {
     isAddingTextRef.current = true;
     setInputText('');
 
-    // Оптимистичное добавление (0 мс)
+    // Оптимистичное добавление (0 мс, одна галочка - оффлайн)
     const tempItem = {
       id: Date.now(),
       raw_text: text,
       source: 'text',
       status: 'pending',
       is_processed: false,
+      is_offline: true,
       created_at: new Date().toISOString(),
     };
     setItems((prev) => [tempItem, ...prev]);
 
     try {
-      await InboxAPI.add(text, 'text');
+      const res = await InboxAPI.add(text, 'text');
+      if (res && res.id) {
+        setItems((prev) => prev.map((i) => (i.id === tempItem.id ? { ...res, is_offline: false } : i)));
+      }
       await loadInbox();
     } catch (e) {
       console.warn('Add text error:', e);
@@ -285,11 +304,13 @@ export function InboxScreen() {
         <TextInput
           ref={inputRef}
           style={styles.textInput}
-          placeholder="Напишите задачу, продукт или мысль..."
+          placeholder="Напишите задачу или мысль..."
           placeholderTextColor="#94A3B8"
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={handleManualAdd}
+          multiline={false}
+          numberOfLines={1}
         />
         <TouchableOpacity
           style={[styles.voiceBtn, isRecording && styles.voiceBtnActive]}
@@ -324,6 +345,8 @@ export function InboxScreen() {
             <TouchableOpacity
               style={styles.card}
               onPress={() => setSelectedItem(item)}
+              onLongPress={() => copyWithToast(item.raw_text, 'Буфер')}
+              activeOpacity={0.7}
             >
               <View style={styles.cardHeaderRow}>
                 <View style={{ flex: 1, marginRight: 8 }}>
@@ -331,6 +354,7 @@ export function InboxScreen() {
                     <AppIcon
                       name={item.source === 'voice' ? 'microphone' : 'pencil'}
                       size={12}
+                      color="#64748B"
                       style={{ marginRight: 4 }}
                     />
                     <Text style={styles.cardSource}>
@@ -342,6 +366,20 @@ export function InboxScreen() {
                           : '';
                       })()}
                     </Text>
+
+                    {/* Статус синхронизации: одна галочка - оффлайн, две - в базе */}
+                    {(() => {
+                      const isOffline = item.is_offline ?? (typeof item.id === 'number' && item.id > 1000000000000);
+                      return (
+                        <View style={styles.syncBadgeContainer}>
+                          <AppIcon
+                            name={isOffline ? 'checkSingle' : 'checkDouble'}
+                            size={11}
+                            color={isOffline ? '#94a3b870' : '#65d18970'}
+                          />
+                        </View>
+                      );
+                    })()}
                   </View>
                   <Text style={styles.cardText}>{item.raw_text}</Text>
                 </View>
@@ -495,10 +533,12 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
+    height: 38,
     color: '#FFFFFF',
     fontSize: 13,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 0,
+    includeFontPadding: false,
   },
   voiceBtn: {
     width: 38,
@@ -535,6 +575,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardSource: { fontSize: 10, color: '#64748B' },
+  syncBadgeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 6,
+    backgroundColor: '#35363a96',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  syncStatusText: {
+    fontSize: 9,
+    fontWeight: '600',
+    marginLeft: 3,
+  },
+  syncStatusOffline: {
+    color: '#94A3B8',
+  },
+  syncStatusOnline: {
+    color: '#38BDF8',
+  },
   deleteCardBtn: { padding: 4, marginLeft: 6 },
   deleteCardBtnText: { fontSize: 13 },
   cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17 },

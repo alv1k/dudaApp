@@ -13,16 +13,30 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 def get_tasks(
     timeframe: Optional[str] = None,  # "today", "soon", "1_6_months"
     completed: Optional[bool] = None,
+    include_done: bool = False,
+    include_removed: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     query = db.query(Task).filter(Task.user_id == current_user.id)
 
+    # Исключаем удаленные по умолчанию (removed == 1 не показывать)
+    if not include_removed:
+        query = query.filter((Task.removed == False) | (Task.removed.is_(None)))
+
+    # Исключаем выполненные по умолчанию (done == 1 не показывать, хотя можно посмотреть)
+    if completed is not None:
+        query = query.filter((Task.done == completed) | (Task.is_completed == completed))
+    elif not include_done:
+        query = query.filter(
+            ((Task.done == False) | (Task.done.is_(None))) &
+            ((Task.is_completed == False) | (Task.is_completed.is_(None)))
+        )
+
     if timeframe:
         query = query.filter(Task.timeframe == timeframe)
-    if completed is not None:
-        query = query.filter(Task.is_completed == completed)
-    tasks = query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
+
+    tasks = query.order_by(Task.done.asc(), Task.is_completed.asc(), Task.created_at.desc()).all()
 
     # Исключение дублирующихся записей
     seen_ids = set()
@@ -45,17 +59,25 @@ def create_task(
     db: Session = Depends(get_db)
 ):
     clean_title = payload.title.strip()
-    # Защита от дублирования: если такое же незавершенное дело уже существует у пользователя
+    # Защита от дублирования: если такое же незавершенное и неудаленное дело уже существует у пользователя
     existing = db.query(Task).filter(
         Task.user_id == current_user.id,
         Task.title == clean_title,
-        Task.is_completed == False,
+        (Task.removed == False) | (Task.removed.is_(None)),
+        (Task.done == False) | (Task.done.is_(None)),
+        (Task.is_completed == False) | (Task.is_completed.is_(None)),
     ).first()
     if existing:
         return existing
 
     data = payload.model_dump()
     data["user_id"] = current_user.id
+
+    is_done = data.get("done") if data.get("done") is not None else data.get("is_completed", False)
+    data["done"] = is_done
+    data["is_completed"] = is_done
+    data["removed"] = data.get("removed", False)
+
     task = Task(**data)
     db.add(task)
     db.commit()
@@ -74,6 +96,11 @@ def update_task(
         raise HTTPException(status_code=404, detail="Задача не найдена")
 
     data = payload.model_dump(exclude_unset=True)
+    if "done" in data and "is_completed" not in data:
+        data["is_completed"] = data["done"]
+    elif "is_completed" in data and "done" not in data:
+        data["done"] = data["is_completed"]
+
     for key, value in data.items():
         setattr(task, key, value)
 
@@ -91,7 +118,11 @@ def toggle_task(
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
 
-    task.is_completed = not task.is_completed
+    current_status = bool(task.done or task.is_completed)
+    new_status = not current_status
+    task.done = new_status
+    task.is_completed = new_status
+
     db.commit()
     db.refresh(task)
     return task
@@ -105,6 +136,7 @@ def delete_task(
     task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
-    db.delete(task)
+
+    task.removed = True
     db.commit()
-    return {"status": "deleted"}
+    return {"status": "deleted", "id": task_id, "removed": True, "done": task.done}

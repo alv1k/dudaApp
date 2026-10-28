@@ -29,7 +29,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [syncLocalData, setSyncLocalData] = useState(true);
+  const [syncLocalData, setSyncLocalData] = useState(false);
   const passwordRef = React.useRef<TextInput>(null);
   const confirmPasswordRef = React.useRef<TextInput>(null);
 
@@ -436,6 +436,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                     onPress={() => {
                       setMode('login');
                       setErrorMsg('');
+                      setSyncLocalData(false);
                     }}
                   >
                     <Text style={[styles.tabText, mode === 'login' && styles.tabTextActive]}>
@@ -448,6 +449,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                     onPress={() => {
                       setMode('register');
                       setErrorMsg('');
+                      setSyncLocalData(true);
                     }}
                   >
                     <Text style={[styles.tabText, mode === 'register' && styles.tabTextActive]}>
@@ -459,7 +461,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   <Text style={styles.inputLabel}>Имя пользователя (Логин)</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Придумайте логин"
+                    placeholder={mode === 'login' ? "Введите ваш логин" : "Придумайте логин"}
                     placeholderTextColor="#64748B"
                     value={username}
                     onChangeText={setUsername}
@@ -467,6 +469,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                     autoCorrect={false}
                     returnKeyType="next"
                     onSubmitEditing={() => passwordRef.current?.focus()}
+                    multiline={false}
+                    numberOfLines={1}
                   />
                 </View>
 
@@ -496,6 +500,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                         handleLogin();
                       }
                     }}
+                    multiline={false}
+                    numberOfLines={1}
                   />
                 </View>
 
@@ -513,6 +519,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                       autoCapitalize="none"
                       returnKeyType="done"
                       onSubmitEditing={handleRegister}
+                      multiline={false}
+                      numberOfLines={1}
                     />
                   </View>
                 )}
@@ -672,14 +680,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
+    height: 46,
     backgroundColor: '#1E293B',
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#334155',
     color: '#FFFFFF',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 0,
     fontSize: 15,
+    includeFontPadding: false,
   },
   checkboxRow: {
     flexDirection: 'row',
