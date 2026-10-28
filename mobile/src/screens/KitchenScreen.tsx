@@ -744,10 +744,12 @@ export function KitchenScreen() {
 
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Название (например, Рис басмати)"
+                  placeholder="Название продукта..."
                   placeholderTextColor="#94A3B8"
                   value={newPantryName}
                   onChangeText={setNewPantryName}
+                  multiline={false}
+                  numberOfLines={1}
                 />
 
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
@@ -758,6 +760,8 @@ export function KitchenScreen() {
                     keyboardType="numeric"
                     value={newPantryQty}
                     onChangeText={setNewPantryQty}
+                    multiline={false}
+                    numberOfLines={1}
                   />
                   <View style={styles.unitSelector}>
                     {(['кг', 'мл', 'шт'] as const).map((u) => (
@@ -1179,15 +1183,17 @@ const styles = StyleSheet.create({
   },
   modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 12 },
   modalInput: {
+    height: 40,
     backgroundColor: '#0F172A',
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 0,
     color: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#334155',
     marginBottom: 8,
     fontSize: 13,
+    includeFontPadding: false,
   },
   modalBtn: {
     paddingVertical: 10,

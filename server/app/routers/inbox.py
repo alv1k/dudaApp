@@ -150,6 +150,8 @@ async def convert_inbox_item(
             title=target_title,
             timeframe=payload.timeframe or "today",
             is_completed=False,
+            done=False,
+            removed=False,
         )
         db.add(new_task)
     elif payload.target_type == "pantry":
