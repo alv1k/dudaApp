@@ -110,13 +110,19 @@ def sync_guest_data(
             Task.is_completed == (task.is_completed or False)
         ).first()
         if not existing:
+            is_done = getattr(task, "done", None)
+            if is_done is None:
+                is_done = task.is_completed or False
+            is_removed = getattr(task, "removed", None) or False
             new_task = Task(
                 user_id=current_user.id,
                 title=clean_title,
                 description=task.description,
                 timeframe=task.timeframe or "today",
                 due_date=task.due_date,
-                is_completed=task.is_completed or False,
+                is_completed=is_done,
+                done=is_done,
+                removed=is_removed,
                 category=task.category
             )
             db.add(new_task)

@@ -53,6 +53,8 @@ class Task(Base):
     timeframe = Column(String, default="today")  # "today", "soon", "1_6_months"
     due_date = Column(DateTime, nullable=True)
     is_completed = Column(Boolean, default=False)
+    done = Column(Boolean, default=False, index=True)
+    removed = Column(Boolean, default=False, index=True)
     category = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

@@ -12,6 +12,7 @@ import { ShoppingAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { copyWithToast } from '../utils/clipboard';
 
 export function ShoppingScreen() {
   const [items, setItems] = useState<any[]>([]);
@@ -104,11 +105,13 @@ export function ShoppingScreen() {
         <TextInput
           ref={inputRef}
           style={styles.input}
-          placeholder="Что нужно купить (например, молоко, сахар)..."
+          placeholder="Что нужно купить..."
           placeholderTextColor="#94A3B8"
           value={name}
           onChangeText={setName}
           onSubmitEditing={handleAdd}
+          multiline={false}
+          numberOfLines={1}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
           <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
@@ -133,6 +136,7 @@ export function ShoppingScreen() {
             <TouchableOpacity
               style={[styles.card, item.is_bought && styles.cardBought]}
               onPress={() => handleToggle(item.id)}
+              onLongPress={() => copyWithToast(item.name, 'Покупка')}
             >
               <AppIcon
                 name={item.is_bought ? 'shoppingChecked' : 'shoppingUnchecked'}
@@ -175,23 +179,25 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
+    height: 40,
     backgroundColor: '#1E293B',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 0,
     color: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#334155',
     fontSize: 13,
+    includeFontPadding: false,
   },
   addBtn: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#10B981',
     borderRadius: 10,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
   },
   addBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
   card: {

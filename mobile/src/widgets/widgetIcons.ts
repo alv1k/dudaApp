@@ -257,6 +257,17 @@ export const WidgetIcons = {
     <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" fill="#881337" fill-opacity="0.3" stroke="#FB7185" />
     <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" fill="#FB7185" stroke="#FDA4AF" />
   </svg>`,
+
+  // Одна галочка: сохранено оффлайн (в памяти телефона)
+  checkSingle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>`,
+
+  // Две галочки: сохранено в базу данных на сервере
+  checkDouble: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 6L7 17l-5-5" />
+    <path d="M22 10l-7.5 7.5-2-2" />
+  </svg>`,
 };
 
 export type IconName = keyof typeof WidgetIcons;
