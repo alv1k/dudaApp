@@ -33,6 +33,8 @@ class TaskBase(BaseModel):
     timeframe: Optional[str] = "today"  # "today", "soon", "1_6_months"
     due_date: Optional[datetime] = None
     is_completed: Optional[bool] = False
+    done: Optional[bool] = False
+    removed: Optional[bool] = False
     category: Optional[str] = None
 
 class TaskCreate(TaskBase):
@@ -44,6 +46,8 @@ class TaskUpdate(BaseModel):
     timeframe: Optional[str] = None
     due_date: Optional[datetime] = None
     is_completed: Optional[bool] = None
+    done: Optional[bool] = None
+    removed: Optional[bool] = None
     category: Optional[str] = None
 
 class TaskResponse(TaskBase):

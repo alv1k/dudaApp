@@ -12,11 +12,12 @@ import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { copyWithToast } from '../utils/clipboard';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
-  const [activeTab, setActiveTab] = useState<TabType>('today');
+  const [activeTab, setActiveTab] = useState<TabType>('all');
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,8 +30,10 @@ export function TasksScreen() {
   const loadTasks = async () => {
     try {
       setLoading(true);
-      const data = await TasksAPI.getAll(activeTab);
-
+      const rawData = await TasksAPI.getAll(activeTab);
+      const data = activeTab === 'all'
+        ? rawData.filter((t: any) => t.timeframe !== 'household')
+        : rawData;
       // Сортировка: сначала активные (Сегодня -> Скоро -> В долгую), затем завершенные
       const timeframeOrder: Record<string, number> = {
         today: 1,
@@ -57,8 +60,6 @@ export function TasksScreen() {
 
       const unique = sorted.filter((item: any) => {
         if (!item) return false;
-        // Бытовые заметки вынесены на отдельный экран «Быт»
-        if (activeTab === 'all' && item.timeframe === 'household') return false;
 
         if (item.id !== undefined && item.id !== null) {
           if (seenIds.has(item.id)) return false;
@@ -139,8 +140,6 @@ export function TasksScreen() {
         return { label: 'Скоро', style: styles.badgeSoon, textStyle: styles.badgeTextSoon };
       case '1_6_months':
         return { label: 'В долгую', style: styles.badgeLong, textStyle: styles.badgeTextLong };
-      case 'household':
-        return { label: 'Бытовое', style: styles.badgeHousehold, textStyle: styles.badgeTextHousehold };
       default:
         return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
     }
@@ -200,15 +199,17 @@ export function TasksScreen() {
           style={styles.input}
           placeholder={
             activeTab === 'soon'
-              ? 'Дело на ближайшие дни (скоро)...'
+              ? 'Дело на ближайшие дни...'
               : activeTab === '1_6_months'
-                ? 'Долгосрочная цель (в долгую)...'
+                ? 'Долгосрочная цель...'
                 : 'Новое дело на сегодня...'
           }
           placeholderTextColor="#94A3B8"
           value={newTitle}
           onChangeText={setNewTitle}
           onSubmitEditing={handleAddTask}
+          multiline={false}
+          numberOfLines={1}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAddTask}>
           <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
@@ -245,7 +246,11 @@ export function TasksScreen() {
                     />
                   </TouchableOpacity>
 
-                  <View style={styles.taskContent}>
+                  <TouchableOpacity
+                    style={styles.taskContent}
+                    activeOpacity={0.7}
+                    onLongPress={() => copyWithToast(item.title, 'Задача')}
+                  >
                     <Text
                       style={[
                         styles.taskTitle,
@@ -257,7 +262,7 @@ export function TasksScreen() {
                     <View style={[styles.badge, badge.style]}>
                       <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
                     </View>
-                  </View>
+                  </TouchableOpacity>
 
                   <TouchableOpacity onPress={() => handleDelete(item.id)}>
                     <AppIcon name="cross" size={16} />
@@ -322,28 +327,28 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   tabTextActiveLong: { color: '#C084FC', fontWeight: 'bold' },
-  tabActiveHousehold: { backgroundColor: '#7C2D1235', borderWidth: 1, borderColor: '#EA580C' },
-  tabTextActiveHousehold: { color: '#FB923C', fontWeight: 'bold' },
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
+    height: 40,
     backgroundColor: '#1E293B',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 0,
     color: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#334155',
     fontSize: 13,
+    includeFontPadding: false,
   },
   addBtn: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#3B82F6',
     borderRadius: 10,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
   },
   addBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
   taskCard: {
@@ -387,8 +392,6 @@ const styles = StyleSheet.create({
   badgeTextSoon: { color: '#818CF8', fontSize: 10, fontWeight: '700' },
   badgeLong: { backgroundColor: '#581C8725', borderColor: '#9333EA' },
   badgeTextLong: { color: '#C084FC', fontSize: 10, fontWeight: '700' },
-  badgeHousehold: { backgroundColor: '#7C2D1225', borderColor: '#EA580C' },
-  badgeTextHousehold: { color: '#FB923C', fontSize: 10, fontWeight: '700' },
   badgeText: { fontSize: 10, fontWeight: '600' },
   deleteIcon: { color: '#EF4444', fontSize: 15, paddingHorizontal: 6 },
   emptyBox: { alignItems: 'center', marginTop: 40 },
