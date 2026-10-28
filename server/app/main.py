@@ -24,6 +24,15 @@ try:
             if "user_id" not in columns:
                 conn.execute(text("ALTER TABLE recipes ADD COLUMN user_id INTEGER REFERENCES users(id)"))
 
+        # Миграция колонок в tasks
+        if "tasks" in tables:
+            columns = [c["name"] for c in inspector.get_columns("tasks")]
+            if "removed" not in columns:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN removed BOOLEAN DEFAULT 0"))
+            if "done" not in columns:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN done BOOLEAN DEFAULT 0"))
+                conn.execute(text("UPDATE tasks SET done = is_completed WHERE is_completed IS NOT NULL"))
+
         # Миграция user_id для других таблиц
         for tbl in ["inbox_items", "tasks", "pantry_items", "shopping_items"]:
             if tbl in tables:

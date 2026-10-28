@@ -156,20 +156,53 @@ export const InboxAPI = {
     try {
       const data = await request(`/inbox?only_pending=${onlyPending}`);
       const safeData = Array.isArray(data) ? data : [];
-      // Сохраняем локальные несинхронизированные заметки, чтобы они не затирались ответом сервера
+      // Сохраняем локальные несинхронизированные заметки, исключая уже обработанные/удаленные
       const localItems = await LocalStorage.getInbox(false);
       const offlinePending = (localItems || []).filter(
         (i: any) =>
           typeof i.id === 'number' &&
           i.id > 1000000000000 &&
+          !i.is_processed &&
+          i.status !== 'converted' &&
+          i.status !== 'deleted' &&
           !safeData.some((d: any) => (d.raw_text || '').trim() === (i.raw_text || '').trim())
       );
-      const combined = [...offlinePending, ...safeData];
+
+      const markedOffline = offlinePending.map((i: any) => ({ ...i, is_offline: true }));
+      const markedServer = safeData.map((i: any) => ({ ...i, is_offline: false }));
+
+      // Дедупликация по ID и тексту
+      const seenIds = new Set<any>();
+      const seenTexts = new Set<string>();
+      const combined = [...markedOffline, ...markedServer].filter((item: any) => {
+        if (!item) return false;
+        if (onlyPending && (item.is_processed || item.status === 'converted' || item.status === 'deleted')) {
+          return false;
+        }
+        if (item.id && seenIds.has(item.id)) return false;
+        seenIds.add(item.id);
+        const textKey = (item.raw_text || '').trim().toLowerCase();
+        if (textKey && seenTexts.has(textKey)) return false;
+        if (textKey) seenTexts.add(textKey);
+        return true;
+      });
+
+      // Корректная сортировка по дате (свежие всегда сверху)
+      combined.sort((a: any, b: any) => {
+        const timeA = a.created_at ? new Date(a.created_at).getTime() : (typeof a.id === 'number' ? a.id : 0);
+        const timeB = b.created_at ? new Date(b.created_at).getTime() : (typeof b.id === 'number' ? b.id : 0);
+        return timeB - timeA;
+      });
+
       await LocalStorage.setInbox(combined);
       updateAppWidgets();
       return combined;
     } catch {
-      return await LocalStorage.getInbox(onlyPending);
+      const cached = await LocalStorage.getInbox(onlyPending);
+      return (cached || []).map((i: any) => ({
+        ...i,
+        is_offline: (typeof i.id === 'number' && i.id > 1000000000000) || i.is_offline === true,
+      }));
     }
   },
 
@@ -181,6 +214,7 @@ export const InboxAPI = {
       source,
       status: 'pending',
       is_processed: false,
+      is_offline: true,
       created_at: new Date().toISOString(),
     };
     await LocalStorage.setInbox([newItem, ...localItems]);
@@ -191,15 +225,15 @@ export const InboxAPI = {
         method: 'POST',
         body: JSON.stringify({ raw_text, source }),
       });
-      // Обновляем id временной локальной записи на серверный реальный id
+      // Обновляем id временной локальной записи на серверный реальный id и снимаем оффлайн-флаг
       if (res && res.id) {
         const updatedLocal = await LocalStorage.getInbox(false);
         const mapped = updatedLocal.map((item: any) =>
-          item.id === newItem.id ? res : item
+          item.id === newItem.id ? { ...res, is_offline: false } : item
         );
         await LocalStorage.setInbox(mapped);
       }
-      return res;
+      return res ? { ...res, is_offline: false } : newItem;
     } catch {
       await LocalStorage.enqueueAction({
         type: 'INBOX_ADD',
