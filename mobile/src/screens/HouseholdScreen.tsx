@@ -13,6 +13,7 @@ import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { IconName } from '../widgets/widgetIcons';
+import { copyWithToast } from '../utils/clipboard';
 
 type HouseholdFilter = 'all' | 'sizes' | 'hardware' | 'info';
 
@@ -141,6 +142,8 @@ export function HouseholdScreen() {
             placeholderTextColor="#94A3B8"
             value={searchQuery}
             onChangeText={setSearchQuery}
+            multiline={false}
+            numberOfLines={1}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -197,11 +200,13 @@ export function HouseholdScreen() {
         <TextInput
           ref={inputRef}
           style={styles.input}
-          placeholder="Например: одеяло 136х200, фильтр B15..."
+          placeholder="Например: одеяло 136х200..."
           placeholderTextColor="#94A3B8"
           value={newTitle}
           onChangeText={setNewTitle}
           onSubmitEditing={handleAdd}
+          multiline={false}
+          numberOfLines={1}
         />
         <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
           <AppIcon name="plus" size={13} style={{ marginRight: 4 }} />
@@ -228,7 +233,11 @@ export function HouseholdScreen() {
           renderItem={({ item }) => {
             const tag = getItemTag(item.title);
             return (
-              <View style={styles.card}>
+              <TouchableOpacity
+                style={styles.card}
+                activeOpacity={0.7}
+                onLongPress={() => copyWithToast(item.title, 'Заметка')}
+              >
                 <View style={styles.tagBadge}>
                   <AppIcon name={tag.iconName} size={12} style={{ marginRight: 4 }} />
                   <Text style={styles.tagText}>{tag.label}</Text>
@@ -244,7 +253,7 @@ export function HouseholdScreen() {
                 >
                   <AppIcon name="cross" size={15} />
                 </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             );
           }}
         />
@@ -256,6 +265,7 @@ export function HouseholdScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
   searchRow: {
+    height: 38,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#1E293B',
@@ -266,7 +276,7 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   searchIcon: { fontSize: 13, marginRight: 6 },
-  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 13, paddingVertical: 6 },
+  searchInput: { flex: 1, height: 38, color: '#FFFFFF', fontSize: 13, paddingVertical: 0, includeFontPadding: false },
   clearSearch: { color: '#94A3B8', fontSize: 14, paddingHorizontal: 4 },
   filterRow: {
     flexDirection: 'row',
@@ -299,23 +309,25 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   input: {
     flex: 1,
+    height: 40,
     backgroundColor: '#1E293B',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 0,
     color: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#334155',
     fontSize: 13,
+    includeFontPadding: false,
   },
   addBtn: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EA580C',
     borderRadius: 10,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
   },
   addBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
   card: {
