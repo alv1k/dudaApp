@@ -2,9 +2,10 @@
 import { LocalStorage, NotificationSettings } from './storage';
 import { updateAppWidgets } from './widgetSync';
 
-// Базовые адреса: 10.0.2.2 для эмулятора Android, 127.0.0.1 при adb reverse, или локальный IP
+// Базовые адреса: защищенный HTTPS домен, локальные эмуляторы и fallback IP
 const CANDIDATE_URLS = [
-  'http://91.132.161.112:8020/api', // Боевой сервер на VPS
+  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL
+  'http://91.132.161.112:8020/api',           // Прямой IP VPS (fallback)
   ...(__DEV__ ? [
     'http://10.0.2.2:8000/api',        // Android эмулятор
     'http://127.0.0.1:8000/api',       // Локальный через adb reverse

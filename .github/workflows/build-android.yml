@@ -138,8 +138,12 @@ jobs:
       - name: Send Telegram Notification
         if: always() && steps.build-apk.outcome == 'success'
         run: |
-          TOKEN="${TELEGRAM_BOT_TOKEN:-8380828296:AAGt3yRnI1WPYOKw-LcyFG_94uHeCibv5G8}"
-          CHAT_ID="${TELEGRAM_CHAT_ID:-364224373}"
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram token or chat ID is not set. Skipping notification."
+            exit 0
+          fi
+          TOKEN="$TELEGRAM_BOT_TOKEN"
+          CHAT_ID="$TELEGRAM_CHAT_ID" 
           TAG="${{ github.ref_name }}"
 
           if [[ "$TAG" == v* ]]; then
