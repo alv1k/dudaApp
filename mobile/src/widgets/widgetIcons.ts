@@ -51,11 +51,15 @@ export const WidgetIcons = {
     <polyline points="9 22 9 12 15 12 15 22" stroke="#FB923C" />
   </svg>`,
 
-  // Кухня / Сковорода / Приготовление
+  // Кухня / Кастрюля с паром
   kitchen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="9.5" cy="12.5" rx="7.5" ry="5.5" fill="#881337" fill-opacity="0.25" stroke="#F43F5E" />
-    <line x1="17" y1="12.5" x2="23" y2="12.5" stroke="#FB7185" stroke-width="2.5" stroke-linecap="round" />
-    <path d="M6 7c0-2 1-3 2-3M10 7c0-2 1-3 2-3" stroke="#FDA4AF" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M4.5 10v7.5a3.5 3.5 0 0 0 3.5 3.5h8a3.5 3.5 0 0 0 3.5-3.5V10" fill="#881337" fill-opacity="0.25" stroke="#F43F5E" />
+    <line x1="3" y1="10" x2="21" y2="10" stroke="#FB7185" stroke-width="2" />
+    <path d="M4.5 12H2.5a1.5 1.5 0 0 0 0 3h2" stroke="#FB7185" stroke-width="1.8" />
+    <path d="M19.5 12h2a1.5 1.5 0 0 1 0 3h-2" stroke="#FB7185" stroke-width="1.8" />
+    <path d="M8 7c-.8-1.2-.8-2.3 0-3.5" stroke="#FDA4AF" stroke-width="1.8" />
+    <path d="M12 7c-.8-1.5-.8-3 0-4.5" stroke="#FDA4AF" stroke-width="1.8" />
+    <path d="M16 7c-.8-1.2-.8-2.3 0-3.5" stroke="#FDA4AF" stroke-width="1.8" />
   </svg>`,
 
   // Кладовая / Банка с припасами
@@ -268,6 +272,27 @@ export const WidgetIcons = {
     <path d="M18 6L7 17l-5-5" />
     <path d="M22 10l-7.5 7.5-2-2" />
   </svg>`,
+
+  // Глобус / Веб-версия
+  globe: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10" fill="#0C4A6E" fill-opacity="0.25" stroke="#0284C7" />
+    <line x1="2" y1="12" x2="22" y2="12" stroke="#38BDF8" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#38BDF8" />
+  </svg>`,
+
+  // Внешняя ссылка / Открыть
+  externalLink: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>`,
+
+  // Скопировать / Буфер обмена
+  copy: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" fill="#0C4A6E" fill-opacity="0.2" stroke="#0284C7" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#38BDF8" />
+  </svg>`,
+
 };
 
 export type IconName = keyof typeof WidgetIcons;

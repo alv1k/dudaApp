@@ -7,6 +7,9 @@ class InboxItemBase(BaseModel):
     raw_text: str
     source: Optional[str] = "text"
 
+class InboxItemUpdate(BaseModel):
+    raw_text: Optional[str] = None
+
 class InboxItemCreate(InboxItemBase):
     pass
 
