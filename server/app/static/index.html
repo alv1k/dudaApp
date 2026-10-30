@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duda Tasks — Просмотр и экспорт</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2338BDF8'><path d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            duda: {
+              bg: '#0B0F19',
+              card: '#1E293B',
+              cardHover: '#243247',
+              border: '#334155',
+              today: '#38BDF8',
+              soon: '#818CF8',
+              long: '#C084FC',
+              accent: '#38BDF8'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0B0F19;
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+    }
+    /* Кастомный скроллбар */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0F172A; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    @keyframes pulse-slow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.96); }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 2s infinite ease-in-out;
+    }
+    .task-item.selected {
+      border-color: #38BDF8 !important;
+      background-color: rgba(56, 189, 248, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl">
+    <div id="toastIcon" class="text-sky-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <div id="toastMessage" class="text-sm font-medium">Скопировано в буфер!</div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/70 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-4xl mx-auto px-4 py-3 sm:px-6 flex items-center justify-between gap-4">
+      
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Duda Tasks</h1>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 flex items-center gap-1">
+              <svg class="w-2.5 h-2.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+              Read-Only
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Просмотр и экспорт задач в буфер обмена</p>
+        </div>
+      </div>
+
+      <!-- Controls & WS Status -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- WebSocket Indicator -->
+        <div id="wsStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800/90 border border-slate-700 text-slate-300">
+          <span id="wsStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="wsStatusText" class="hidden sm:inline">Подключение...</span>
+        </div>
+
+        <!-- User Info / Logout -->
+        <div id="userSection" class="hidden flex items-center gap-2">
+          <div class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sky-400 font-semibold flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <span id="usernameDisplay">Пользователь</span>
+          </div>
+          <button id="logoutBtn" title="Сменить пользователя" class="text-xs px-2 py-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors border border-transparent hover:border-rose-500/20">
+            Выйти
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-4 sm:py-6 sm:px-6">
+
+    <!-- Auth Card (Shown when not authenticated) -->
+    <div id="authContainer" class="hidden max-w-md mx-auto my-12 bg-slate-900 border border-slate-800 p-6 sm:p-8 rounded-2xl shadow-xl">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        </div>
+        <h2 class="text-xl font-bold text-white">Вход в Duda Tasks</h2>
+        <p class="text-xs text-slate-400 mt-1">Введите логин и пароль вашего аккаунта Duda</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">Логин</label>
+          <input type="text" id="loginUsername" required autocomplete="username" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors" placeholder="Введите логин">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">Пароль</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors" placeholder="••••••••">
+        </div>
+        <div id="loginError" class="text-rose-400 text-xs hidden"></div>
+        <button type="submit" id="loginSubmitBtn" class="w-full py-2.5 px-4 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm rounded-xl transition-colors shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2">
+          <span>Войти</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+        </button>
+      </form>
+    </div>
+
+    <!-- Tasks View (Shown when authenticated) -->
+    <div id="tasksView" class="hidden space-y-4">
+
+      <!-- Navigation Tabs & Search Toolbar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 sm:p-3 space-y-3">
+        
+        <!-- Timeframe Tabs -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <button data-tab="all" class="tab-btn flex-1 min-w-[70px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-slate-800 text-white border border-slate-700 shadow-sm">
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+            <span>Все</span>
+            <span id="countAll" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-700/80 text-slate-300">0</span>
+          </button>
+
+          <button data-tab="inbox" class="tab-btn flex-1 min-w-[85px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-transparent text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span>Буфер</span>
+            <span id="countInbox" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400">0</span>
+          </button>
+          
+          <button data-tab="today" class="tab-btn flex-1 min-w-[85px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-transparent text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span>Сегодня</span>
+            <span id="countToday" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400">0</span>
+          </button>
+
+          <button data-tab="soon" class="tab-btn flex-1 min-w-[80px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-transparent text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+            <span>Скоро</span>
+            <span id="countSoon" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400">0</span>
+          </button>
+
+          <button data-tab="1_6_months" class="tab-btn flex-1 min-w-[95px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-transparent text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            <span>В долгую</span>
+            <span id="countLong" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400">0</span>
+          </button>
+        </div>
+
+        <!-- Filter / Search Row -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1 border-t border-slate-800/80">
+          <!-- Search box -->
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="searchInput" placeholder="Поиск по задачам..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-800/90 border border-slate-700/80 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+          </div>
+
+          <!-- Options -->
+          <div class="flex items-center justify-between sm:justify-end gap-3 px-1">
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-400 select-none hover:text-slate-200">
+              <input type="checkbox" id="toggleCompletedCheck" class="rounded bg-slate-800 border-slate-700 text-sky-500 focus:ring-0">
+              <span>Завершенные</span>
+            </label>
+            <div class="text-[11px] text-slate-500">
+              Всего: <span id="totalVisibleCount" class="font-bold text-slate-300">0</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Floating Selection / Clipboard Export Toolbar -->
+      <div id="selectionToolbar" class="bg-gradient-to-r from-slate-900 to-slate-850 border border-sky-500/30 rounded-2xl p-3 shadow-xl shadow-sky-500/5 transition-all duration-200">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          
+          <!-- Selection info & Select All controls -->
+          <div class="flex items-center gap-2">
+            <button id="selectAllBtn" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition-colors border border-slate-700 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Выбрать все</span>
+            </button>
+            <button id="clearSelectionBtn" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 font-medium transition-colors border border-slate-700 hidden">
+              Снять выбор
+            </button>
+            <div class="text-xs text-slate-400 ml-1">
+              Выбрано: <span id="selectedCount" class="font-bold text-sky-400">0</span>
+            </div>
+          </div>
+
+          <!-- Copy Buttons Group -->
+          <div class="flex items-center flex-wrap gap-1.5">
+            <span class="text-[11px] text-slate-500 mr-1 hidden sm:inline">Скопировать как:</span>
+            
+            <!-- Plain Text List -->
+            <button id="copyPlainBtn" title="Скопировать простым списком (построчно)" class="copy-action-btn text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 text-slate-200 font-medium transition-all duration-150 border border-slate-700 hover:border-transparent flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              <span>Список</span>
+            </button>
+
+            <!-- Markdown Checklist -->
+            <button id="copyMarkdownBtn" title="Скопировать как Markdown чек-лист (- [ ] Задача)" class="copy-action-btn text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-500 hover:text-white text-slate-200 font-medium transition-all duration-150 border border-slate-700 hover:border-transparent flex items-center gap-1.5">
+              <span class="font-mono text-xs text-indigo-400 font-bold">- [ ]</span>
+              <span>Markdown</span>
+            </button>
+
+            <!-- Telegram Bullet List -->
+            <button id="copyTelegramBtn" title="Скопировать с буллетами (• Задача) для Telegram и чатов" class="copy-action-btn text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 text-slate-200 font-medium transition-all duration-150 border border-slate-700 hover:border-transparent flex items-center gap-1.5">
+              <span class="text-sky-400 font-bold">•</span>
+              <span>Telegram</span>
+            </button>
+
+            <!-- Numbered List -->
+            <button id="copyNumberedBtn" title="Скопировать нумерованным списком (1. 2. 3.)" class="copy-action-btn text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-purple-500 hover:text-white text-slate-200 font-medium transition-all duration-150 border border-slate-700 hover:border-transparent flex items-center gap-1.5">
+              <span class="font-mono text-xs text-purple-400 font-bold">1.</span>
+              <span>Нумерованный</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loadingBox" class="py-16 text-center">
+        <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-700 border-t-sky-500 mb-3"></div>
+        <p class="text-xs text-slate-400">Загрузка задач...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyBox" class="hidden py-16 text-center bg-slate-900/50 border border-slate-800 rounded-2xl">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-500">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <h3 class="text-sm font-semibold text-slate-300">В этой категории нет задач</h3>
+        <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Создайте задачи в мобильном приложении Duda — они сразу появятся здесь по WebSockets</p>
+      </div>
+
+      <!-- Task List Container -->
+      <div id="tasksList" class="space-y-2"></div>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-4 mt-auto text-center text-xs text-slate-500">
+    <div class="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>Duda Life & Pantry • Экспорт задач в буфер обмена</div>
+      <div class="flex items-center gap-3 text-[11px]">
+        <span>Синхронизация по WebSocket</span>
+        <span>•</span>
+        <span class="text-slate-400">Только чтение</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // App State
+    let authToken = localStorage.getItem('duda_jwt_token') || '';
+    let currentUsername = localStorage.getItem('duda_username') || '';
+    let currentTab = 'all';
+    let allTasks = [];
+    let selectedTaskIds = new Set();
+    let ws = null;
+    let wsReconnectAttempts = 0;
+    let wsPingInterval = null;
+
+    // Timeframe Configuration
+    const timeframeMeta = {
+      today: { label: 'Сегодня', bg: 'bg-sky-500/15', text: 'text-sky-400', border: 'border-sky-500/30' },
+      soon: { label: 'Скоро', bg: 'bg-indigo-500/15', text: 'text-indigo-400', border: 'border-indigo-500/30' },
+      '1_6_months': { label: 'В долгую', bg: 'bg-purple-500/15', text: 'text-purple-400', border: 'border-purple-500/30' },
+      inbox: { label: 'Буфер', bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
+      household: { label: 'Хозяйство', bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/30' }
+    };
+
+    // DOM Elements
+    const authContainer = document.getElementById('authContainer');
+    const tasksView = document.getElementById('tasksView');
+    const userSection = document.getElementById('userSection');
+    const usernameDisplay = document.getElementById('usernameDisplay');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const wsStatusDot = document.getElementById('wsStatusDot');
+    const wsStatusText = document.getElementById('wsStatusText');
+    const searchInput = document.getElementById('searchInput');
+    const toggleCompletedCheck = document.getElementById('toggleCompletedCheck');
+    const tasksList = document.getElementById('tasksList');
+    const loadingBox = document.getElementById('loadingBox');
+    const emptyBox = document.getElementById('emptyBox');
+    const selectedCount = document.getElementById('selectedCount');
+    const selectAllBtn = document.getElementById('selectAllBtn');
+    const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+    const totalVisibleCount = document.getElementById('totalVisibleCount');
+
+    // Toast helper
+    function showToast(text, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toastMessage');
+      const toastIcon = document.getElementById('toastIcon');
+      
+      toastMessage.textContent = text;
+      toastIcon.className = isError ? 'text-rose-400' : 'text-sky-400';
+      toastIcon.innerHTML = isError 
+        ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`
+        : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    // Copy to clipboard with fallback
+    async function copyTextToClipboard(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {
+        // Fallback
+      }
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.left = '-999999px';
+        textarea.style.top = '-999999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const success = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return success;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    // Parse URL params (support direct ?token=... or ?user=...)
+    function checkUrlAuth() {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get('token');
+      if (urlToken) {
+        authToken = urlToken;
+        localStorage.setItem('duda_jwt_token', urlToken);
+        // Clean URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    // Init App
+    async function init() {
+      checkUrlAuth();
+
+      if (!authToken) {
+        showAuth();
+        return;
+      }
+
+      showApp();
+      await fetchTasks();
+      connectWebSocket();
+    }
+
+    function showAuth() {
+      authContainer.classList.remove('hidden');
+      tasksView.classList.add('hidden');
+      userSection.classList.add('hidden');
+      updateWsStatus('disconnected');
+    }
+
+    function showApp() {
+      authContainer.classList.add('hidden');
+      tasksView.classList.remove('hidden');
+      userSection.classList.remove('hidden');
+      usernameDisplay.textContent = currentUsername || 'Пользователь';
+    }
+
+    // Auth Form
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.classList.add('hidden');
+      const submitBtn = document.getElementById('loginSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-70');
+
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Неверный логин или пароль');
+        }
+
+        authToken = data.access_token;
+        currentUsername = data.user?.username || username;
+        localStorage.setItem('duda_jwt_token', authToken);
+        localStorage.setItem('duda_username', currentUsername);
+
+        showToast(`Добро пожаловать, ${currentUsername}!`);
+        showApp();
+        await fetchTasks();
+        connectWebSocket();
+      } catch (err) {
+        loginError.textContent = err.message || 'Ошибка входа';
+        loginError.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-70');
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('duda_jwt_token');
+      localStorage.removeItem('duda_username');
+      authToken = '';
+      currentUsername = '';
+      if (ws) ws.close();
+      showAuth();
+      showToast('Вы вышли из системы');
+    });
+
+    // Fetch Tasks & Inbox from API
+    async function fetchTasks(silent = false) {
+      if (!authToken) return;
+      if (!silent) {
+        loadingBox.classList.remove('hidden');
+        emptyBox.classList.add('hidden');
+        tasksList.innerHTML = '';
+      }
+
+      try {
+        const [tasksRes, inboxRes] = await Promise.all([
+          fetch('/api/tasks?include_done=true', {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+          }),
+          fetch('/api/inbox?only_pending=false', {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+          })
+        ]);
+
+        if (tasksRes.status === 401 || inboxRes.status === 401) {
+          localStorage.removeItem('duda_jwt_token');
+          authToken = '';
+          showAuth();
+          showToast('Сессия истекла, авторизуйтесь заново', true);
+          return;
+        }
+
+        const tasksData = tasksRes.ok ? await tasksRes.json() : [];
+        const inboxData = inboxRes.ok ? await inboxRes.json() : [];
+
+        const regularTasks = (Array.isArray(tasksData) ? tasksData : []).map(t => ({
+          ...t,
+          id: String(t.id),
+          raw_id: t.id,
+          is_buffer: false
+        }));
+
+        const bufferTasks = (Array.isArray(inboxData) ? inboxData : []).map(item => ({
+          id: `inbox_${item.id}`,
+          raw_id: item.id,
+          title: item.raw_text,
+          description: item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : '',
+          timeframe: 'inbox',
+          is_buffer: true,
+          source: item.source || 'text',
+          is_completed: Boolean(item.is_processed),
+          done: Boolean(item.is_processed),
+          created_at: item.created_at
+        }));
+
+        allTasks = [...regularTasks, ...bufferTasks];
+        updateCounters();
+        renderTasks();
+      } catch (err) {
+        console.error('Fetch tasks & inbox error:', err);
+        if (!silent) showToast('Не удалось загрузить задачи', true);
+      } finally {
+        loadingBox.classList.add('hidden');
+      }
+    }
+
+    // Counters
+    function updateCounters() {
+      const countAll = allTasks.filter(t => !t.removed && t.timeframe !== 'household').length;
+      const countInbox = allTasks.filter(t => t.is_buffer && (!t.is_completed || toggleCompletedCheck.checked)).length;
+      const countToday = allTasks.filter(t => !t.is_buffer && !t.removed && t.timeframe === 'today').length;
+      const countSoon = allTasks.filter(t => !t.is_buffer && !t.removed && t.timeframe === 'soon').length;
+      const countLong = allTasks.filter(t => !t.is_buffer && !t.removed && t.timeframe === '1_6_months').length;
+
+      document.getElementById('countAll').textContent = countAll;
+      const countInboxEl = document.getElementById('countInbox');
+      if (countInboxEl) countInboxEl.textContent = countInbox;
+      document.getElementById('countToday').textContent = countToday;
+      document.getElementById('countSoon').textContent = countSoon;
+      document.getElementById('countLong').textContent = countLong;
+    }
+
+    // Filter Tasks
+    function getFilteredTasks() {
+      const showCompleted = toggleCompletedCheck.checked;
+      const query = searchInput.value.trim().toLowerCase();
+
+      return allTasks.filter(task => {
+        if (task.removed) return false;
+
+        // Completion filter
+        const isDone = Boolean(task.done || task.is_completed);
+        if (!showCompleted && isDone) return false;
+
+        // Tab filter
+        if (currentTab === 'inbox') {
+          if (!task.is_buffer) return false;
+        } else if (currentTab !== 'all') {
+          if (task.timeframe !== currentTab) return false;
+        } else {
+          if (task.timeframe === 'household') return false;
+        }
+
+        // Search query
+        if (query) {
+          const matchTitle = (task.title || '').toLowerCase().includes(query);
+          const matchDesc = (task.description || '').toLowerCase().includes(query);
+          if (!matchTitle && !matchDesc) return false;
+        }
+
+        return true;
+      });
+    }
+
+    // Render Tasks
+    function renderTasks() {
+      const filtered = getFilteredTasks();
+      totalVisibleCount.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        emptyBox.classList.remove('hidden');
+        tasksList.innerHTML = '';
+        updateSelectionState();
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+
+      // Sort: Active first (today -> soon -> 1_6_months -> inbox), then completed
+      const timeframeOrder = { today: 1, soon: 2, '1_6_months': 3, inbox: 4, household: 5 };
+      filtered.sort((a, b) => {
+        const aDone = Boolean(a.done || a.is_completed) ? 1 : 0;
+        const bDone = Boolean(b.done || b.is_completed) ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+
+        const aOrder = timeframeOrder[a.timeframe] || 99;
+        const bOrder = timeframeOrder[b.timeframe] || 99;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+
+        return (b.raw_id || b.id || 0) - (a.raw_id || a.id || 0);
+      });
+
+      tasksList.innerHTML = filtered.map(task => {
+        const isDone = Boolean(task.done || task.is_completed);
+        const meta = timeframeMeta[task.timeframe] || timeframeMeta.today;
+        const isSelected = selectedTaskIds.has(String(task.id));
+
+        return `
+          <div data-id="${task.id}" class="task-item group relative flex items-start sm:items-center justify-between gap-3 p-1 px-2 bg-slate-900 border ${isSelected ? 'border-sky-500 bg-sky-500/5' : 'border-slate-800/90'} hover:border-slate-700 rounded-lg transition-all duration-150 cursor-pointer select-none">
+            
+            <!-- Selection Checkbox & Main Info -->
+            <div class="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
+              
+              <!-- Checkbox for Copy Selection -->
+              <div class="pt-0.5 sm:pt-0">
+                <input type="checkbox" data-checkbox-id="${task.id}" ${isSelected ? 'checked' : ''} class="w-4 h-4 rounded bg-slate-800 border-slate-700 text-sky-500 focus:ring-0 cursor-pointer" onclick="event.stopPropagation(); toggleSelectTask('${task.id}');">
+              </div>
+
+              <!-- Task Text & Metadata -->
+              <div class="flex min-w-0 gap-5">
+                <div class="text-sm font-medium ${isDone ? 'line-through text-slate-500' : 'text-slate-100'} break-words">
+                  ${escapeHtml(task.title)}
+                </div>
+                ${task.description ? `
+                  <div class="text-xs text-slate-400 mt-0.5 line-clamp-2">${escapeHtml(task.description)}</div>
+                ` : ''}
+              </div>
+
+            </div>
+            <div class="flex items-center flex-wrap gap-2 mb-0.5">
+              ${task.is_buffer ? `
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md border bg-amber-500/15 text-amber-400 border-amber-500/30 flex items-center gap-1.5">
+                  <span>📥 Буфер</span>
+                  <span class="text-[10px] text-amber-300/80">${task.source === 'voice' ? '🎙️ голос' : '✏️ текст'}</span>
+                </span>
+                ${isDone ? `
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/80 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    Обработано
+                  </span>
+                ` : `
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                    В буфере
+                  </span>
+                `}
+              ` : `
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md border ${meta.bg} ${meta.text} ${meta.border}">
+                  ${meta.label}
+                </span>
+                ${isDone ? `
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    Выполнено
+                  </span>
+                ` : `
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/80">
+                    В процессе
+                  </span>
+                `}
+              `}
+            </div>
+            <!-- Single Copy Button -->
+            <button data-copy-single="${task.id}" title="Скопировать эту задачу" class="p-2 text-slate-400 hover:text-sky-400 hover:bg-sky-500/10 rounded-xl transition-colors shrink-0" onclick="event.stopPropagation(); copySingleTask('${task.id}');">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            </button>
+
+          </div>
+        `;
+      }).join('');
+
+      // Add click listener on row to toggle selection
+      document.querySelectorAll('.task-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-id');
+          if (id) toggleSelectTask(id);
+        });
+      });
+
+      updateSelectionState();
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Task Selection
+    function toggleSelectTask(id) {
+      const idStr = String(id);
+      if (selectedTaskIds.has(idStr)) {
+        selectedTaskIds.delete(idStr);
+      } else {
+        selectedTaskIds.add(idStr);
+      }
+      renderTasks();
+    }
+
+    function updateSelectionState() {
+      const count = selectedTaskIds.size;
+      selectedCount.textContent = count;
+      if (count > 0) {
+        clearSelectionBtn.classList.remove('hidden');
+      } else {
+        clearSelectionBtn.classList.add('hidden');
+      }
+    }
+
+    selectAllBtn.addEventListener('click', () => {
+      const visible = getFilteredTasks();
+      visible.forEach(t => selectedTaskIds.add(String(t.id)));
+      renderTasks();
+      showToast(`Выбрано ${visible.length} задач`);
+    });
+
+    clearSelectionBtn.addEventListener('click', () => {
+      selectedTaskIds.clear();
+      renderTasks();
+      showToast('Выделение снято');
+    });
+
+    // Copy single task
+    async function copySingleTask(id) {
+      const idStr = String(id);
+      const task = allTasks.find(t => String(t.id) === idStr);
+      if (!task) return;
+      const success = await copyTextToClipboard(task.title);
+      if (success) {
+        showToast(`Скопировано: "${task.title.slice(0, 30)}${task.title.length > 30 ? '...' : ''}"`);
+      } else {
+        showToast('Не удалось скопировать в буфер', true);
+      }
+    }
+
+    // Get Target Tasks to Copy: selected ones OR all visible if none selected
+    function getTasksToExport() {
+      if (selectedTaskIds.size > 0) {
+        return allTasks.filter(t => selectedTaskIds.has(String(t.id)) && !t.removed);
+      }
+      return getFilteredTasks();
+    }
+
+    // Format & Copy Actions
+    async function handleExport(format) {
+      const tasks = getTasksToExport();
+      if (tasks.length === 0) {
+        showToast('Нет задач для копирования', true);
+        return;
+      }
+
+      let text = '';
+      if (format === 'plain') {
+        text = tasks.map(t => t.title).join('\n');
+      } else if (format === 'markdown') {
+        text = tasks.map(t => {
+          const isDone = Boolean(t.done || t.is_completed);
+          return `- [${isDone ? 'x' : ' '}] ${t.title}`;
+        }).join('\n');
+      } else if (format === 'telegram') {
+        text = tasks.map(t => {
+          const isDone = Boolean(t.done || t.is_completed);
+          return `${isDone ? '✅' : '•'} ${t.title}`;
+        }).join('\n');
+      } else if (format === 'numbered') {
+        text = tasks.map((t, idx) => `${idx + 1}. ${t.title}`).join('\n');
+      }
+
+      const success = await copyTextToClipboard(text);
+      if (success) {
+        showToast(`Скопировано ${tasks.length} задач в буфер (${format})`);
+      } else {
+        showToast('Ошибка при копировании в буфер', true);
+      }
+    }
+
+    document.getElementById('copyPlainBtn').addEventListener('click', () => handleExport('plain'));
+    document.getElementById('copyMarkdownBtn').addEventListener('click', () => handleExport('markdown'));
+    document.getElementById('copyTelegramBtn').addEventListener('click', () => handleExport('telegram'));
+    document.getElementById('copyNumberedBtn').addEventListener('click', () => handleExport('numbered'));
+
+    // Tabs switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn flex-1 min-w-[70px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-transparent text-slate-400 hover:text-white hover:bg-slate-800/60';
+        });
+        btn.className = 'tab-btn flex-1 min-w-[70px] py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-1.5 bg-slate-800 text-white border border-slate-700 shadow-sm';
+        currentTab = btn.getAttribute('data-tab');
+        renderTasks();
+      });
+    });
+
+    searchInput.addEventListener('input', () => renderTasks());
+    toggleCompletedCheck.addEventListener('change', () => renderTasks());
+
+    // WebSocket Connection Management
+    function updateWsStatus(status) {
+      if (status === 'connected') {
+        wsStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50';
+        wsStatusText.textContent = 'Live';
+        wsStatusText.className = 'hidden sm:inline text-emerald-400 font-semibold';
+      } else if (status === 'connecting') {
+        wsStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        wsStatusText.textContent = 'Подключение...';
+        wsStatusText.className = 'hidden sm:inline text-amber-400';
+      } else {
+        wsStatusDot.className = 'w-2 h-2 rounded-full bg-slate-600';
+        wsStatusText.textContent = 'Офлайн';
+        wsStatusText.className = 'hidden sm:inline text-slate-500';
+      }
+    }
+
+    function connectWebSocket() {
+      if (!authToken) return;
+      if (ws) {
+        try { ws.close(); } catch(e) {}
+      }
+
+      updateWsStatus('connecting');
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/tasks?token=${encodeURIComponent(authToken)}`;
+
+      try {
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          wsReconnectAttempts = 0;
+          updateWsStatus('connected');
+          // Ping interval to keep connection alive
+          clearInterval(wsPingInterval);
+          wsPingInterval = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send('ping');
+            }
+          }, 25000);
+        };
+
+        ws.onmessage = async (event) => {
+          try {
+            if (event.data === 'pong') return;
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'TASKS_CHANGED' || msg.type === 'TASKS_UPDATED') {
+              // Real-time flash notification & silent refresh
+              showToast('⚡ Задачи обновлены');
+              await fetchTasks(true);
+            }
+          } catch(e) {
+            console.error('WS parse error:', e);
+          }
+        };
+
+        ws.onclose = () => {
+          clearInterval(wsPingInterval);
+          updateWsStatus('disconnected');
+          // Reconnect with exponential backoff (max 10s)
+          if (authToken) {
+            const delay = Math.min(1000 * Math.pow(1.5, wsReconnectAttempts), 10000);
+            wsReconnectAttempts++;
+            setTimeout(connectWebSocket, delay);
+          }
+        };
+
+        ws.onerror = () => {
+          updateWsStatus('disconnected');
+        };
+      } catch (err) {
+        updateWsStatus('disconnected');
+      }
+    }
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
