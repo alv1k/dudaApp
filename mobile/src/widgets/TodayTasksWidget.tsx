@@ -408,13 +408,7 @@ export function TodayTasksWidget({
                 }}
               >
                 <SvgWidget
-                  svg={
-                    u.isInbox
-                      ? WidgetIcons.inbox
-                      : u.timeframe === 'household'
-                      ? WidgetIcons.household
-                      : WidgetIcons.hourglass
-                  }
+                  svg={WidgetIcons.inbox}
                   style={{ width: iconSize, height: iconSize, marginRight: 4 }}
                 />
                 <FlexWidget style={{ flex: 1 }}>
@@ -424,7 +418,7 @@ export function TodayTasksWidget({
                     truncate="END"
                     style={{
                       fontSize: textSize,
-                      color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
+                      color: '#FEF08A',
                     }}
                   />
                 </FlexWidget>
@@ -635,13 +629,7 @@ export function TodayTasksWidget({
                   }}
                 >
                   <SvgWidget
-                    svg={
-                      u.isInbox
-                        ? WidgetIcons.inbox
-                        : u.timeframe === 'household'
-                        ? WidgetIcons.household
-                        : WidgetIcons.hourglass
-                    }
+                    svg={WidgetIcons.inbox}
                     style={{ width: iconSize, height: iconSize, marginRight: 4 }}
                   />
                   <FlexWidget style={{ flex: 1 }}>
@@ -651,7 +639,7 @@ export function TodayTasksWidget({
                       truncate="END"
                       style={{
                         fontSize: textSize,
-                        color: u.timeframe === 'household' ? '#FB923C' : '#FEF08A',
+                        color: '#FEF08A',
                       }}
                     />
                   </FlexWidget>
