@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import Voice from '@react-native-voice/voice';
+import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI } from '../api/client';
 import { AppIcon } from './AppIcon';
 
@@ -29,6 +30,8 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const isSavingRef = React.useRef(false);
+  const recognizedTextRef = React.useRef('');
+  const startTimerRef = React.useRef<any>(null);
   const inputRef = React.useRef<TextInput>(null);
 
   useEffect(() => {
@@ -46,16 +49,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       return;
     }
 
-    if (mode === 'voice') {
-      startVoiceSession();
-    } else if (mode === 'text') {
-      // Надежное открытие клавиатуры на Android при показе модального окна
-      const timer = setTimeout(() => {
-        inputRef.current?.focus();
-      }, 80);
-      return () => clearTimeout(timer);
-    }
-
+    // Устанавливаем слушатели ДО запуска сессии
     Voice.onSpeechStart = () => {
       setIsRecording(true);
       setStatusMessage('Говорите, слушаю...');
@@ -64,6 +58,21 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
       setStatusMessage('Обрабатываю...');
+      // Если при окончании речи есть частичный распознанный текст, а финальный results еще не сработал
+      if (recognizedTextRef.current && !isSavingRef.current) {
+        saveNote(recognizedTextRef.current, 'voice');
+      }
+    };
+
+    Voice.onSpeechPartialResults = (e: any) => {
+      if (e.value && e.value[0]) {
+        const partial = (e.value[0] || '').trim();
+        if (partial) {
+          recognizedTextRef.current = partial;
+          setText(partial);
+          setStatusMessage(`«${partial}»`);
+        }
+      }
     };
 
     Voice.onSpeechResults = handleVoiceResults;
@@ -71,27 +80,50 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     Voice.onSpeechError = (e) => {
       console.warn('Voice error in QuickCapture:', e);
       setIsRecording(false);
-      setStatusMessage('Не удалось распознать речь. Нажмите микрофон или введите текст.');
+      // Если есть промежуточный распознанный текст, сохраняем его даже при ошибке окончания (no match / timeout)
+      if (recognizedTextRef.current && !isSavingRef.current) {
+        saveNote(recognizedTextRef.current, 'voice');
+      } else {
+        setStatusMessage('Не удалось распознать речь. Нажмите микрофон или введите текст.');
+      }
     };
 
+    if (mode === 'voice') {
+      // Даем модальному окну и активности 150мс на завершение анимации перед стартом аудиодетектора
+      startTimerRef.current = setTimeout(() => {
+        startVoiceSession();
+      }, 150);
+    } else if (mode === 'text') {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+
     return () => {
-      Voice.destroy().then(Voice.removeAllListeners);
+      if (startTimerRef.current) clearTimeout(startTimerRef.current);
+      try {
+        Voice.stop();
+        Voice.destroy().then(Voice.removeAllListeners);
+      } catch {}
     };
   }, [visible, mode]);
 
   const resetState = () => {
     setText('');
+    recognizedTextRef.current = '';
     setIsRecording(false);
     setSaving(false);
     setSavedSuccess(false);
     isSavingRef.current = false;
     setStatusMessage('Слушаю вас...');
+    if (startTimerRef.current) clearTimeout(startTimerRef.current);
     try {
       Voice.stop();
     } catch {}
   };
 
-  const startVoiceSession = async () => {
+  const startVoiceSession = async (retryCount = 0) => {
     try {
       if (Platform.OS === 'android') {
         const granted = await PermissionsAndroid.request(
@@ -102,19 +134,34 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           return;
         }
       }
+
+      // Безопасный сброс предыдущей незавершенной сессии перед стартом
+      try {
+        await Voice.stop();
+        await Voice.cancel();
+      } catch {}
+
+      recognizedTextRef.current = '';
       setIsRecording(true);
-      setStatusMessage('Говорите...');
-      await Voice.start('ru-RU');
+      setStatusMessage('Говорите, слушаю...');
+      await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
     } catch (err) {
-      console.warn('Failed to start voice:', err);
-      setIsRecording(false);
-      setStatusMessage('Ошибка запуска микрофона');
+      console.warn('Failed to start voice session, retry:', retryCount, err);
+      if (retryCount < 2) {
+        setTimeout(() => startVoiceSession(retryCount + 1), 250);
+      } else {
+        setIsRecording(false);
+        setStatusMessage('Не удалось запустить микрофон. Нажмите на микрофон для повтора.');
+      }
     }
   };
 
   const handleVoiceResults = async (e: any) => {
-    if (e.value && e.value[0] && !isSavingRef.current) {
-      const phrase = e.value[0];
+    const candidates = e.value || [];
+    // Ищем лучший непустой распознанный вариант
+    const phrase = candidates.find((text: string) => text && text.trim().length > 0) || recognizedTextRef.current;
+    if (phrase && !isSavingRef.current) {
+      recognizedTextRef.current = phrase;
       setText(phrase);
       setStatusMessage(`«${phrase}»`);
       await saveNote(phrase, 'voice');
@@ -179,7 +226,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
             <View style={styles.voiceContainer}>
               <TouchableOpacity
                 style={[styles.bigMicBtn, isRecording && styles.bigMicActive]}
-                onPress={isRecording ? () => Voice.stop() : startVoiceSession}
+                onPress={isRecording ? () => Voice.stop() : () => startVoiceSession()}
               >
                 <AppIcon
                   name="microphone"
