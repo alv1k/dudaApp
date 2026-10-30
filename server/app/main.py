@@ -88,7 +88,7 @@ app.include_router(shopping.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
 
 import os
-from fastapi import HTTPException
+from fastapi import Request, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -98,7 +98,25 @@ if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 @app.get("/")
-def root():
+def root(request: Request):
+    index_file = os.path.join(static_dir, "index.html")
+    host = request.headers.get("host", "").lower()
+    accept = request.headers.get("accept", "").lower()
+
+    # Отдаем веб-интерфейс задач при обращении через duda-tasks или из браузера (Accept: text/html)
+    if os.path.exists(index_file) and ("duda-tasks" in host or "text/html" in accept):
+        return FileResponse(index_file, media_type="text/html")
+
+    return {
+        "status": "online",
+        "service": "Duda API",
+        "docs": "/docs",
+        "tasks_web": "/tasks",
+        "download_apk": "/download/app.apk"
+    }
+
+@app.get("/status")
+def status():
     return {
         "status": "online",
         "service": "Duda API",
