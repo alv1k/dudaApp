@@ -268,6 +268,27 @@ export const WidgetIcons = {
     <path d="M18 6L7 17l-5-5" />
     <path d="M22 10l-7.5 7.5-2-2" />
   </svg>`,
+
+  // Глобус / Веб-версия
+  globe: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10" fill="#0C4A6E" fill-opacity="0.25" stroke="#0284C7" />
+    <line x1="2" y1="12" x2="22" y2="12" stroke="#38BDF8" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#38BDF8" />
+  </svg>`,
+
+  // Внешняя ссылка / Открыть
+  externalLink: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>`,
+
+  // Скопировать / Буфер обмена
+  copy: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" fill="#0C4A6E" fill-opacity="0.2" stroke="#0284C7" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#38BDF8" />
+  </svg>`,
+
 };
 
 export type IconName = keyof typeof WidgetIcons;
