@@ -10,10 +10,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { AuthAPI, SettingsAPI } from '../api/client';
 import { LocalStorage } from '../api/storage';
 import { AppIcon } from './AppIcon';
+import { copyWithToast } from '../utils/clipboard';
 
 interface AuthModalProps {
   visible: boolean;
@@ -24,6 +26,7 @@ interface AuthModalProps {
 export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -57,7 +60,9 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
 
   const loadUserStatus = async () => {
     const user = await LocalStorage.getUser();
+    const token = await LocalStorage.getToken();
     setCurrentUser(user);
+    setAuthToken(token);
     try {
       const settings = await SettingsAPI.get();
       setPantryNotifEnabled(settings.pantryEnabled);
@@ -67,6 +72,27 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
     } catch (e) {
       console.warn('Error loading notification settings:', e);
     }
+  };
+
+  const getWebTasksUrl = () => {
+    const baseUrl = 'https://duda-tasks.tiinservice.online/';
+    if (!authToken) return baseUrl;
+    return `${baseUrl}?token=${encodeURIComponent(authToken)}`;
+  };
+
+  const handleOpenWebTasks = async () => {
+    const url = getWebTasksUrl();
+    try {
+      await Linking.openURL(url);
+    } catch (err) {
+      console.warn('Cannot open web URL:', err);
+      copyWithToast(url, 'Ссылка на веб-версию');
+    }
+  };
+
+  const handleCopyWebLink = () => {
+    const url = getWebTasksUrl();
+    copyWithToast(url, 'Ссылка на веб-версию');
   };
 
   const handleSaveNotificationSettings = async () => {
@@ -117,6 +143,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       }
       setSuccessMsg(`Добро пожаловать, ${res.user.username}!${syncInfo}`);
       setCurrentUser(res.user);
+      setAuthToken(res.access_token);
       onAuthChange?.();
       setTimeout(() => {
         onClose();
@@ -171,6 +198,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       }
       setSuccessMsg(`Аккаунт создан!${syncInfo}`);
       setCurrentUser(res.user);
+      setAuthToken(res.access_token);
       onAuthChange?.();
       setTimeout(() => {
         onClose();
@@ -196,6 +224,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       setLoading(true);
       await AuthAPI.logout();
       setCurrentUser(null);
+      setAuthToken(null);
       setUsername('');
       setPassword('');
       setConfirmPassword('');
@@ -397,6 +426,42 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                 <Text style={styles.userNameText}>{currentUser.username}</Text>
                 <Text style={styles.userStatusBadge}>● Онлайн аккаунт</Text>
 
+                {/* Карточка веб-версии задач со встроенным токеном */}
+                <View style={styles.webLinkCard}>
+                  <View style={styles.webLinkHeaderRow}>
+                    <AppIcon name="globe" size={18} color="#38BDF8" style={{ marginRight: 8 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.webLinkTitle}>Веб-версия задач</Text>
+                      <Text style={styles.webLinkSubtitle}>duda-tasks.tiinservice.online</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.webLinkDesc}>
+                    Вход без пароля: ссылка содержит ваш персональный токен доступа
+                  </Text>
+
+                  <View style={styles.webLinkButtonsRow}>
+                    <TouchableOpacity
+                      style={styles.webLinkOpenBtn}
+                      onPress={handleOpenWebTasks}
+                      activeOpacity={0.7}
+                    >
+                      <AppIcon name="externalLink" size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text style={styles.webLinkOpenText}>Открыть в браузере</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.webLinkCopyBtn}
+                      onPress={handleCopyWebLink}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <AppIcon name="copy" size={14} color="#38BDF8" style={{ marginRight: 6 }} />
+                      <Text style={styles.webLinkCopyText}>Копировать</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
                 <View style={styles.infoCard}>
                   <Text style={styles.infoLabel}>Ваши данные синхронизируются с сервером и защищены вашим паролем.</Text>
                 </View>
@@ -565,6 +630,19 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   <Text style={styles.guestBtnText}>
                     Продолжить как гость (оффлайн режим)
                   </Text>
+                </TouchableOpacity>
+
+                {/* Ссылка на веб-версию для гостя */}
+                <TouchableOpacity
+                  style={styles.guestWebLinkBtn}
+                  onPress={() => Linking.openURL('https://duda-tasks.tiinservice.online/')}
+                  activeOpacity={0.7}
+                >
+                  <AppIcon name="globe" size={13} color="#64748B" style={{ marginRight: 6 }} />
+                  <Text style={styles.guestWebLinkText}>
+                    Веб-версия задач: duda-tasks.tiinservice.online
+                  </Text>
+                  <AppIcon name="externalLink" size={11} color="#64748B" style={{ marginLeft: 4 }} />
                 </TouchableOpacity>
               </View>
             )}
@@ -800,6 +878,83 @@ const styles = StyleSheet.create({
     color: '#22C55E',
     fontWeight: '600',
     marginBottom: 16,
+  },
+  webLinkCard: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  webLinkHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  webLinkTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  webLinkSubtitle: {
+    fontSize: 11,
+    color: '#38BDF8',
+    marginTop: 1,
+  },
+  webLinkDesc: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginBottom: 10,
+    lineHeight: 15,
+  },
+  webLinkButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  webLinkOpenBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0284C7',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  webLinkOpenText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  webLinkCopyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0C4A6E40',
+    borderWidth: 1,
+    borderColor: '#0284C7',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  webLinkCopyText: {
+    color: '#38BDF8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  guestWebLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+    paddingVertical: 8,
+  },
+  guestWebLinkText: {
+    fontSize: 11,
+    color: '#64748B',
+    textDecorationLine: 'underline',
   },
   infoCard: {
     backgroundColor: '#1E293B',
