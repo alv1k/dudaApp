@@ -306,6 +306,32 @@ export const InboxAPI = {
     }
   },
 
+  update: async (id: number, raw_text: string) => {
+    const cleanText = raw_text.trim();
+    const items = await LocalStorage.getInbox(false);
+    const updated = items.map((item: any) =>
+      item.id === id ? { ...item, raw_text: cleanText } : item
+    );
+    await LocalStorage.setInbox(updated);
+    updateAppWidgets();
+
+    try {
+      const res = await request(`/inbox/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ raw_text: cleanText }),
+      });
+      return res ? { ...res, is_offline: false } : { id, raw_text: cleanText };
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'INBOX_UPDATE',
+        endpoint: `/inbox/${id}`,
+        method: 'PATCH',
+        body: { raw_text: cleanText },
+      });
+      return { id, raw_text: cleanText, is_offline: true };
+    }
+  },
+
   delete: async (id: number) => {
     const items = await LocalStorage.getInbox(false);
     await LocalStorage.setInbox(items.filter((i: any) => i.id !== id));

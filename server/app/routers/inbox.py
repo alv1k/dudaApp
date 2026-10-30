@@ -10,6 +10,7 @@ from app.services.inbox_buffer import inbox_buffer
 import jwt
 from app.schemas.dto import (
     InboxItemCreate,
+    InboxItemUpdate,
     InboxItemResponse,
     InboxItemConvert,
 )
@@ -106,6 +107,39 @@ async def create_inbox_item(
     }
     await inbox_buffer.broadcast_event(user_id, "INBOX_ITEM_CREATED", item_dict)
 
+    return item
+
+@router.patch("/{item_id}", response_model=InboxItemResponse)
+async def update_inbox_item(
+    item_id: int,
+    payload: InboxItemUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    item = db.query(InboxItem).filter(
+        InboxItem.id == item_id,
+        InboxItem.user_id == current_user.id
+    ).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Заметка не найдена")
+
+    if payload.raw_text is not None:
+        clean_text = payload.raw_text.strip()
+        if not clean_text:
+            raise HTTPException(status_code=400, detail="Текст записи не может быть пустым")
+        item.raw_text = clean_text
+
+    db.commit()
+    db.refresh(item)
+
+    item_dict = {
+        "id": item.id,
+        "raw_text": item.raw_text,
+        "source": item.source,
+        "is_processed": item.is_processed,
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+    }
+    await inbox_buffer.broadcast_event(current_user.id, "INBOX_ITEM_UPDATED", item_dict)
     return item
 
 @router.delete("/{item_id}")
