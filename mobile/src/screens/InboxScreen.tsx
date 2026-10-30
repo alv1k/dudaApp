@@ -13,6 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import Voice from '@react-native-voice/voice';
+import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
 import { subscribeToInboxEvents } from '../api/inboxSocket';
 import { LocalStorage } from '../api/storage';
@@ -33,6 +34,7 @@ export function InboxScreen() {
   const [savingEdit, setSavingEdit] = useState(false);
   const inputRef = React.useRef<TextInput>(null);
   const isSavingVoiceRef = React.useRef(false);
+  const recognizedVoiceTextRef = React.useRef('');
   const isAddingTextRef = React.useRef(false);
 
   useEffect(() => {
@@ -94,17 +96,34 @@ export function InboxScreen() {
 
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
+      // Если есть промежуточный результат, а финальный onSpeechResults не успел сработать
+      if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
+        saveVoiceText(recognizedVoiceTextRef.current);
+      }
+    };
+
+    Voice.onSpeechPartialResults = (e: any) => {
+      if (e.value && e.value[0]) {
+        const partial = (e.value[0] || '').trim();
+        if (partial) {
+          recognizedVoiceTextRef.current = partial;
+        }
+      }
     };
 
     Voice.onSpeechResults = onSpeechResults;
 
     Voice.onSpeechError = (e) => {
-      console.warn('Voice error:', e);
+      console.warn('Voice error in InboxScreen:', e);
       setIsRecording(false);
-      Alert.alert(
-        'Голосовой ввод',
-        'Не удалось распознать речь или отсутствует служба распознавания Google. Пожалуйста, проверьте настройки микрофона или введите текст вручную.'
-      );
+      if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
+        saveVoiceText(recognizedVoiceTextRef.current);
+      } else {
+        Alert.alert(
+          'Голосовой ввод',
+          'Не удалось распознать речь. Попробуйте еще раз или используйте текстовый ввод.'
+        );
+      }
     };
 
     return () => {
@@ -163,40 +182,45 @@ export function InboxScreen() {
     return true;
   };
 
-  const onSpeechResults = async (e: any) => {
-    if (e.value && e.value[0] && !isSavingVoiceRef.current) {
-      isSavingVoiceRef.current = true;
-      const phrase = (e.value[0] || '').trim();
-      setIsRecording(false);
-      if (!phrase) {
-        isSavingVoiceRef.current = false;
-        return;
-      }
-      // Оптимистичное добавление голосовой заметки (одна галочка - оффлайн)
-      const tempItem = {
-        id: Date.now(),
-        raw_text: phrase,
-        source: 'voice',
-        status: 'pending',
-        is_processed: false,
-        is_offline: true,
-        created_at: new Date().toISOString(),
-      };
-      setItems((prev) => [tempItem, ...prev]);
+  const saveVoiceText = async (phrase: string) => {
+    const textToSave = phrase.trim();
+    if (!textToSave || isSavingVoiceRef.current) return;
+    isSavingVoiceRef.current = true;
+    setIsRecording(false);
+    recognizedVoiceTextRef.current = textToSave;
 
-      try {
-        const res = await InboxAPI.add(phrase, 'voice');
-        if (res && res.id) {
-          setItems((prev) => prev.map((i) => (i.id === tempItem.id ? { ...res, is_offline: false } : i)));
-        }
-        await loadInbox();
-      } catch (err) {
-        console.warn('Error saving voice note:', err);
-      } finally {
-        setTimeout(() => {
-          isSavingVoiceRef.current = false;
-        }, 1000);
+    // Оптимистичное добавление голосовой заметки (одна галочка - оффлайн)
+    const tempItem = {
+      id: Date.now(),
+      raw_text: textToSave,
+      source: 'voice',
+      status: 'pending',
+      is_processed: false,
+      is_offline: true,
+      created_at: new Date().toISOString(),
+    };
+    setItems((prev) => [tempItem, ...prev]);
+
+    try {
+      const res = await InboxAPI.add(textToSave, 'voice');
+      if (res && res.id) {
+        setItems((prev) => prev.map((i) => (i.id === tempItem.id ? { ...res, is_offline: false } : i)));
       }
+      await loadInbox();
+    } catch (err) {
+      console.warn('Error saving voice note:', err);
+    } finally {
+      setTimeout(() => {
+        isSavingVoiceRef.current = false;
+      }, 1000);
+    }
+  };
+
+  const onSpeechResults = async (e: any) => {
+    const candidates = e.value || [];
+    const phrase = candidates.find((t: string) => t && t.trim().length > 0) || recognizedVoiceTextRef.current;
+    if (phrase && !isSavingVoiceRef.current) {
+      await saveVoiceText(phrase);
     }
   };
 
@@ -214,8 +238,15 @@ export function InboxScreen() {
           );
           return;
         }
+
+        try {
+          await Voice.stop();
+          await Voice.cancel();
+        } catch {}
+
+        recognizedVoiceTextRef.current = '';
         setIsRecording(true);
-        await Voice.start('ru-RU');
+        await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
       }
     } catch (e) {
       console.warn('Voice start/stop error:', e);
