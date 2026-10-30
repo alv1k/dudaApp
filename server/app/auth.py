@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import User
 
-SECRET_KEY = os.getenv("JWT_SECRET", "duda-secret-key-change-in-prod-2026")
+SECRET_KEY = os.getenv("JWT_SECRET")
+if not SECRET_KEY:
+    env = os.getenv("ENV", "development").lower()
+    if env in ("prod", "production"):
+        raise RuntimeError("CRITICAL SECURITY ERROR: JWT_SECRET environment variable must be set in production!")
+    # Локальный ключ только для локальной разработки и тестов
+    SECRET_KEY = "duda-dev-fallback-key-strictly-for-local-testing" 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
