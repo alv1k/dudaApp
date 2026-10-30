@@ -90,6 +90,12 @@ app.include_router(recipes.router, prefix="/api")
 import os
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+# Статические файлы веб-интерфейса задач
+static_dir = os.path.join(os.path.dirname(__file__), "static")
+if os.path.exists(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 @app.get("/")
 def root():
@@ -97,8 +103,16 @@ def root():
         "status": "online",
         "service": "Duda API",
         "docs": "/docs",
+        "tasks_web": "/tasks",
         "download_apk": "/download/app.apk"
     }
+
+@app.get("/tasks")
+def tasks_web_page():
+    index_file = os.path.join(static_dir, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file, media_type="text/html")
+    raise HTTPException(status_code=404, detail="Веб-интерфейс задач не найден")
 
 @app.get("/download/app.apk")
 def download_apk():
