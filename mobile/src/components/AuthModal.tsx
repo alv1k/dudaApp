@@ -13,6 +13,7 @@ import {
   Linking,
 } from 'react-native';
 import { AuthAPI, SettingsAPI } from '../api/client';
+import { NotificationService } from '../api/notifications';
 import { LocalStorage } from '../api/storage';
 import { AppIcon } from './AppIcon';
 import { copyWithToast } from '../utils/clipboard';
@@ -98,12 +99,16 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const handleSaveNotificationSettings = async () => {
     try {
       setSettingsSaving(true);
-      await SettingsAPI.update({
+      const updatedSettings = {
         pantryEnabled: pantryNotifEnabled,
         pantryFrequency: pantryNotifFreq,
         tasksEnabled: tasksNotifEnabled,
         tasksTime: tasksNotifTime,
-      });
+      };
+      await SettingsAPI.update(updatedSettings);
+
+      // Синхронизируем нативные напоминания на устройстве
+      await NotificationService.syncNotificationAlarms(updatedSettings);
       setSettingsSavedMsg('✓ Настройки уведомлений сохранены!');
       setTimeout(() => setSettingsSavedMsg(''), 3000);
     } catch (e) {
@@ -357,6 +362,16 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       {!!settingsSavedMsg && (
         <Text style={styles.notifSavedSuccess}>{settingsSavedMsg}</Text>
       )}
+
+      <TouchableOpacity
+        style={[styles.saveSettingsBtn, { backgroundColor: '#334155', marginBottom: 8 }]}
+        onPress={() => NotificationService.sendTestNotification('Duda 🔔', 'Локальные уведомления настроены и работают!')}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AppIcon name="bell" size={15} style={{ marginRight: 6 }} />
+          <Text style={styles.saveSettingsBtnText}>Отправить тестовое уведомление</Text>
+        </View>
+      </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.saveSettingsBtn}
