@@ -28,6 +28,9 @@ export function InboxScreen() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [editingItem, setEditingItem] = useState<any | null>(null);
+  const [editText, setEditText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const inputRef = React.useRef<TextInput>(null);
   const isSavingVoiceRef = React.useRef(false);
   const isAddingTextRef = React.useRef(false);
@@ -55,6 +58,18 @@ export function InboxScreen() {
           updateAppWidgets();
           return updated;
         });
+      } else if (event.type === 'INBOX_ITEM_UPDATED' && event.data) {
+        setItems((prev) => {
+          const updated = prev.map((i) =>
+            i.id === event.data.id ? { ...i, ...event.data, is_offline: false } : i
+          );
+          LocalStorage.setInbox(updated);
+          updateAppWidgets();
+          return updated;
+        });
+        setSelectedItem((prev: any) =>
+          prev?.id === event.data.id ? { ...prev, ...event.data, is_offline: false } : prev
+        );
       } else if (event.type === 'INBOX_ITEM_DELETED' && event.data) {
         setItems((prev) => {
           const updated = prev.filter((i) => i.id !== event.data.id);
@@ -247,6 +262,40 @@ export function InboxScreen() {
     }
   };
 
+  const handleStartEdit = (item: any) => {
+    setEditingItem(item);
+    setEditText(item.raw_text || '');
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItem) return;
+    const trimmed = editText.trim();
+    if (!trimmed) {
+      Alert.alert('Редактирование', 'Текст записи не может быть пустым');
+      return;
+    }
+    setSavingEdit(true);
+    const id = editingItem.id;
+
+    // Оптимистичное обновление UI
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, raw_text: trimmed } : i))
+    );
+    if (selectedItem?.id === id) {
+      setSelectedItem((prev: any) => (prev ? { ...prev, raw_text: trimmed } : null));
+    }
+    setEditingItem(null);
+
+    try {
+      await InboxAPI.update(id, trimmed);
+    } catch (e) {
+      console.warn('Update inbox item error:', e);
+      await loadInbox();
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleDelete = async (id: number) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
     if (selectedItem?.id === id) {
@@ -383,18 +432,28 @@ export function InboxScreen() {
                   </View>
                   <Text style={styles.cardText}>{item.raw_text}</Text>
                 </View>
-                <TouchableOpacity
-                  style={styles.triageBtn}
-                  onPress={() => setSelectedItem(item)}
-                >
-                  <Text style={styles.triageBtnText}>Распределить ➔</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.deleteCardBtn}
-                  onPress={() => handleDelete(item.id)}
-                >
-                  <AppIcon name="trash" size={16} />
-                </TouchableOpacity>
+                <View style={styles.cardActions}>
+                  <TouchableOpacity
+                    style={styles.triageBtn}
+                    onPress={() => setSelectedItem(item)}
+                  >
+                    <Text style={styles.triageBtnText}>Распределить ➔</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.editCardBtn}
+                    onPress={() => handleStartEdit(item)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <AppIcon name="pencil" size={14} color="#94A3B8" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.deleteCardBtn}
+                    onPress={() => handleDelete(item.id)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <AppIcon name="trash" size={16} />
+                  </TouchableOpacity>
+                </View>
               </View>
             </TouchableOpacity>
           )}
@@ -406,7 +465,20 @@ export function InboxScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Куда отправить запись?</Text>
-            <Text style={styles.modalItemText}>«{selectedItem?.raw_text}»</Text>
+            <View style={styles.modalTextRow}>
+              <Text style={styles.modalItemText} numberOfLines={3}>«{selectedItem?.raw_text}»</Text>
+              <TouchableOpacity
+                style={styles.modalEditInlineBtn}
+                onPress={() => {
+                  const target = selectedItem;
+                  setSelectedItem(null);
+                  handleStartEdit(target);
+                }}
+              >
+                <AppIcon name="pencil" size={13} color="#38BDF8" style={{ marginRight: 4 }} />
+                <Text style={styles.modalEditInlineText}>Изменить</Text>
+              </TouchableOpacity>
+            </View>
 
             <View style={styles.actionGrid}>
               <TouchableOpacity
@@ -507,6 +579,51 @@ export function InboxScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Модальное окно редактирования записи */}
+      <Modal visible={!!editingItem} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.editModalHeader}>
+              <AppIcon name="pencil" size={18} color="#38BDF8" style={{ marginRight: 8 }} />
+              <Text style={styles.modalTitle}>Редактирование записи</Text>
+            </View>
+
+            <TextInput
+              style={styles.editInput}
+              value={editText}
+              onChangeText={setEditText}
+              placeholder="Текст записи..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              autoFocus
+              textAlignVertical="top"
+            />
+
+            <View style={styles.modalButtonsRow}>
+              <TouchableOpacity
+                style={[styles.modalActionBtn, styles.cancelModalBtn]}
+                onPress={() => setEditingItem(null)}
+                disabled={savingEdit}
+              >
+                <Text style={styles.cancelBtnText}>Отмена</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalActionBtn, styles.saveModalBtn]}
+                onPress={handleSaveEdit}
+                disabled={savingEdit}
+              >
+                {savingEdit ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Сохранить</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -597,6 +714,19 @@ const styles = StyleSheet.create({
   },
   deleteCardBtn: { padding: 4, marginLeft: 6 },
   deleteCardBtnText: { fontSize: 13 },
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  editCardBtn: {
+    padding: 4,
+    marginLeft: 2,
+    borderRadius: 6,
+    backgroundColor: '#33415530',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cardText: { fontSize: 13, color: '#F1F5F9', lineHeight: 17 },
   triageBtn: {
     backgroundColor: '#334155',
@@ -624,7 +754,69 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 4 },
-  modalItemText: { fontSize: 13, color: '#94A3B8', marginBottom: 14, fontStyle: 'italic' },
+  modalItemText: { flex: 1, fontSize: 13, color: '#94A3B8', fontStyle: 'italic' },
+  modalTextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 8,
+  },
+  modalEditInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0C4A6E40',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#0284C7',
+  },
+  modalEditInlineText: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  editModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  editInput: {
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+    color: '#F8FAFC',
+    fontSize: 14,
+    padding: 12,
+    minHeight: 110,
+    maxHeight: 220,
+    marginBottom: 14,
+    textAlignVertical: 'top',
+  },
+  modalButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modalActionBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelModalBtn: {
+    backgroundColor: '#334155',
+  },
+  saveModalBtn: {
+    backgroundColor: '#3B82F6',
+  },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
   actionGrid: { gap: 6 },
   actionBtn: {
     flexDirection: 'row',
