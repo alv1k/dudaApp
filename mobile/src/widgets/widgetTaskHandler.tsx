@@ -71,18 +71,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       // 1. Сразу считываем локальные данные и рендерим без задержек (0-5 мс)
       const tasks = await LocalStorage.getTasks('today');
       const inbox = await LocalStorage.getInbox(true);
-      const allLocal = await LocalStorage.getTasks();
-      const extraLocal = allLocal.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
-      const unallocated = [
-        ...inbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-        ...extraLocal.map((t: any) => ({
-          id: t.id,
-          title: t.title,
-          isInbox: false,
-          timeframe: t.timeframe,
-          is_completed: t.is_completed,
-        })),
-      ];
+      const unallocated = inbox.map((i: any) => ({
+        id: i.id,
+        title: i.raw_text,
+        isInbox: true,
+      }));
       const shopping = await LocalStorage.getShopping(false);
       const storedTab = await LocalStorage.getWidgetTab(widgetInfo.widgetName);
       const activeTab = storedTab || 'all';
@@ -111,18 +104,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
           ])) as [any[], any[], any[]];
 
           if (Array.isArray(remoteTasks) && Array.isArray(remoteInbox) && Array.isArray(remoteShopping)) {
-            const freshAll = await LocalStorage.getTasks();
-            const freshExtra = freshAll.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
-            const freshUnalloc = [
-              ...remoteInbox.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-              ...freshExtra.map((t: any) => ({
-                id: t.id,
-                title: t.title,
-                isInbox: false,
-                timeframe: t.timeframe,
-                is_completed: t.is_completed,
-              })),
-            ];
+            const freshUnalloc = remoteInbox.map((i: any) => ({
+              id: i.id,
+              title: i.raw_text,
+              isInbox: true,
+            }));
 
             renderWidget(
               <TodayTasksWidget

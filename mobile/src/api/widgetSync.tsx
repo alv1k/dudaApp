@@ -12,18 +12,11 @@ export async function updateAppWidgets() {
   try {
     const todayTasks = await LocalStorage.getTasks('today');
     const inboxItems = await LocalStorage.getInbox(true);
-    const allTasks = await LocalStorage.getTasks();
-    const extraTasks = allTasks.filter((t: any) => t.timeframe === 'soon' || t.timeframe === 'household');
-    const unallocated = [
-      ...inboxItems.map((i: any) => ({ id: i.id, title: i.raw_text, isInbox: true })),
-      ...extraTasks.map((t: any) => ({
-        id: t.id,
-        title: t.title,
-        isInbox: false,
-        timeframe: t.timeframe,
-        is_completed: t.is_completed,
-      })),
-    ];
+    const unallocated = inboxItems.map((i: any) => ({
+      id: i.id,
+      title: i.raw_text,
+      isInbox: true,
+    }));
     const shoppingItems = await LocalStorage.getShopping(false);
 
     // 1. Дела на сегодня: компактный (2x3), средний (3x4) и большой (4x5)
