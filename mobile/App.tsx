@@ -21,7 +21,8 @@ import { AppIcon } from './src/components/AppIcon';
 import { IconName } from './src/widgets/widgetIcons';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
-import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI } from './src/api/client';
+import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI } from './src/api/client';
+import { NotificationService } from './src/api/notifications';
 
 type TabKey = 'inbox' | 'tasks' | 'household' | 'kitchen' | 'shopping';
 
@@ -54,6 +55,9 @@ export default function App() {
     // Фоновая синхронизация свежих данных с сервера при запуске
     syncInitialData();
 
+    // Синхронизация расписания локальных уведомлений на Android
+    syncNotificationSchedule();
+
     // Слушатель состояния приложения: обновление виджетов при сворачивании и выходе на рабочий стол
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background' || nextState === 'active') {
@@ -76,6 +80,15 @@ export default function App() {
       appStateSub.remove();
     };
   }, []);
+
+  const syncNotificationSchedule = async () => {
+    try {
+      const notifSettings = await SettingsAPI.get();
+      await NotificationService.syncNotificationAlarms(notifSettings);
+    } catch (e) {
+      console.warn('Failed to sync notification schedule on launch:', e);
+    }
+  };
 
   const syncInitialData = async () => {
     try {
