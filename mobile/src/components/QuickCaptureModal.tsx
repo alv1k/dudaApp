@@ -41,6 +41,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const autoSaveTimerRef = useRef<any>(null);
   const countdownIntervalRef = useRef<any>(null);
   const startTimerRef = useRef<any>(null);
+  const sessionStartTimeRef = useRef<number>(0);
   const inputRef = useRef<TextInput>(null);
 
   // Синхронизация режима при открытии
@@ -171,8 +172,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       }
     };
 
-    Voice.onSpeechError = (e) => {
+    Voice.onSpeechError = (e: any) => {
+      const code = String(e?.error?.code || '');
       console.warn('Voice error in QuickCapture:', e);
+
+      // Если системная ошибка отмены/клиента пришла в первые 450мс после старта
+      if (Date.now() - sessionStartTimeRef.current < 650 && (code === '5' || code === '8' || code === '11')) {
+        console.log('Stale cancel/client error ignored, retrying start...');
+        setTimeout(() => startVoiceSession(), 150);
+        return;
+      }
+
       setIsRecording(false);
       // Если часть фразы уже есть, не сбрасываем ее
       const currentContent = recognizedBaseTextRef.current || text.trim();
@@ -243,10 +253,9 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
       try {
         await Voice.stop();
-        await Voice.cancel();
-        await Voice.destroy();
       } catch {}
 
+      sessionStartTimeRef.current = Date.now();
       // При повторном запуске сохраняем уже набранный текст в базу
       if (text.trim()) {
         recognizedBaseTextRef.current = text.trim();
