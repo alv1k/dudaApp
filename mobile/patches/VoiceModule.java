@@ -55,25 +55,25 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
   }
 
   private void startListening(ReadableMap opts) {
-    if (speech != null) {
-      speech.destroy();
-      speech = null;
-    }
-    
-    if(opts.hasKey("RECOGNIZER_ENGINE")) {
-      switch (opts.getString("RECOGNIZER_ENGINE")) {
-        case "GOOGLE": {
-          speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext, ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService"));
-          break;
+    if (speech == null) {
+      if(opts.hasKey("RECOGNIZER_ENGINE")) {
+        switch (opts.getString("RECOGNIZER_ENGINE")) {
+          case "GOOGLE": {
+            speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext, ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService"));
+            break;
+          }
+          default:
+            speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
         }
-        default:
-          speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
+      } else {
+        speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
       }
+      speech.setRecognitionListener(this);
     } else {
-      speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
+      try {
+        speech.cancel();
+      } catch (Exception e) {}
     }
-
-    speech.setRecognitionListener(this);
 
     final Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 
@@ -229,11 +229,11 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
       @Override
       public void run() {
         try {
+          isRecognizing = false;
           if (speech != null) {
             speech.destroy();
+            speech = null;
           }
-          speech = null;
-          isRecognizing = false;
           callback.invoke(false);
         } catch(Exception e) {
           callback.invoke(e.getMessage());
@@ -316,11 +316,18 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
   @Override
   public void onError(int errorCode) {
     // Игнорируем остаточные ошибки от предыдущей закрытой/отмененной сессии
-    if (!isRecognizing && (errorCode == SpeechRecognizer.ERROR_CLIENT || errorCode == SpeechRecognizer.ERROR_NO_MATCH)) {
+    if (!isRecognizing && (errorCode == SpeechRecognizer.ERROR_CLIENT || errorCode == SpeechRecognizer.ERROR_NO_MATCH || errorCode == 11)) {
       Log.d("ASR", "Ignoring stale onError() code " + errorCode + " because session is not active");
       return;
     }
     isRecognizing = false;
+    if (errorCode == 11) {
+      Log.d("ASR", "ERROR_SERVER_DISCONNECTED (11) caught, resetting recognizer instance");
+      if (speech != null) {
+        try { speech.destroy(); } catch (Exception e) {}
+        speech = null;
+      }
+    }
     String errorMessage = String.format("%d/%s", errorCode, getErrorText(errorCode));
     WritableMap error = Arguments.createMap();
     error.putString("message", errorMessage);
