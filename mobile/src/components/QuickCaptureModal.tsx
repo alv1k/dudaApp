@@ -177,7 +177,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       console.warn('Voice error in QuickCapture:', e);
 
       // Если системная ошибка отмены/клиента пришла в первые 450мс после старта
-      if (Date.now() - sessionStartTimeRef.current < 450 && (code === '5' || code === '8')) {
+      if (Date.now() - sessionStartTimeRef.current < 650 && (code === '5' || code === '8' || code === '11')) {
         console.log('Stale cancel/client error ignored, retrying start...');
         setTimeout(() => startVoiceSession(), 150);
         return;
