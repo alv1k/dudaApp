@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -27,24 +27,87 @@ interface QuickCaptureModalProps {
 }
 
 export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false }: QuickCaptureModalProps) {
+  const [activeMode, setActiveMode] = useState<'voice' | 'text'>('voice');
   const [text, setText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Слушаю вас...');
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const isSavingRef = React.useRef(false);
-  const recognizedTextRef = React.useRef('');
-  const startTimerRef = React.useRef<any>(null);
-  const inputRef = React.useRef<TextInput>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  const isSavingRef = useRef(false);
+  const recognizedBaseTextRef = useRef('');
+  const lastPartialTextRef = useRef('');
+  const autoSaveTimerRef = useRef<any>(null);
+  const countdownIntervalRef = useRef<any>(null);
+  const startTimerRef = useRef<any>(null);
+  const inputRef = useRef<TextInput>(null);
+
+  // Синхронизация режима при открытии
+  useEffect(() => {
+    if (visible && mode) {
+      setActiveMode(mode);
+    }
+  }, [visible, mode]);
 
   useEffect(() => {
     if (!visible) return;
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      cancelAutoSave();
       onClose();
       return true;
     });
     return () => backHandler.remove();
   }, [visible, onClose]);
+
+  const cancelAutoSave = () => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    setCountdown(null);
+  };
+
+  const startAutoSaveCountdown = (textToSave: string) => {
+    cancelAutoSave();
+    const trimmed = textToSave.trim();
+    if (!trimmed || isSavingRef.current) return;
+
+    let timeLeft = 3;
+    setCountdown(timeLeft);
+    setStatusMessage(`Сохранится через ${timeLeft} сек...`);
+
+    countdownIntervalRef.current = setInterval(() => {
+      timeLeft -= 1;
+      if (timeLeft > 0) {
+        setCountdown(timeLeft);
+        setStatusMessage(`Сохранится через ${timeLeft} сек...`);
+      } else {
+        cancelAutoSave();
+        saveNote(trimmed, 'voice');
+      }
+    }, 1000);
+  };
+
+  const resetState = () => {
+    cancelAutoSave();
+    setText('');
+    recognizedBaseTextRef.current = '';
+    lastPartialTextRef.current = '';
+    setIsRecording(false);
+    setSaving(false);
+    setSavedSuccess(false);
+    isSavingRef.current = false;
+    setStatusMessage('Слушаю вас...');
+    if (startTimerRef.current) clearTimeout(startTimerRef.current);
+    try {
+      Voice.stop();
+    } catch {}
+  };
 
   useEffect(() => {
     if (!visible) {
@@ -52,53 +115,80 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       return;
     }
 
-    // Устанавливаем слушатели ДО запуска сессии
     Voice.onSpeechStart = () => {
+      cancelAutoSave();
       setIsRecording(true);
       setStatusMessage('Говорите, слушаю...');
     };
 
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
-      setStatusMessage('Обрабатываю...');
-      // Если при окончании речи есть частичный распознанный текст, а финальный results еще не сработал
-      if (recognizedTextRef.current && !isSavingRef.current) {
-        saveNote(recognizedTextRef.current, 'voice');
+      // Фиксируем распознанное в сессии
+      if (lastPartialTextRef.current) {
+        const combined = recognizedBaseTextRef.current
+          ? `${recognizedBaseTextRef.current} ${lastPartialTextRef.current}`.trim()
+          : lastPartialTextRef.current.trim();
+        recognizedBaseTextRef.current = combined;
+        setText(combined);
+        lastPartialTextRef.current = '';
+      }
+
+      const currentContent = recognizedBaseTextRef.current || text.trim();
+      if (currentContent && !isSavingRef.current) {
+        // Не закрываем сразу, запускаем таймер с возможностью дополнить
+        startAutoSaveCountdown(currentContent);
+      } else if (!currentContent) {
+        setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
       }
     };
 
     Voice.onSpeechPartialResults = (e: any) => {
-      if (e.value && e.value[0]) {
-        const partial = (e.value[0] || '').trim();
-        if (partial) {
-          recognizedTextRef.current = partial;
-          setText(partial);
-          setStatusMessage(`«${partial}»`);
-        }
+      cancelAutoSave();
+      const partial = (e.value?.[0] || '').trim();
+      if (partial) {
+        lastPartialTextRef.current = partial;
+        const combined = recognizedBaseTextRef.current
+          ? `${recognizedBaseTextRef.current} ${partial}`
+          : partial;
+        setText(combined);
+        setStatusMessage(`«${combined}»`);
       }
     };
 
-    Voice.onSpeechResults = handleVoiceResults;
+    Voice.onSpeechResults = (e: any) => {
+      cancelAutoSave();
+      const candidates = e.value || [];
+      const best = candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current;
+      if (best) {
+        const combined = recognizedBaseTextRef.current
+          ? `${recognizedBaseTextRef.current} ${best}`.trim()
+          : best.trim();
+        recognizedBaseTextRef.current = combined;
+        setText(combined);
+        lastPartialTextRef.current = '';
+        setIsRecording(false);
+        startAutoSaveCountdown(combined);
+      }
+    };
 
     Voice.onSpeechError = (e) => {
       console.warn('Voice error in QuickCapture:', e);
       setIsRecording(false);
-      // Если есть промежуточный распознанный текст, сохраняем его даже при ошибке окончания (no match / timeout)
-      if (recognizedTextRef.current && !isSavingRef.current) {
-        saveNote(recognizedTextRef.current, 'voice');
+      // Если часть фразы уже есть, не сбрасываем ее
+      const currentContent = recognizedBaseTextRef.current || text.trim();
+      if (currentContent) {
+        setStatusMessage('Пауза в распознавании. Дополните или сохраните.');
       } else {
-        setStatusMessage('Не удалось распознать речь. Нажмите микрофон или введите текст.');
+        setStatusMessage('Не удалось распознать речь. Нажмите микрофон для повтора.');
       }
     };
 
-    if (mode === 'voice') {
-      // Дожидаемся стабилизации UI и перехода активности в фокус перед запуском SpeechRecognizer
+    if (activeMode === 'voice') {
       const interactionTask = InteractionManager.runAfterInteractions(() => {
         startTimerRef.current = setTimeout(() => {
           if (AppState.currentState === 'active') {
             startVoiceSession();
           } else {
-            // Если фокус задерживается, ждем события focus/active
             const appSub = AppState.addEventListener('change', (st) => {
               if (st === 'active') {
                 appSub.remove();
@@ -112,7 +202,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         interactionTask.cancel();
         if (startTimerRef.current) clearTimeout(startTimerRef.current);
       };
-    } else if (mode === 'text') {
+    } else if (activeMode === 'text') {
       const interactionTask = InteractionManager.runAfterInteractions(() => {
         const timer = setTimeout(() => {
           inputRef.current?.focus();
@@ -123,29 +213,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     }
 
     return () => {
+      cancelAutoSave();
       if (startTimerRef.current) clearTimeout(startTimerRef.current);
       try {
         Voice.stop();
         Voice.destroy().then(Voice.removeAllListeners);
       } catch {}
     };
-  }, [visible, mode]);
-
-  const resetState = () => {
-    setText('');
-    recognizedTextRef.current = '';
-    setIsRecording(false);
-    setSaving(false);
-    setSavedSuccess(false);
-    isSavingRef.current = false;
-    setStatusMessage('Слушаю вас...');
-    if (startTimerRef.current) clearTimeout(startTimerRef.current);
-    try {
-      Voice.stop();
-    } catch {}
-  };
+  }, [visible, activeMode]);
 
   const startVoiceSession = async (retryCount = 0) => {
+    cancelAutoSave();
     try {
       if (Platform.OS === 'android') {
         const granted = await PermissionsAndroid.request(
@@ -163,14 +241,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         }
       }
 
-      // Полный сброс перед стартом новой сессии
       try {
         await Voice.stop();
         await Voice.cancel();
         await Voice.destroy();
       } catch {}
 
-      recognizedTextRef.current = '';
+      // При повторном запуске сохраняем уже набранный текст в базу
+      if (text.trim()) {
+        recognizedBaseTextRef.current = text.trim();
+      }
+      lastPartialTextRef.current = '';
       setIsRecording(true);
       setStatusMessage('Говорите, слушаю...');
       await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
@@ -180,24 +261,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         setTimeout(() => startVoiceSession(retryCount + 1), 350);
       } else {
         setIsRecording(false);
-        setStatusMessage('Микрофон ожидает. Нажмите кнопку с микрофоном для старта.');
+        setStatusMessage('Микрофон ожидает. Нажмите кнопку для старта.');
       }
     }
   };
 
-  const handleVoiceResults = async (e: any) => {
-    const candidates = e.value || [];
-    // Ищем лучший непустой распознанный вариант
-    const phrase = candidates.find((text: string) => text && text.trim().length > 0) || recognizedTextRef.current;
-    if (phrase && !isSavingRef.current) {
-      recognizedTextRef.current = phrase;
-      setText(phrase);
-      setStatusMessage(`«${phrase}»`);
-      await saveNote(phrase, 'voice');
-    }
-  };
-
   const saveNote = async (content: string, source: 'voice' | 'text') => {
+    cancelAutoSave();
     const textToSave = content.trim();
     if (!textToSave || isSavingRef.current) return;
     isSavingRef.current = true;
@@ -208,23 +278,40 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       setSavedSuccess(true);
       setStatusMessage('✅ Сохранено в буфер!');
 
-      // Задержка 500мс для визуального подтверждения
       setTimeout(async () => {
         onClose();
         if (isFromWidget) {
-          // Плавное безопасное сворачивание в фон без краша процесса Android
           const moved = await NotificationService.moveTaskToBack();
           if (!moved) {
             BackHandler.exitApp();
           }
         }
-      }, 500);
+      }, 600);
     } catch (e) {
       console.warn('Error saving quick note:', e);
       setStatusMessage('Ошибка сохранения');
       setSaving(false);
       isSavingRef.current = false;
     }
+  };
+
+  const handleManualSave = () => {
+    cancelAutoSave();
+    saveNote(text, activeMode);
+  };
+
+  const switchToTextMode = () => {
+    cancelAutoSave();
+    try {
+      Voice.stop();
+    } catch {}
+    setIsRecording(false);
+    setActiveMode('text');
+  };
+
+  const switchToVoiceMode = () => {
+    cancelAutoSave();
+    setActiveMode('voice');
   };
 
   if (!visible || !mode) return null;
@@ -240,12 +327,12 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <AppIcon
-                name={mode === 'voice' ? 'microphone' : 'pencil'}
+                name={activeMode === 'voice' ? 'microphone' : 'pencil'}
                 size={18}
                 style={{ marginRight: 8 }}
               />
               <Text style={styles.title}>
-                {mode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
+                {activeMode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -254,7 +341,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           </View>
 
           {/* Режим 1: Голос */}
-          {mode === 'voice' && (
+          {activeMode === 'voice' && (
             <View style={styles.voiceContainer}>
               <TouchableOpacity
                 style={[styles.bigMicBtn, isRecording && styles.bigMicActive]}
@@ -267,25 +354,68 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 />
               </TouchableOpacity>
 
+              {/* Статус или распознанный текст */}
               <Text style={[styles.statusText, savedSuccess && styles.statusSuccess]}>
                 {statusMessage}
               </Text>
 
+              {/* Превью текста, если уже есть распознанные слова */}
+              {text.trim().length > 0 && (
+                <View style={styles.recognizedCard}>
+                  <Text style={styles.recognizedText} numberOfLines={4}>
+                    {text}
+                  </Text>
+                </View>
+              )}
+
               {saving && <ActivityIndicator color="#3B82F6" style={{ marginTop: 10 }} />}
 
-              {text.length > 0 && !savedSuccess && (
+              {/* Панель действий с кнопками сохранения и редактирования */}
+              {text.trim().length > 0 && !savedSuccess && !saving && (
+                <View style={styles.actionsContainer}>
+                  <TouchableOpacity
+                    style={styles.saveActionBtn}
+                    onPress={handleManualSave}
+                  >
+                    <Text style={styles.saveActionText}>
+                      {countdown !== null ? `Сохранить (${countdown}с) ➔` : 'Сохранить сейчас ➔'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.secondaryActions}>
+                    <TouchableOpacity
+                      style={styles.editBtn}
+                      onPress={switchToTextMode}
+                    >
+                      <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} />
+                      <Text style={styles.editBtnText}>Редактировать текстом</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.resetBtn}
+                      onPress={resetState}
+                    >
+                      <Text style={styles.resetBtnText}>Сброс</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* Переключатель в текстовый режим, если микрофон пустой */}
+              {text.trim().length === 0 && !savedSuccess && (
                 <TouchableOpacity
-                  style={styles.saveActionBtn}
-                  onPress={() => saveNote(text, 'voice')}
+                  style={styles.switchTextLink}
+                  onPress={switchToTextMode}
                 >
-                  <Text style={styles.saveActionText}>Сохранить сейчас ➔</Text>
+                  <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} />
+                  <Text style={styles.switchTextLinkText}>Переключить на ввод текстом</Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
 
           {/* Режим 2: Текст */}
-          {mode === 'text' && (
+          {activeMode === 'text' && (
             <View style={styles.textContainer}>
               <TextInput
                 ref={inputRef}
@@ -293,24 +423,27 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 placeholder="Напишите задачу, мысль или покупку..."
                 placeholderTextColor="#94A3B8"
                 value={text}
-                onChangeText={setText}
+                onChangeText={(val) => {
+                  setText(val);
+                  recognizedBaseTextRef.current = val;
+                }}
                 autoFocus={true}
                 showSoftInputOnFocus={true}
                 multiline={true}
-                onSubmitEditing={() => saveNote(text, 'text')}
+                onSubmitEditing={handleManualSave}
               />
 
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={styles.switchModeBtn}
-                  onPress={() => startVoiceSession()}
+                  onPress={switchToVoiceMode}
                 >
                   <AppIcon name="microphone" size={18} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[styles.sendBtn, (!text.trim() || saving) && styles.sendBtnDisabled]}
-                  onPress={() => saveNote(text, 'text')}
+                  onPress={handleManualSave}
                   disabled={!text.trim() || saving}
                 >
                   {saving ? (
@@ -374,14 +507,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: {
-    color: '#94A3B8',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
   voiceContainer: {
     alignItems: 'center',
-    paddingVertical: 20,
+    paddingVertical: 14,
   },
   bigMicBtn: {
     width: 80,
@@ -392,39 +520,97 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: '#3B82F6',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   bigMicActive: {
     backgroundColor: '#EF4444',
     borderColor: '#F87171',
     transform: [{ scale: 1.05 }],
   },
-  bigMicText: {
-    fontSize: 36,
-  },
   statusText: {
-    fontSize: 15,
-    color: '#E2E8F0',
+    fontSize: 14,
+    color: '#94A3B8',
     textAlign: 'center',
     paddingHorizontal: 10,
-    minHeight: 40,
+    minHeight: 28,
   },
   statusSuccess: {
     color: '#10B981',
     fontWeight: 'bold',
     fontSize: 16,
   },
+  recognizedCard: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#3B82F6',
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  recognizedText: {
+    color: '#F8FAFC',
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  actionsContainer: {
+    width: '100%',
+    alignItems: 'center',
+    marginTop: 4,
+  },
   saveActionBtn: {
+    width: '100%',
     backgroundColor: '#3B82F6',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 12,
-    marginTop: 14,
+    alignItems: 'center',
+    marginBottom: 8,
   },
   saveActionText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
-    fontSize: 14,
+    fontSize: 15,
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  editBtnText: {
+    color: '#CBD5E1',
+    fontSize: 13,
+  },
+  resetBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    backgroundColor: '#334155',
+    borderRadius: 10,
+  },
+  resetBtnText: {
+    color: '#94A3B8',
+    fontSize: 13,
+  },
+  switchTextLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingVertical: 8,
+  },
+  switchTextLinkText: {
+    color: '#60A5FA',
+    fontSize: 13,
   },
   textContainer: {
     paddingVertical: 6,

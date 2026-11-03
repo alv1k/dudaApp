@@ -96,10 +96,12 @@ export function InboxScreen() {
 
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
-      // Если есть промежуточный результат, а финальный onSpeechResults не успел сработать
-      if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
-        saveVoiceText(recognizedVoiceTextRef.current);
-      }
+      // Даем небольшую паузу для доставки финального onSpeechResults перед сохранением
+      setTimeout(() => {
+        if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
+          saveVoiceText(recognizedVoiceTextRef.current);
+        }
+      }, 800);
     };
 
     Voice.onSpeechPartialResults = (e: any) => {
