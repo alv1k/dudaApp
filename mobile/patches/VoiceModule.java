@@ -315,6 +315,12 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @Override
   public void onError(int errorCode) {
+    // Игнорируем остаточные ошибки от предыдущей закрытой/отмененной сессии
+    if (!isRecognizing && (errorCode == SpeechRecognizer.ERROR_CLIENT || errorCode == SpeechRecognizer.ERROR_NO_MATCH)) {
+      Log.d("ASR", "Ignoring stale onError() code " + errorCode + " because session is not active");
+      return;
+    }
+    isRecognizing = false;
     String errorMessage = String.format("%d/%s", errorCode, getErrorText(errorCode));
     WritableMap error = Arguments.createMap();
     error.putString("message", errorMessage);
