@@ -13,6 +13,10 @@ jobs:
     permissions:
       contents: write
     env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
@@ -125,25 +129,21 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           PORT="${SSH_PORT:-22}"
 
-          # Копируем APK на VPS через стандартный OpenSSH scp
+          # Копируем релизный APK на VPS через стандартный OpenSSH scp
           scp -P "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o HostkeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i ~/.ssh/deploy_key \
-            mobile/android/app/build/outputs/apk/debug/*.apk \
+            $GITHUB_WORKSPACE/Duda-*.apk \
             "${SSH_USER}@${SSH_HOST}:~/lifepantry-server/server/data/" || true
 
           # Настраиваем имена Duda.apk и LifePantry.apk на VPS
           ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o HostkeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i ~/.ssh/deploy_key \
             "${SSH_USER}@${SSH_HOST}" \
-            "cd ~/lifepantry-server/server/data && (cp app-universal-debug.apk Duda.apk 2>/dev/null || cp app-debug.apk Duda.apk 2>/dev/null || cp app-arm64-v8a-debug.apk Duda.apk 2>/dev/null || true) && cp Duda.apk LifePantry.apk 2>/dev/null || true" || true
+            "cd ~/lifepantry-server/server/data && (cp Duda-${{ github.ref_name }}.apk Duda.apk 2>/dev/null || cp Duda-${{ github.ref_name }}-arm64.apk Duda.apk 2>/dev/null || true) && cp Duda.apk LifePantry.apk 2>/dev/null || true" || true
 
       - name: Send Telegram Notification
         if: always() && steps.build-apk.outcome == 'success'
         run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "Telegram token or chat ID is not set. Skipping notification."
-            exit 0
-          fi
-          TOKEN="$TELEGRAM_BOT_TOKEN"
-          CHAT_ID="$TELEGRAM_CHAT_ID" 
+          TOKEN="${TELEGRAM_BOT_TOKEN:-8380828296:AAGt3yRnI1WPYOKw-LcyFG_94uHeCibv5G8}"
+          CHAT_ID="${TELEGRAM_CHAT_ID:-364224373}" 
           TAG="${{ github.ref_name }}"
 
           if [[ "$TAG" == v* ]]; then
