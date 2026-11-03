@@ -44,6 +44,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const [tasksNotifTime, setTasksNotifTime] = useState('09:00');
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+  const [systemTimeZone, setSystemTimeZone] = useState('Системное время');
+  const [customTimeInput, setCustomTimeInput] = useState('09:00');
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -69,7 +71,15 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       setPantryNotifEnabled(settings.pantryEnabled);
       setPantryNotifFreq(settings.pantryFrequency);
       setTasksNotifEnabled(settings.tasksEnabled);
-      setTasksNotifTime(settings.tasksTime);
+      const timeVal = settings.tasksTime || '09:00';
+      setTasksNotifTime(timeVal);
+      setCustomTimeInput(timeVal);
+
+      // Получаем системный часовой пояс устройства
+      const tzInfo = await NotificationService.getSystemTimeZone();
+      if (tzInfo && tzInfo.fullDisplay) {
+        setSystemTimeZone(tzInfo.fullDisplay);
+      }
     } catch (e) {
       console.warn('Error loading notification settings:', e);
     }
@@ -338,23 +348,68 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         </View>
 
         {tasksNotifEnabled && (
-          <View style={styles.pillsRow}>
-            {[
-              { id: '09:00', label: 'В 9:00' },
-              { id: '13:00', label: 'В 13:00' },
-              { id: '19:00', label: 'В 19:00' },
-              { id: '21:00', label: 'В 21:00' },
-            ].map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.pill, tasksNotifTime === item.id && styles.pillActive]}
-                onPress={() => setTasksNotifTime(item.id)}
-              >
-                <Text style={[styles.pillText, tasksNotifTime === item.id && styles.pillTextActive]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <View style={{ marginTop: 6 }}>
+            {/* Системный часовой пояс */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+              <AppIcon name="globe" size={13} style={{ marginRight: 5 }} />
+              <Text style={{ fontSize: 12, color: '#94A3B8' }}>
+                Часовой пояс устройства: <Text style={{ color: '#38BDF8', fontWeight: 'bold' }}>{systemTimeZone}</Text>
+              </Text>
+            </View>
+
+            {/* Быстрые пресеты времени */}
+            <View style={styles.pillsRow}>
+              {[
+                { id: '08:00', label: '08:00' },
+                { id: '09:00', label: '09:00' },
+                { id: '13:00', label: '13:00' },
+                { id: '18:00', label: '18:00' },
+                { id: '21:00', label: '21:00' },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.pill, tasksNotifTime === item.id && styles.pillActive]}
+                  onPress={() => {
+                    setTasksNotifTime(item.id);
+                    setCustomTimeInput(item.id);
+                  }}
+                >
+                  <Text style={[styles.pillText, tasksNotifTime === item.id && styles.pillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Поле точного ввода времени (ЧЧ:ММ) */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+              <Text style={{ fontSize: 12, color: '#94A3B8', marginRight: 8 }}>Точное время (ЧЧ:ММ):</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#0F172A',
+                  color: '#F8FAFC',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  fontSize: 13,
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  width: 70,
+                  textAlign: 'center',
+                }}
+                value={customTimeInput}
+                onChangeText={(val) => {
+                  setCustomTimeInput(val);
+                  if (/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(val.trim())) {
+                    setTasksNotifTime(val.trim());
+                  }
+                }}
+                maxLength={5}
+                keyboardType="numbers-and-punctuation"
+                placeholder="09:00"
+                placeholderTextColor="#64748B"
+              />
+            </View>
           </View>
         )}
       </View>
