@@ -1,5 +1,6 @@
 package com.testrn.notifications;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import com.facebook.react.bridge.Promise;
@@ -7,6 +8,7 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableMap;
+import java.util.TimeZone;
 
 public class LocalNotificationModule extends ReactContextBaseJavaModule {
     private final ReactApplicationContext reactContext;
@@ -19,6 +21,47 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
     @Override
     public String getName() {
         return "LocalNotificationModule";
+    }
+
+    /**
+     * Возвращает системный часовой пояс устройства (название и смещение в часах)
+     */
+    @ReactMethod
+    public void getSystemTimeZone(Promise promise) {
+        try {
+            TimeZone tz = TimeZone.getDefault();
+            int rawOffset = tz.getRawOffset() / (1000 * 60 * 60);
+            String displayName = tz.getDisplayName(false, TimeZone.SHORT);
+            String id = tz.getID();
+            String offsetStr = (rawOffset >= 0 ? "+" : "") + rawOffset;
+
+            com.facebook.react.bridge.WritableMap map = com.facebook.react.bridge.Arguments.createMap();
+            map.putString("id", id);
+            map.putString("name", displayName);
+            map.putString("offset", offsetStr);
+            map.putString("fullDisplay", id + " (UTC" + offsetStr + ")");
+            promise.resolve(map);
+        } catch (Exception e) {
+            promise.reject("TIMEZONE_ERROR", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Безопасное сворачивание приложения в фон без принудительного убийства процесса
+     */
+    @ReactMethod
+    public void moveTaskToBack(Promise promise) {
+        try {
+            Activity activity = getCurrentActivity();
+            if (activity != null) {
+                activity.moveTaskToBack(true);
+                promise.resolve(true);
+            } else {
+                promise.resolve(false);
+            }
+        } catch (Exception e) {
+            promise.reject("MOVE_TO_BACK_ERROR", e.getMessage(), e);
+        }
     }
 
     @ReactMethod
@@ -90,4 +133,3 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
         }
     }
 }
-

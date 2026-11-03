@@ -10,7 +10,10 @@ import {
   PermissionsAndroid,
   BackHandler,
   KeyboardAvoidingView,
+  AppState,
+  InteractionManager,
 } from 'react-native';
+import { NotificationService } from '../api/notifications';
 import Voice from '@react-native-voice/voice';
 import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI } from '../api/client';
@@ -89,15 +92,34 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     };
 
     if (mode === 'voice') {
-      // Даем модальному окну и активности 150мс на завершение анимации перед стартом аудиодетектора
-      startTimerRef.current = setTimeout(() => {
-        startVoiceSession();
-      }, 150);
+      // Дожидаемся стабилизации UI и перехода активности в фокус перед запуском SpeechRecognizer
+      const interactionTask = InteractionManager.runAfterInteractions(() => {
+        startTimerRef.current = setTimeout(() => {
+          if (AppState.currentState === 'active') {
+            startVoiceSession();
+          } else {
+            // Если фокус задерживается, ждем события focus/active
+            const appSub = AppState.addEventListener('change', (st) => {
+              if (st === 'active') {
+                appSub.remove();
+                startVoiceSession();
+              }
+            });
+          }
+        }, 300);
+      });
+      return () => {
+        interactionTask.cancel();
+        if (startTimerRef.current) clearTimeout(startTimerRef.current);
+      };
     } else if (mode === 'text') {
-      const timer = setTimeout(() => {
-        inputRef.current?.focus();
-      }, 80);
-      return () => clearTimeout(timer);
+      const interactionTask = InteractionManager.runAfterInteractions(() => {
+        const timer = setTimeout(() => {
+          inputRef.current?.focus();
+        }, 100);
+        return () => clearTimeout(timer);
+      });
+      return () => interactionTask.cancel();
     }
 
     return () => {
@@ -127,18 +149,25 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     try {
       if (Platform.OS === 'android') {
         const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
+          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+          {
+            title: 'Доступ к микрофону',
+            message: 'Разрешите микрофон для голосового ввода заметок и дел в Duda',
+            buttonPositive: 'Разрешить',
+            buttonNegative: 'Отмена',
+          }
         );
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          setStatusMessage('Доступ к микрофону отклонен');
+          setStatusMessage('Доступ к микрофону отклонен в настройках');
           return;
         }
       }
 
-      // Безопасный сброс предыдущей незавершенной сессии перед стартом
+      // Полный сброс перед стартом новой сессии
       try {
         await Voice.stop();
         await Voice.cancel();
+        await Voice.destroy();
       } catch {}
 
       recognizedTextRef.current = '';
@@ -148,10 +177,10 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     } catch (err) {
       console.warn('Failed to start voice session, retry:', retryCount, err);
       if (retryCount < 2) {
-        setTimeout(() => startVoiceSession(retryCount + 1), 250);
+        setTimeout(() => startVoiceSession(retryCount + 1), 350);
       } else {
         setIsRecording(false);
-        setStatusMessage('Не удалось запустить микрофон. Нажмите на микрофон для повтора.');
+        setStatusMessage('Микрофон ожидает. Нажмите кнопку с микрофоном для старта.');
       }
     }
   };
@@ -179,14 +208,17 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       setSavedSuccess(true);
       setStatusMessage('✅ Сохранено в буфер!');
 
-      // Задержка 700мс для визуального подтверждения
-      setTimeout(() => {
+      // Задержка 500мс для визуального подтверждения
+      setTimeout(async () => {
         onClose();
         if (isFromWidget) {
-          // Если открывали из виджета — возвращаем пользователя сразу на рабочий стол
-          BackHandler.exitApp();
+          // Плавное безопасное сворачивание в фон без краша процесса Android
+          const moved = await NotificationService.moveTaskToBack();
+          if (!moved) {
+            BackHandler.exitApp();
+          }
         }
-      }, 700);
+      }, 500);
     } catch (e) {
       console.warn('Error saving quick note:', e);
       setStatusMessage('Ошибка сохранения');
