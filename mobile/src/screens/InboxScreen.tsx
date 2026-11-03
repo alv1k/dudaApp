@@ -36,6 +36,7 @@ export function InboxScreen() {
   const isSavingVoiceRef = React.useRef(false);
   const recognizedVoiceTextRef = React.useRef('');
   const isAddingTextRef = React.useRef(false);
+  const sessionStartTimeRef = React.useRef(0);
 
   useEffect(() => {
     loadInbox();
@@ -115,8 +116,16 @@ export function InboxScreen() {
 
     Voice.onSpeechResults = onSpeechResults;
 
-    Voice.onSpeechError = (e) => {
+    Voice.onSpeechError = (e: any) => {
+      const code = String(e?.error?.code || '');
       console.warn('Voice error in InboxScreen:', e);
+
+      // Игнорируем остаточные ошибки отмены при быстром старте
+      if (Date.now() - sessionStartTimeRef.current < 450 && (code === '5' || code === '8')) {
+        console.log('Stale cancel/client error ignored in InboxScreen');
+        return;
+      }
+
       setIsRecording(false);
       if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
         saveVoiceText(recognizedVoiceTextRef.current);
@@ -243,9 +252,9 @@ export function InboxScreen() {
 
         try {
           await Voice.stop();
-          await Voice.cancel();
         } catch {}
 
+        sessionStartTimeRef.current = Date.now();
         recognizedVoiceTextRef.current = '';
         setIsRecording(true);
         await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
