@@ -121,7 +121,7 @@ export function InboxScreen() {
       console.warn('Voice error in InboxScreen:', e);
 
       // Игнорируем остаточные ошибки отмены при быстром старте
-      if (Date.now() - sessionStartTimeRef.current < 450 && (code === '5' || code === '8')) {
+      if (Date.now() - sessionStartTimeRef.current < 650 && (code === '5' || code === '8' || code === '11')) {
         console.log('Stale cancel/client error ignored in InboxScreen');
         return;
       }
