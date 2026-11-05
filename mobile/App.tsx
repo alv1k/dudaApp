@@ -21,7 +21,7 @@ import { AppIcon } from './src/components/AppIcon';
 import { IconName } from './src/widgets/widgetIcons';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
-import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI } from './src/api/client';
+import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI, PantryAPI, RecipesAPI } from './src/api/client';
 import { NotificationService } from './src/api/notifications';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
@@ -54,8 +54,12 @@ function MainApp() {
     // Обновляем виджеты при старте из локального кэша
     updateAppWidgets();
 
-    // Фоновая синхронизация свежих данных с сервера при запуске
-    syncInitialData();
+    // Фоновая синхронизация свежих данных с сервера при запуске (только для авторизованных)
+    LocalStorage.getToken().then((token) => {
+      if (token) {
+        syncInitialData();
+      }
+    });
 
     // Синхронизация расписания локальных уведомлений на Android
     syncNotificationSchedule();
@@ -97,24 +101,40 @@ function MainApp() {
       await Promise.allSettled([
         TasksAPI.getAll('today'),
         TasksAPI.getAll('soon'),
-        InboxAPI.getAll(true),
-        ShoppingAPI.getAll(false),
+        TasksAPI.getAll('1_6_months'),
+        TasksAPI.getAll('household'),
+        InboxAPI.getAll(false),
+        ShoppingAPI.getAll(),
+        PantryAPI.getAll(),
+        RecipesAPI.getAll(),
       ]);
       updateAppWidgets();
     } catch { }
   };
 
   const loadCurrentUser = async () => {
+    const token = await LocalStorage.getToken();
+    if (!token) {
+      setUser(null);
+      return;
+    }
     const localUser = await LocalStorage.getUser();
     setUser(localUser);
     try {
       const serverUser = await AuthAPI.getMe();
       if (serverUser) setUser(serverUser);
+      else setUser(null);
     } catch { }
   };
 
   const handleAuthChange = async () => {
-    await loadCurrentUser();
+    const token = await LocalStorage.getToken();
+    if (token) {
+      await loadCurrentUser();
+      await syncInitialData();
+    } else {
+      setUser(null);
+    }
     setRefreshKey((k) => k + 1);
     updateAppWidgets();
   };

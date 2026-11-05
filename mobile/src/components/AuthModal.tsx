@@ -264,7 +264,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       onAuthChange?.();
       setTimeout(() => {
         setSuccessMsg('');
-      }, 1500);
+        onClose();
+      }, 1200);
     } catch (e: any) {
       setErrorMsg('Не удалось выйти');
     } finally {
