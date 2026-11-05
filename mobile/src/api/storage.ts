@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Appearance } from 'react-native';
 
 const KEYS = {
   INBOX: '@duda:inbox',
@@ -326,7 +327,47 @@ export const LocalStorage = {
     }
   },
 
-  // 7. Пользователь и авторизация
+  // 7. Тема оформления приложения и виджетов ('system' | 'dark' | 'light')
+  async getThemePreference(): Promise<'system' | 'dark' | 'light'> {
+    try {
+      const val = (await AsyncStorage.getItem('@duda:app_theme'))
+        || (await AsyncStorage.getItem('@duda:widget_theme'))
+        || (await AsyncStorage.getItem('@lifepantry:widget_theme'));
+      if (val === 'dark' || val === 'light' || val === 'system') {
+        return val;
+      }
+      return 'system';
+    } catch {
+      return 'system';
+    }
+  },
+
+  async setThemePreference(theme: 'system' | 'dark' | 'light') {
+    try {
+      await AsyncStorage.setItem('@duda:app_theme', theme);
+      await AsyncStorage.setItem('@duda:widget_theme', theme);
+    } catch (e) {
+      console.warn('LocalStorage.setThemePreference error:', e);
+    }
+  },
+
+  // Вычисление эффективной темы виджетов ('dark' | 'light') с учетом системной настройки
+  async getWidgetTheme(): Promise<'dark' | 'light'> {
+    try {
+      const pref = await this.getThemePreference();
+      if (pref === 'dark') return 'dark';
+      if (pref === 'light') return 'light';
+      return Appearance.getColorScheme() === 'light' ? 'light' : 'dark';
+    } catch {
+      return Appearance.getColorScheme() === 'light' ? 'light' : 'dark';
+    }
+  },
+
+  async setWidgetTheme(theme: 'dark' | 'light' | 'system') {
+    return this.setThemePreference(theme);
+  },
+
+  // 8. Пользователь и авторизация
   async getToken(): Promise<string | null> {
     try {
       return await getItemWithFallback(KEYS.TOKEN);
@@ -368,9 +409,38 @@ export const LocalStorage = {
     }
   },
 
+  async resetToGuest() {
+    try {
+      await AsyncStorage.multiRemove([
+        KEYS.TOKEN,
+        KEYS.USER,
+        KEYS.SYNC_QUEUE,
+        '@lifepantry:token',
+        '@lifepantry:user',
+        '@lifepantry:sync_queue',
+        '@lifepantry:tasks',
+        '@lifepantry:shopping',
+        '@lifepantry:pantry',
+        '@lifepantry:inbox',
+        '@lifepantry:recipes',
+        '@lifepantry:notifications',
+      ]);
+      await AsyncStorage.multiSet([
+        [KEYS.TASKS, JSON.stringify(INITIAL_TASKS)],
+        [KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING)],
+        [KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY)],
+        [KEYS.INBOX, JSON.stringify(INITIAL_INBOX)],
+        [KEYS.RECIPES, JSON.stringify(INITIAL_RECIPES)],
+        [KEYS.NOTIFICATIONS, JSON.stringify(DEFAULT_NOTIFICATION_SETTINGS)],
+      ]);
+    } catch (e) {
+      console.warn('LocalStorage.resetToGuest error:', e);
+    }
+  },
+
   async logout() {
     try {
-      await AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER]);
+      await this.resetToGuest();
     } catch (e) {
       console.warn('LocalStorage.logout error:', e);
     }

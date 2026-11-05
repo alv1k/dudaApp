@@ -18,6 +18,7 @@ import Voice from '@react-native-voice/voice';
 import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI } from '../api/client';
 import { AppIcon } from './AppIcon';
+import { useTheme } from '../theme/ThemeContext';
 
 interface QuickCaptureModalProps {
   visible: boolean;
@@ -27,6 +28,7 @@ interface QuickCaptureModalProps {
 }
 
 export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false }: QuickCaptureModalProps) {
+  const { colors } = useTheme();
   const [activeMode, setActiveMode] = useState<'voice' | 'text'>('voice');
   const [text, setText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -42,6 +44,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const countdownIntervalRef = useRef<any>(null);
   const startTimerRef = useRef<any>(null);
   const sessionStartTimeRef = useRef<number>(0);
+  const hasReceivedResultsRef = useRef(false);
   const inputRef = useRef<TextInput>(null);
 
   // Синхронизация режима при открытии
@@ -99,6 +102,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     setText('');
     recognizedBaseTextRef.current = '';
     lastPartialTextRef.current = '';
+    hasReceivedResultsRef.current = false;
     setIsRecording(false);
     setSaving(false);
     setSavedSuccess(false);
@@ -118,29 +122,36 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
     Voice.onSpeechStart = () => {
       cancelAutoSave();
+      hasReceivedResultsRef.current = false;
       setIsRecording(true);
       setStatusMessage('Говорите, слушаю...');
     };
 
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
-      // Фиксируем распознанное в сессии
-      if (lastPartialTextRef.current) {
-        const combined = recognizedBaseTextRef.current
-          ? `${recognizedBaseTextRef.current} ${lastPartialTextRef.current}`.trim()
-          : lastPartialTextRef.current.trim();
-        recognizedBaseTextRef.current = combined;
-        setText(combined);
-        lastPartialTextRef.current = '';
-      }
-
-      const currentContent = recognizedBaseTextRef.current || text.trim();
-      if (currentContent && !isSavingRef.current) {
-        // Не закрываем сразу, запускаем таймер с возможностью дополнить
-        startAutoSaveCountdown(currentContent);
-      } else if (!currentContent) {
-        setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
-      }
+      // Важно: Android SpeechRecognizer вызывает onSpeechResults сразу после onSpeechEnd.
+      // Не склеиваем здесь текст с базой, чтобы фраза не задваивалась!
+      // Запускаем отложенную проверку: если onSpeechResults не пришел, используем резерв.
+      setTimeout(() => {
+        if (!hasReceivedResultsRef.current && lastPartialTextRef.current) {
+          const fallback = lastPartialTextRef.current.trim();
+          const combined = recognizedBaseTextRef.current
+            ? `${recognizedBaseTextRef.current} ${fallback}`.trim()
+            : fallback;
+          setText(combined);
+          lastPartialTextRef.current = '';
+          if (combined && !isSavingRef.current) {
+            startAutoSaveCountdown(combined);
+          }
+        } else {
+          const currentContent = text.trim() || recognizedBaseTextRef.current;
+          if (currentContent && !isSavingRef.current) {
+            startAutoSaveCountdown(currentContent);
+          } else if (!currentContent) {
+            setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
+          }
+        }
+      }, 400);
     };
 
     Voice.onSpeechPartialResults = (e: any) => {
@@ -158,13 +169,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
     Voice.onSpeechResults = (e: any) => {
       cancelAutoSave();
+      hasReceivedResultsRef.current = true;
       const candidates = e.value || [];
-      const best = candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current;
+      const best = (candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current || '').trim();
       if (best) {
         const combined = recognizedBaseTextRef.current
           ? `${recognizedBaseTextRef.current} ${best}`.trim()
-          : best.trim();
-        recognizedBaseTextRef.current = combined;
+          : best;
         setText(combined);
         lastPartialTextRef.current = '';
         setIsRecording(false);
@@ -256,6 +267,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       } catch {}
 
       sessionStartTimeRef.current = Date.now();
+      hasReceivedResultsRef.current = false;
       // При повторном запуске сохраняем уже набранный текст в базу
       if (text.trim()) {
         recognizedBaseTextRef.current = text.trim();
@@ -331,7 +343,15 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <View style={styles.card}>
+        <TouchableOpacity
+          activeOpacity={1}
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            cancelAutoSave();
+            onClose();
+          }}
+        />
+        <View style={[styles.card, { backgroundColor: colors.headerBg, borderColor: colors.cardBorder }]}>
           {/* Заголовок */}
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -340,12 +360,12 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 size={18}
                 style={{ marginRight: 8 }}
               />
-              <Text style={styles.title}>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>
                 {activeMode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="cross" size={14} />
+            <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.inputBg }]}>
+              <AppIcon name="cross" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -353,13 +373,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           {activeMode === 'voice' && (
             <View style={styles.voiceContainer}>
               <TouchableOpacity
-                style={[styles.bigMicBtn, isRecording && styles.bigMicActive]}
+                style={[styles.bigMicBtn, { backgroundColor: colors.isDark ? '#1E293B' : '#EFF6FF', borderColor: '#3B82F6' }, isRecording && styles.bigMicActive]}
                 onPress={isRecording ? () => Voice.stop() : () => startVoiceSession()}
               >
                 <AppIcon
                   name="microphone"
                   size={36}
-                  color={isRecording ? '#EF4444' : '#FFFFFF'}
+                  color={isRecording ? '#EF4444' : (colors.isDark ? '#FFFFFF' : '#2563EB')}
                 />
               </TouchableOpacity>
 
@@ -370,8 +390,8 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
               {/* Превью текста, если уже есть распознанные слова */}
               {text.trim().length > 0 && (
-                <View style={styles.recognizedCard}>
-                  <Text style={styles.recognizedText} numberOfLines={4}>
+                <View style={[styles.recognizedCard, { backgroundColor: colors.cardBgSubtle, borderColor: colors.cardBorder }]}>
+                  <Text style={[styles.recognizedText, { color: colors.textPrimary }]} numberOfLines={4}>
                     {text}
                   </Text>
                 </View>
@@ -393,18 +413,18 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
                   <View style={styles.secondaryActions}>
                     <TouchableOpacity
-                      style={styles.editBtn}
+                      style={[styles.editBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
                       onPress={switchToTextMode}
                     >
-                      <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} />
-                      <Text style={styles.editBtnText}>Редактировать текстом</Text>
+                      <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} color={colors.textSecondary} />
+                      <Text style={[styles.editBtnText, { color: colors.textSecondary }]}>Редактировать текстом</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.resetBtn}
+                      style={[styles.resetBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}
                       onPress={resetState}
                     >
-                      <Text style={styles.resetBtnText}>Сброс</Text>
+                      <Text style={[styles.resetBtnText, { color: colors.textSecondary }]}>Сброс</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -428,9 +448,16 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
             <View style={styles.textContainer}>
               <TextInput
                 ref={inputRef}
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.inputBorder,
+                    color: colors.textPrimary,
+                  },
+                ]}
                 placeholder="Напишите задачу, мысль или покупку..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 value={text}
                 onChangeText={(val) => {
                   setText(val);
@@ -444,10 +471,10 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
               <View style={styles.actionRow}>
                 <TouchableOpacity
-                  style={styles.switchModeBtn}
+                  style={[styles.switchModeBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
                   onPress={switchToVoiceMode}
                 >
-                  <AppIcon name="microphone" size={18} />
+                  <AppIcon name="microphone" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
 
                 <TouchableOpacity

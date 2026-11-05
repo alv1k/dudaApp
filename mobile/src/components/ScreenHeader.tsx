@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { AppIcon } from './AppIcon';
 import { IconName } from '../widgets/widgetIcons';
+import { useTheme } from '../theme/ThemeContext';
 
 export interface ScreenHeaderProps {
   icon: IconName;
@@ -33,6 +34,7 @@ export function ScreenHeader({
   containerStyle,
 }: ScreenHeaderProps) {
   const theme = screenThemeColors[icon];
+  const { colors } = useTheme();
 
   return (
     <View style={[styles.header, containerStyle]}>
@@ -50,13 +52,17 @@ export function ScreenHeader({
           >
             <AppIcon name={icon} size={22} color={theme?.color} />
           </View>
-          <Text style={styles.titleText} numberOfLines={1}>
+          <Text style={[styles.titleText, { color: colors.textPrimary }]} numberOfLines={1}>
             {title}
           </Text>
         </View>
         {rightElement ? <View style={styles.rightSlot}>{rightElement}</View> : null}
       </View>
-      {subtitle ? <Text style={styles.subtitleText}>{subtitle}</Text> : null}
+      {subtitle ? (
+        <Text style={[styles.subtitleText, { color: colors.textSecondary }]}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 }

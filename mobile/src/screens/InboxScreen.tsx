@@ -21,8 +21,10 @@ import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme } from '../theme/ThemeContext';
 
 export function InboxScreen() {
+  const { colors } = useTheme();
   const [items, setItems] = useState<any[]>([]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -368,7 +370,7 @@ export function InboxScreen() {
   const isOnline = getServerStatus();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="inbox"
         title="Буфер"
@@ -391,12 +393,26 @@ export function InboxScreen() {
       />
 
       {/* Поле ввода + кнопка микрофона */}
-      <View style={styles.inputContainer}>
+      <View
+        style={[
+          styles.inputContainer,
+          {
+            backgroundColor: colors.inputBg,
+            borderColor: colors.inputBorder,
+          },
+        ]}
+      >
         <TextInput
           ref={inputRef}
-          style={styles.textInput}
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: 'transparent',
+              color: colors.textPrimary,
+            },
+          ]}
           placeholder="Напишите задачу или мысль..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={handleManualAdd}
@@ -404,17 +420,21 @@ export function InboxScreen() {
           numberOfLines={1}
         />
         <TouchableOpacity
-          style={[styles.voiceBtn, isRecording && styles.voiceBtnActive]}
+          style={[
+            styles.voiceBtn,
+            { backgroundColor: colors.isDark ? '#334155' : '#E2E8F0' },
+            isRecording && styles.voiceBtnActive,
+          ]}
           onPress={toggleRecording}
         >
           <AppIcon
             name="microphone"
             size={18}
-            color={isRecording ? '#EF4444' : '#FFFFFF'}
+            color={isRecording ? '#EF4444' : (colors.isDark ? '#FFFFFF' : '#475569')}
           />
         </TouchableOpacity>
         <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
-          <AppIcon name="send" size={16} />
+          <AppIcon name="send" size={16} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -429,12 +449,15 @@ export function InboxScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>Буфер пуст! Все мысли разобраны</Text>
             </View>
           }
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={styles.card}
+              style={[
+                styles.card,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+              ]}
               onPress={() => setSelectedItem(item)}
               onLongPress={() => copyWithToast(item.raw_text, 'Буфер')}
               activeOpacity={0.7}
@@ -445,10 +468,10 @@ export function InboxScreen() {
                     <AppIcon
                       name={item.source === 'voice' ? 'microphone' : 'pencil'}
                       size={12}
-                      color="#64748B"
+                      color={colors.textMuted}
                       style={{ marginRight: 4 }}
                     />
-                    <Text style={styles.cardSource}>
+                    <Text style={[styles.cardSource, { color: colors.textSecondary }]}>
                       {item.source === 'voice' ? 'Голос' : 'Текст'} •{' '}
                       {(() => {
                         const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
@@ -462,7 +485,7 @@ export function InboxScreen() {
                     {(() => {
                       const isOffline = item.is_offline ?? (typeof item.id === 'number' && item.id > 1000000000000);
                       return (
-                        <View style={styles.syncBadgeContainer}>
+                        <View style={[styles.syncBadgeContainer, { backgroundColor: colors.isDark ? '#35363a96' : '#E2E8F0' }]}>
                           <AppIcon
                             name={isOffline ? 'checkSingle' : 'checkDouble'}
                             size={11}
@@ -472,17 +495,17 @@ export function InboxScreen() {
                       );
                     })()}
                   </View>
-                  <Text style={styles.cardText}>{item.raw_text}</Text>
+                  <Text style={[styles.cardText, { color: colors.textPrimary }]}>{item.raw_text}</Text>
                 </View>
                 <View style={styles.cardActions}>
                   <TouchableOpacity
-                    style={styles.triageBtn}
+                    style={[styles.triageBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}
                     onPress={() => setSelectedItem(item)}
                   >
-                    <Text style={styles.triageBtnText}>Распределить ➔</Text>
+                    <Text style={[styles.triageBtnText, { color: colors.isDark ? '#38BDF8' : '#0284C7' }]}>Распределить ➔</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.editCardBtn}
+                    style={[styles.editCardBtn, { backgroundColor: colors.cardBgSubtle }] }
                     onPress={() => handleStartEdit(item)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -503,106 +526,110 @@ export function InboxScreen() {
       )}
 
       {/* Модалка распределения в 1 тап */}
-      <Modal visible={!!selectedItem} transparent animationType="fade">
+      <Modal visible={!!selectedItem} transparent animationType="fade" onRequestClose={() => setSelectedItem(null)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Куда отправить запись?</Text>
+          <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setSelectedItem(null)} />
+          <View style={[styles.modalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Куда отправить запись?</Text>
             <View style={styles.modalTextRow}>
-              <Text style={styles.modalItemText} numberOfLines={3}>«{selectedItem?.raw_text}»</Text>
+              <Text style={[styles.modalItemText, { color: colors.textSecondary }]} numberOfLines={3}>«{selectedItem?.raw_text}»</Text>
               <TouchableOpacity
-                style={styles.modalEditInlineBtn}
+                style={[
+                  styles.modalEditInlineBtn,
+                  !colors.isDark && { backgroundColor: '#E0F2FE' },
+                ]}
                 onPress={() => {
                   const target = selectedItem;
                   setSelectedItem(null);
                   handleStartEdit(target);
                 }}
               >
-                <AppIcon name="pencil" size={13} color="#38BDF8" style={{ marginRight: 4 }} />
-                <Text style={styles.modalEditInlineText}>Изменить</Text>
+                <AppIcon name="pencil" size={13} color={colors.isDark ? '#38BDF8' : '#0284C7'} style={{ marginRight: 4 }} />
+                <Text style={[styles.modalEditInlineText, !colors.isDark && { color: '#0284C7' }]}>Изменить</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.actionGrid}>
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnToday]}
+                style={[styles.actionBtn, styles.btnToday, !colors.isDark && { backgroundColor: '#E0F2FE', borderColor: '#38BDF8' }]}
                 onPress={() => handleConvert('task', 'today')}
               >
                 <AppIcon name="calendar" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#38BDF8' }]}>Дело на Сегодня</Text>
-                  <Text style={styles.actionBtnSubtitle}>Текущие задачи и срочные дела</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#38BDF8' : '#0284C7' }]}>Дело на Сегодня</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Текущие задачи и срочные дела</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnSoon]}
+                style={[styles.actionBtn, styles.btnSoon, !colors.isDark && { backgroundColor: '#EEF2FF', borderColor: '#818CF8' }]}
                 onPress={() => handleConvert('task', 'soon')}
               >
                 <AppIcon name="hourglass" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#818CF8' }]}>В скором времени</Text>
-                  <Text style={styles.actionBtnSubtitle}>Ближайшие дни и недели</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#818CF8' : '#4338CA' }]}>В скором времени</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Ближайшие дни и недели</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnLong]}
+                style={[styles.actionBtn, styles.btnLong, !colors.isDark && { backgroundColor: '#FAF5FF', borderColor: '#C084FC' }]}
                 onPress={() => handleConvert('task', '1_6_months')}
               >
                 <AppIcon name="telescope" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#C084FC' }]}>Через 1–6 месяцев</Text>
-                  <Text style={styles.actionBtnSubtitle}>Долгосрочные цели и планы</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#C084FC' : '#7E22CE' }]}>Через 1–6 месяцев</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Долгосрочные цели и планы</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnHousehold]}
+                style={[styles.actionBtn, styles.btnHousehold, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }]}
                 onPress={() => handleConvert('task', 'household')}
               >
                 <AppIcon name="household" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#FB923C' }]}>Бытовое и Заметки</Text>
-                  <Text style={styles.actionBtnSubtitle}>Размеры (одеяла, окна), параметры дома</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#FB923C' : '#C2410C' }]}>Бытовое и Заметки</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Размеры (одеяла, окна), параметры дома</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnShopping]}
+                style={[styles.actionBtn, styles.btnShopping, !colors.isDark && { backgroundColor: '#D1FAE5', borderColor: '#059669' }]}
                 onPress={() => handleConvert('shopping')}
               >
                 <AppIcon name="cart" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#34D399' }]}>В список покупок</Text>
-                  <Text style={styles.actionBtnSubtitle}>Продукты и товары для дома</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#34D399' : '#047857' }]}>В список покупок</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Продукты и товары для дома</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnPantry]}
+                style={[styles.actionBtn, styles.btnPantry, !colors.isDark && { backgroundColor: '#CCFBF1', borderColor: '#0D9488' }]}
                 onPress={() => handleConvert('pantry')}
               >
                 <AppIcon name="pantry" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#2DD4BF' }]}>В кладовую</Text>
-                  <Text style={styles.actionBtnSubtitle}>Учет домашних припасов</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#2DD4BF' : '#0F766E' }]}>В кладовую</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Учет домашних припасов</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnRecipe]}
+                style={[styles.actionBtn, styles.btnRecipe, !colors.isDark && { backgroundColor: '#FFE4E6', borderColor: '#E11D48' }]}
                 onPress={() => handleConvert('recipe')}
               >
                 <AppIcon name="kitchen" size={20} style={{ marginRight: 10 }} />
                 <View style={styles.actionBtnContent}>
-                  <Text style={[styles.actionBtnTitle, { color: '#FB7185' }]}>Идея рецепта</Text>
-                  <Text style={styles.actionBtnSubtitle}>Кулинарные идеи и блюда</Text>
+                  <Text style={[styles.actionBtnTitle, { color: colors.isDark ? '#FB7185' : '#BE123C' }]}>Идея рецепта</Text>
+                  <Text style={[styles.actionBtnSubtitle, { color: colors.textSecondary }]}>Кулинарные идеи и блюда</Text>
                 </View>
               </TouchableOpacity>
 
               {/* Кнопка удаления прямо из модалки */}
               <TouchableOpacity
-                style={[styles.actionBtn, styles.btnDelete]}
+                style={[styles.actionBtn, styles.btnDelete, !colors.isDark && { backgroundColor: '#FEE2E2', borderColor: '#DC2626' }]}
                 onPress={() => handleDelete(selectedItem.id)}
               >
                 <AppIcon name="trash" size={20} style={{ marginRight: 10 }} />
@@ -616,27 +643,28 @@ export function InboxScreen() {
               style={styles.cancelBtn}
               onPress={() => setSelectedItem(null)}
             >
-              <Text style={styles.cancelBtnText}>Отмена</Text>
+              <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Отмена</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
       {/* Модальное окно редактирования записи */}
-      <Modal visible={!!editingItem} transparent animationType="fade">
+      <Modal visible={!!editingItem} transparent animationType="fade" onRequestClose={() => setEditingItem(null)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setEditingItem(null)} />
+          <View style={[styles.modalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
             <View style={styles.editModalHeader}>
               <AppIcon name="pencil" size={18} color="#38BDF8" style={{ marginRight: 8 }} />
-              <Text style={styles.modalTitle}>Редактирование записи</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Редактирование записи</Text>
             </View>
 
             <TextInput
-              style={styles.editInput}
+              style={[styles.editInput, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.textPrimary }]}
               value={editText}
               onChangeText={setEditText}
               placeholder="Текст записи..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               multiline
               autoFocus
               textAlignVertical="top"
@@ -644,11 +672,11 @@ export function InboxScreen() {
 
             <View style={styles.modalButtonsRow}>
               <TouchableOpacity
-                style={[styles.modalActionBtn, styles.cancelModalBtn]}
+                style={[styles.modalActionBtn, styles.cancelModalBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}
                 onPress={() => setEditingItem(null)}
                 disabled={savingEdit}
               >
-                <Text style={styles.cancelBtnText}>Отмена</Text>
+                <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Отмена</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

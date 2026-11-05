@@ -52,9 +52,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   }
 
   // 2. Отрисовка актуального состояния виджетов (мгновенно из локального кэша)
+  const widgetTheme = await LocalStorage.getWidgetTheme();
+
   switch (widgetInfo.widgetName) {
     case 'QuickCaptureWidget': {
-      renderWidget(<QuickCaptureWidget />);
+      renderWidget(<QuickCaptureWidget theme={widgetTheme} />);
       break;
     }
 
@@ -83,6 +85,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       renderWidget(
         <TodayTasksWidget
           variant={variant}
+          theme={widgetTheme}
           activeTab={activeTab}
           tasks={tasks}
           unallocated={unallocated}
@@ -113,6 +116,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
             renderWidget(
               <TodayTasksWidget
                 variant={variant}
+                theme={widgetTheme}
                 activeTab={activeTab}
                 tasks={remoteTasks}
                 unallocated={freshUnalloc}

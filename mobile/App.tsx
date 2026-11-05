@@ -21,8 +21,9 @@ import { AppIcon } from './src/components/AppIcon';
 import { IconName } from './src/widgets/widgetIcons';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
-import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI } from './src/api/client';
+import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI, PantryAPI, RecipesAPI } from './src/api/client';
 import { NotificationService } from './src/api/notifications';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'inbox' | 'tasks' | 'household' | 'kitchen' | 'shopping';
 
@@ -37,7 +38,8 @@ const tabThemes: Record<
   shopping: { label: 'Покупки', icon: 'cart', color: '#10B981', bg: 'rgba(16, 185, 129, 0.18)' },
 };
 
-export default function App() {
+function MainApp() {
+  const { colors, resolvedTheme } = useTheme();
   const [currentTab, setCurrentTab] = useState<TabKey>('inbox');
   const [quickModalMode, setQuickModalMode] = useState<'voice' | 'text' | null>(null);
   const [isFromWidget, setIsFromWidget] = useState(false);
@@ -52,8 +54,12 @@ export default function App() {
     // Обновляем виджеты при старте из локального кэша
     updateAppWidgets();
 
-    // Фоновая синхронизация свежих данных с сервера при запуске
-    syncInitialData();
+    // Фоновая синхронизация свежих данных с сервера при запуске (только для авторизованных)
+    LocalStorage.getToken().then((token) => {
+      if (token) {
+        syncInitialData();
+      }
+    });
 
     // Синхронизация расписания локальных уведомлений на Android
     syncNotificationSchedule();
@@ -95,24 +101,40 @@ export default function App() {
       await Promise.allSettled([
         TasksAPI.getAll('today'),
         TasksAPI.getAll('soon'),
-        InboxAPI.getAll(true),
-        ShoppingAPI.getAll(false),
+        TasksAPI.getAll('1_6_months'),
+        TasksAPI.getAll('household'),
+        InboxAPI.getAll(false),
+        ShoppingAPI.getAll(),
+        PantryAPI.getAll(),
+        RecipesAPI.getAll(),
       ]);
       updateAppWidgets();
     } catch { }
   };
 
   const loadCurrentUser = async () => {
+    const token = await LocalStorage.getToken();
+    if (!token) {
+      setUser(null);
+      return;
+    }
     const localUser = await LocalStorage.getUser();
     setUser(localUser);
     try {
       const serverUser = await AuthAPI.getMe();
       if (serverUser) setUser(serverUser);
+      else setUser(null);
     } catch { }
   };
 
   const handleAuthChange = async () => {
-    await loadCurrentUser();
+    const token = await LocalStorage.getToken();
+    if (token) {
+      await loadCurrentUser();
+      await syncInitialData();
+    } else {
+      setUser(null);
+    }
     setRefreshKey((k) => k + 1);
     updateAppWidgets();
   };
@@ -136,27 +158,42 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0F19" />
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.headerBg} />
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
         {/* Верхняя панель (Header Bar) с названием и профилем */}
-        <View style={styles.topHeader}>
+        <View
+          style={[
+            styles.topHeader,
+            { backgroundColor: colors.headerBg, borderBottomColor: colors.borderDivider },
+          ]}
+        >
           <View style={styles.brandRow}>
             <Image source={require('./assets/duda-icon.png')} style={styles.brandIcon} />
-            <Text style={styles.brandTitle}>Duda</Text>
-            <View style={styles.onlineBadge}>
+            <Text style={[styles.brandTitle, { color: resolvedTheme === 'light' ? '#0284C7' : '#64cdfae8' }]}>
+              Duda
+            </Text>
+            <View
+              style={[
+                styles.onlineBadge,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder, borderWidth: 1 },
+              ]}
+            >
               <View style={[styles.statusDot, user ? styles.dotUser : styles.dotGuest]} />
-              <Text style={styles.statusText}>{user ? 'В сети' : 'Гость'}</Text>
+              <Text style={[styles.statusText, { color: colors.textSecondary }]}>{user ? 'В сети' : 'Гость'}</Text>
             </View>
           </View>
 
           <TouchableOpacity
-            style={styles.profileBtn}
+            style={[
+              styles.profileBtn,
+              { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            ]}
             onPress={() => setAuthModalVisible(true)}
             activeOpacity={0.7}
           >
-            <AppIcon name={user ? 'user' : 'key'} size={15} style={{ marginRight: 6 }} />
-            <Text style={styles.profileUsername} numberOfLines={1}>
+            <AppIcon name={user ? 'user' : 'key'} size={15} style={{ marginRight: 6 }} color={colors.textSecondary} />
+            <Text style={[styles.profileUsername, { color: colors.textPrimary }]} numberOfLines={1}>
               {user ? user.username : 'Войти'}
             </Text>
           </TouchableOpacity>
@@ -172,7 +209,12 @@ export default function App() {
         </View>
 
         {/* Нижняя навигация (Bottom Bar) с акцентными цветными тенями */}
-        <View style={styles.bottomBar}>
+        <View
+          style={[
+            styles.bottomBar,
+            { backgroundColor: colors.headerBg, borderTopColor: colors.borderDivider },
+          ]}
+        >
           {(['inbox', 'tasks', 'household', 'kitchen', 'shopping'] as TabKey[]).map((tab) => {
             const isActive = currentTab === tab;
             const theme = tabThemes[tab];
@@ -196,13 +238,15 @@ export default function App() {
                   <AppIcon
                     name={theme.icon}
                     size={22}
-                    color={isActive ? theme.color : '#94A3B8'}
+                    color={isActive ? theme.color : colors.textSecondary}
                   />
                 </View>
                 <Text
                   style={[
                     styles.navLabel,
-                    isActive && { color: theme.color, fontWeight: 'bold' },
+                    isActive
+                      ? { color: theme.color, fontWeight: 'bold' }
+                      : { color: colors.textSecondary },
                   ]}
                 >
                   {theme.label}
@@ -231,6 +275,14 @@ export default function App() {
         />
       </View>
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <MainApp />
+    </ThemeProvider>
   );
 }
 

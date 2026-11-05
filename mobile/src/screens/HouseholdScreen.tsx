@@ -14,10 +14,12 @@ import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { IconName } from '../widgets/widgetIcons';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme } from '../theme/ThemeContext';
 
 type HouseholdFilter = 'all' | 'sizes' | 'hardware' | 'info';
 
 export function HouseholdScreen() {
+  const { colors } = useTheme();
   const [items, setItems] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -125,7 +127,7 @@ export function HouseholdScreen() {
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="household"
         title="Быт и заметки"
@@ -134,12 +136,17 @@ export function HouseholdScreen() {
 
       {/* Быстрый поиск (если записей больше 2) */}
       {items.length > 2 && (
-        <View style={styles.searchRow}>
-          <AppIcon name="search" size={16} style={{ marginRight: 8 }} />
+        <View
+          style={[
+            styles.searchRow,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+          ]}
+        >
+          <AppIcon name="search" size={16} style={{ marginRight: 8 }} color={colors.textSecondary} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Найти размер или вещь..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             multiline={false}
@@ -147,7 +154,7 @@ export function HouseholdScreen() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <AppIcon name="cross" size={14} />
+              <AppIcon name="cross" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
@@ -156,40 +163,80 @@ export function HouseholdScreen() {
       {/* Фильтр-теги: Все / Размеры / Оснащение / Инфо */}
       <View style={styles.filterRow}>
         <TouchableOpacity
-          style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
+          style={[
+            styles.filterChip,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeFilter === 'all' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
+          ]}
           onPress={() => setActiveFilter('all')}
         >
-          <Text style={[styles.filterChipText, activeFilter === 'all' && styles.filterChipTextActive]}>
+          <Text
+            style={[
+              styles.filterChipText,
+              { color: colors.textSecondary },
+              activeFilter === 'all' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
+            ]}
+          >
             Все ({items.length})
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.filterChip, activeFilter === 'sizes' && styles.filterChipActive]}
+          style={[
+            styles.filterChip,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeFilter === 'sizes' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
+          ]}
           onPress={() => setActiveFilter('sizes')}
         >
-          <AppIcon name="ruler" size={13} style={{ marginRight: 4 }} />
-          <Text style={[styles.filterChipText, activeFilter === 'sizes' && styles.filterChipTextActive]}>
+          <AppIcon name="ruler" size={13} style={{ marginRight: 4 }} color={activeFilter === 'sizes' ? '#FB923C' : colors.textSecondary} />
+          <Text
+            style={[
+              styles.filterChipText,
+              { color: colors.textSecondary },
+              activeFilter === 'sizes' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
+            ]}
+          >
             Размеры
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.filterChip, activeFilter === 'hardware' && styles.filterChipActive]}
+          style={[
+            styles.filterChip,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeFilter === 'hardware' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
+          ]}
           onPress={() => setActiveFilter('hardware')}
         >
-          <AppIcon name="bulb" size={13} style={{ marginRight: 4 }} />
-          <Text style={[styles.filterChipText, activeFilter === 'hardware' && styles.filterChipTextActive]}>
+          <AppIcon name="bulb" size={13} style={{ marginRight: 4 }} color={activeFilter === 'hardware' ? '#FB923C' : colors.textSecondary} />
+          <Text
+            style={[
+              styles.filterChipText,
+              { color: colors.textSecondary },
+              activeFilter === 'hardware' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
+            ]}
+          >
             Оснащение
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.filterChip, activeFilter === 'info' && styles.filterChipActive]}
+          style={[
+            styles.filterChip,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeFilter === 'info' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
+          ]}
           onPress={() => setActiveFilter('info')}
         >
-          <AppIcon name="household" size={13} style={{ marginRight: 4 }} />
-          <Text style={[styles.filterChipText, activeFilter === 'info' && styles.filterChipTextActive]}>
+          <AppIcon name="household" size={13} style={{ marginRight: 4 }} color={activeFilter === 'info' ? '#FB923C' : colors.textSecondary} />
+          <Text
+            style={[
+              styles.filterChipText,
+              { color: colors.textSecondary },
+              activeFilter === 'info' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
+            ]}
+          >
             Инфо
           </Text>
         </TouchableOpacity>
@@ -199,9 +246,16 @@ export function HouseholdScreen() {
       <View style={styles.inputRow}>
         <TextInput
           ref={inputRef}
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.inputBg,
+              borderColor: colors.inputBorder,
+              color: colors.textPrimary,
+            },
+          ]}
           placeholder="Например: одеяло 136х200..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           value={newTitle}
           onChangeText={setNewTitle}
           onSubmitEditing={handleAdd}
@@ -225,7 +279,7 @@ export function HouseholdScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
                 {searchQuery ? 'Ничего не найдено' : 'Пока нет бытовых заметок. Добавьте первую запись!'}
               </Text>
             </View>
@@ -234,17 +288,20 @@ export function HouseholdScreen() {
             const tag = getItemTag(item.title);
             return (
               <TouchableOpacity
-                style={styles.card}
+                style={[
+                  styles.card,
+                  { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+                ]}
                 activeOpacity={0.7}
                 onLongPress={() => copyWithToast(item.title, 'Заметка')}
               >
-                <View style={styles.tagBadge}>
+                <View style={[styles.tagBadge, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#FB923C' }]}>
                   <AppIcon name={tag.iconName} size={12} style={{ marginRight: 4 }} />
-                  <Text style={styles.tagText}>{tag.label}</Text>
+                  <Text style={[styles.tagText, !colors.isDark && { color: '#C2410C' }]}>{tag.label}</Text>
                 </View>
 
                 <View style={styles.contentCol}>
-                  <Text style={styles.titleText}>{item.title}</Text>
+                  <Text style={[styles.titleText, { color: colors.textPrimary }]}>{item.title}</Text>
                 </View>
 
                 <TouchableOpacity

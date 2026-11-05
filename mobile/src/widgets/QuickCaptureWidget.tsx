@@ -1,9 +1,10 @@
 import React from 'react';
 import { FlexWidget, SvgWidget } from 'react-native-android-widget';
-import { WidgetIcons } from './widgetIcons';
+import { WidgetThemeMode, getWidgetThemePalette } from './widgetThemes';
 
 interface QuickCaptureWidgetProps {
   pendingCount?: number;
+  theme?: WidgetThemeMode;
 }
 
 /**
@@ -11,8 +12,11 @@ interface QuickCaptureWidgetProps {
  * Содержит 2 интерактивные кнопки с векторными иконками:
  * - 1-я ячейка: Текстовая запись (карандаш)
  * - 2-я ячейка: Мгновенная голосовая запись (микрофон)
+ * Поддерживает тёмную ('dark') и светлую ('light') темы.
  */
-export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
+export function QuickCaptureWidget(props: QuickCaptureWidgetProps = {}) {
+  const palette = getWidgetThemePalette(props.theme);
+
   return (
     <FlexWidget
       style={{
@@ -26,11 +30,11 @@ export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
         style={{
           height: 'match_parent',
           width: 'match_parent',
-          backgroundColor: '#0F172A',
+          backgroundColor: palette.quickCardBg,
           borderRadius: 3,
           overflow: 'hidden',
           borderWidth: 1,
-          borderColor: '#334155',
+          borderColor: palette.quickBorder,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -44,7 +48,7 @@ export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
           style={{
             flex: 1,
             height: 'match_parent',
-            backgroundColor: '#1E293B',
+            backgroundColor: palette.quickTextBtnBg,
             borderRadius: 3,
             overflow: 'hidden',
             alignItems: 'center',
@@ -53,7 +57,7 @@ export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
           }}
         >
           <SvgWidget
-            svg={WidgetIcons.pencil}
+            svg={palette.quickPencilIcon}
             style={{
               width: 22,
               height: 22,
@@ -68,7 +72,7 @@ export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
           style={{
             flex: 1,
             height: 'match_parent',
-            backgroundColor: '#2563EB',
+            backgroundColor: palette.quickVoiceBtnBg,
             borderRadius: 3,
             overflow: 'hidden',
             flexDirection: 'row',
@@ -78,7 +82,7 @@ export function QuickCaptureWidget(_props: QuickCaptureWidgetProps = {}) {
           }}
         >
           <SvgWidget
-            svg={WidgetIcons.microphone}
+            svg={palette.quickMicIcon}
             style={{
               width: 22,
               height: 22,
