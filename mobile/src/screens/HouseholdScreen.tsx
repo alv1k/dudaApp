@@ -166,7 +166,7 @@ export function HouseholdScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
-            activeFilter === 'all' && styles.filterChipActive,
+            activeFilter === 'all' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
           ]}
           onPress={() => setActiveFilter('all')}
         >
@@ -174,7 +174,7 @@ export function HouseholdScreen() {
             style={[
               styles.filterChipText,
               { color: colors.textSecondary },
-              activeFilter === 'all' && styles.filterChipTextActive,
+              activeFilter === 'all' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
             ]}
           >
             Все ({items.length})
@@ -185,7 +185,7 @@ export function HouseholdScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
-            activeFilter === 'sizes' && styles.filterChipActive,
+            activeFilter === 'sizes' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
           ]}
           onPress={() => setActiveFilter('sizes')}
         >
@@ -194,7 +194,7 @@ export function HouseholdScreen() {
             style={[
               styles.filterChipText,
               { color: colors.textSecondary },
-              activeFilter === 'sizes' && styles.filterChipTextActive,
+              activeFilter === 'sizes' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
             ]}
           >
             Размеры
@@ -205,7 +205,7 @@ export function HouseholdScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
-            activeFilter === 'hardware' && styles.filterChipActive,
+            activeFilter === 'hardware' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
           ]}
           onPress={() => setActiveFilter('hardware')}
         >
@@ -214,7 +214,7 @@ export function HouseholdScreen() {
             style={[
               styles.filterChipText,
               { color: colors.textSecondary },
-              activeFilter === 'hardware' && styles.filterChipTextActive,
+              activeFilter === 'hardware' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
             ]}
           >
             Оснащение
@@ -225,7 +225,7 @@ export function HouseholdScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
-            activeFilter === 'info' && styles.filterChipActive,
+            activeFilter === 'info' && [styles.filterChipActive, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#EA580C' }],
           ]}
           onPress={() => setActiveFilter('info')}
         >
@@ -234,7 +234,7 @@ export function HouseholdScreen() {
             style={[
               styles.filterChipText,
               { color: colors.textSecondary },
-              activeFilter === 'info' && styles.filterChipTextActive,
+              activeFilter === 'info' && [styles.filterChipTextActive, !colors.isDark && { color: '#C2410C' }],
             ]}
           >
             Инфо
@@ -295,9 +295,9 @@ export function HouseholdScreen() {
                 activeOpacity={0.7}
                 onLongPress={() => copyWithToast(item.title, 'Заметка')}
               >
-                <View style={styles.tagBadge}>
+                <View style={[styles.tagBadge, !colors.isDark && { backgroundColor: '#FFEDD5', borderColor: '#FB923C' }]}>
                   <AppIcon name={tag.iconName} size={12} style={{ marginRight: 4 }} />
-                  <Text style={styles.tagText}>{tag.label}</Text>
+                  <Text style={[styles.tagText, !colors.isDark && { color: '#C2410C' }]}>{tag.label}</Text>
                 </View>
 
                 <View style={styles.contentCol}>

@@ -356,7 +356,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 {activeMode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.inputBg }]}>
               <AppIcon name="cross" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -365,13 +365,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
           {activeMode === 'voice' && (
             <View style={styles.voiceContainer}>
               <TouchableOpacity
-                style={[styles.bigMicBtn, isRecording && styles.bigMicActive]}
+                style={[styles.bigMicBtn, { backgroundColor: colors.isDark ? '#1E293B' : '#EFF6FF', borderColor: '#3B82F6' }, isRecording && styles.bigMicActive]}
                 onPress={isRecording ? () => Voice.stop() : () => startVoiceSession()}
               >
                 <AppIcon
                   name="microphone"
                   size={36}
-                  color={isRecording ? '#EF4444' : '#FFFFFF'}
+                  color={isRecording ? '#EF4444' : (colors.isDark ? '#FFFFFF' : '#2563EB')}
                 />
               </TouchableOpacity>
 
@@ -382,8 +382,8 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
               {/* Превью текста, если уже есть распознанные слова */}
               {text.trim().length > 0 && (
-                <View style={styles.recognizedCard}>
-                  <Text style={styles.recognizedText} numberOfLines={4}>
+                <View style={[styles.recognizedCard, { backgroundColor: colors.cardBgSubtle, borderColor: colors.cardBorder }]}>
+                  <Text style={[styles.recognizedText, { color: colors.textPrimary }]} numberOfLines={4}>
                     {text}
                   </Text>
                 </View>
@@ -405,18 +405,18 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
                   <View style={styles.secondaryActions}>
                     <TouchableOpacity
-                      style={styles.editBtn}
+                      style={[styles.editBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
                       onPress={switchToTextMode}
                     >
-                      <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} />
-                      <Text style={styles.editBtnText}>Редактировать текстом</Text>
+                      <AppIcon name="pencil" size={14} style={{ marginRight: 6 }} color={colors.textSecondary} />
+                      <Text style={[styles.editBtnText, { color: colors.textSecondary }]}>Редактировать текстом</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.resetBtn}
+                      style={[styles.resetBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}
                       onPress={resetState}
                     >
-                      <Text style={styles.resetBtnText}>Сброс</Text>
+                      <Text style={[styles.resetBtnText, { color: colors.textSecondary }]}>Сброс</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -463,10 +463,10 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
               <View style={styles.actionRow}>
                 <TouchableOpacity
-                  style={styles.switchModeBtn}
+                  style={[styles.switchModeBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
                   onPress={switchToVoiceMode}
                 >
-                  <AppIcon name="microphone" size={18} />
+                  <AppIcon name="microphone" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
 
                 <TouchableOpacity

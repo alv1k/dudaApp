@@ -137,13 +137,13 @@ export function TasksScreen() {
   const getTimeframeBadge = (timeframe: string) => {
     switch (timeframe) {
       case 'today':
-        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
+        return { label: 'Сегодня', style: [styles.badgeToday, !colors.isDark && { backgroundColor: '#E0F2FE', borderColor: '#38BDF8' }], textStyle: styles.badgeTextToday };
       case 'soon':
-        return { label: 'Скоро', style: styles.badgeSoon, textStyle: styles.badgeTextSoon };
+        return { label: 'Скоро', style: [styles.badgeSoon, !colors.isDark && { backgroundColor: '#EEF2FF', borderColor: '#818CF8' }], textStyle: styles.badgeTextSoon };
       case '1_6_months':
-        return { label: 'В долгую', style: styles.badgeLong, textStyle: styles.badgeTextLong };
+        return { label: 'В долгую', style: [styles.badgeLong, !colors.isDark && { backgroundColor: '#FAF5FF', borderColor: '#C084FC' }], textStyle: styles.badgeTextLong };
       default:
-        return { label: 'Сегодня', style: styles.badgeToday, textStyle: styles.badgeTextToday };
+        return { label: 'Сегодня', style: [styles.badgeToday, !colors.isDark && { backgroundColor: '#E0F2FE', borderColor: '#38BDF8' }], textStyle: styles.badgeTextToday };
     }
   };
 
@@ -156,18 +156,18 @@ export function TasksScreen() {
       />
 
       {/* Вкладки: Все / Скоро / В долгую / Сегодня */}
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}>
         <TouchableOpacity
           style={[
             styles.tab,
             { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
-            activeTab === 'all' && styles.tabActiveAll,
+            activeTab === 'all' && [styles.tabActiveAll, !colors.isDark && { backgroundColor: '#E2E8F0', borderColor: '#94A3B8' }],
           ]}
           onPress={() => setActiveTab('all')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <AppIcon name="pin" size={12} style={{ marginRight: 4 }} color={activeTab === 'all' ? '#38BDF8' : colors.textSecondary} />
-            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'all' && styles.tabTextActiveAll]}>
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'all' && [styles.tabTextActiveAll, !colors.isDark && { color: '#0F172A' }]]}>
               Все
             </Text>
           </View>
@@ -312,10 +312,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F19', padding: 14 },
   tabs: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
     borderRadius: 10,
     padding: 3,
     marginBottom: 10,
+    gap: 4,
   },
   tab: { flex: 1, paddingVertical: 6, alignItems: 'center', borderRadius: 7 },
   tabText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },

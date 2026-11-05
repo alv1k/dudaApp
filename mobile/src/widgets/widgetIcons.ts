@@ -14,7 +14,7 @@ export const WidgetIcons = {
 
   // Чекбокс задачи (невыполненный)
   taskUnchecked: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-    <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#1E293B" stroke="#475569" stroke-width="2" />
+    <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="#94A3B8" stroke-width="2" />
   </svg>`,
 
   // Календарь (Сегодня / Задачи)
@@ -112,7 +112,7 @@ export const WidgetIcons = {
 
   // Чекбокс списка покупок (не куплен)
   shoppingUnchecked: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-    <circle cx="12" cy="12" r="9" fill="#1E293B" stroke="#475569" stroke-width="2" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#94A3B8" stroke-width="2" />
   </svg>`,
 
   // Чекбокс списка покупок (куплен)

@@ -96,8 +96,8 @@ export function ShoppingScreen() {
         title="Список покупок"
         subtitle="Продукты, хозтовары и покупки для дома"
         rightElement={
-          <TouchableOpacity style={styles.clearBtn} onPress={handleClearBought}>
-            <Text style={styles.clearBtnText}>Очистить купленное</Text>
+          <TouchableOpacity style={[styles.clearBtn, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder, borderWidth: 1 }]} onPress={handleClearBought}>
+            <Text style={[styles.clearBtnText, { color: colors.textSecondary }]}>Очистить купленное</Text>
           </TouchableOpacity>
         }
       />
@@ -171,9 +171,9 @@ export function ShoppingScreen() {
                 </Text>
               </View>
               {item.from_pantry && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#134E4A', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 }}>
-                  <AppIcon name="pantry" size={12} style={{ marginRight: 4 }} />
-                  <Text style={styles.pantryBadge}>из кладовой</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.isDark ? '#134E4A' : '#D1FAE5', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 }}>
+                  <AppIcon name="pantry" size={12} style={{ marginRight: 4 }} color={colors.isDark ? '#2DD4BF' : '#047857'} />
+                  <Text style={[styles.pantryBadge, { color: colors.isDark ? '#F59E0B' : '#047857', marginLeft: 0 }]}>из кладовой</Text>
                 </View>
               )}
             </TouchableOpacity>
