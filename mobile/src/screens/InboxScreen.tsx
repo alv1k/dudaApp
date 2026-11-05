@@ -526,8 +526,9 @@ export function InboxScreen() {
       )}
 
       {/* Модалка распределения в 1 тап */}
-      <Modal visible={!!selectedItem} transparent animationType="fade">
+      <Modal visible={!!selectedItem} transparent animationType="fade" onRequestClose={() => setSelectedItem(null)}>
         <View style={styles.modalOverlay}>
+          <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setSelectedItem(null)} />
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Куда отправить запись?</Text>
             <View style={styles.modalTextRow}>
@@ -649,8 +650,9 @@ export function InboxScreen() {
       </Modal>
 
       {/* Модальное окно редактирования записи */}
-      <Modal visible={!!editingItem} transparent animationType="fade">
+      <Modal visible={!!editingItem} transparent animationType="fade" onRequestClose={() => setEditingItem(null)}>
         <View style={styles.modalOverlay}>
+          <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setEditingItem(null)} />
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
             <View style={styles.editModalHeader}>
               <AppIcon name="pencil" size={18} color="#38BDF8" style={{ marginRight: 8 }} />
