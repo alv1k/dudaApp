@@ -293,11 +293,11 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   };
 
   const renderNotificationSettings = () => (
-    <View style={styles.notifCard}>
-      <View style={styles.notifCardHeader}>
+    <View style={[styles.notifCard, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+      <View style={[styles.notifCardHeader, { borderBottomColor: colors.borderDivider }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <AppIcon name="bell" size={18} style={{ marginRight: 8 }} />
-          <Text style={styles.notifCardTitle}>Настройки уведомлений Duda</Text>
+          <AppIcon name="bell" size={18} style={{ marginRight: 8 }} color={colors.isDark ? '#F8FAFC' : '#0F172A'} />
+          <Text style={[styles.notifCardTitle, { color: colors.textPrimary }]}>Настройки уведомлений Duda</Text>
         </View>
       </View>
 
@@ -330,10 +330,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             ].map((item) => (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.pill, pantryNotifFreq === item.id && styles.pillActive]}
+                style={[styles.pill, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }, pantryNotifFreq === item.id && styles.pillActive]}
                 onPress={() => setPantryNotifFreq(item.id as any)}
               >
-                <Text style={[styles.pillText, pantryNotifFreq === item.id && styles.pillTextActive]}>
+                <Text style={[styles.pillText, { color: colors.textSecondary }, pantryNotifFreq === item.id && styles.pillTextActive]}>
                   {item.label}
                 </Text>
               </TouchableOpacity>
@@ -369,8 +369,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             {/* Системный часовой пояс */}
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <AppIcon name="globe" size={13} style={{ marginRight: 5 }} />
-              <Text style={{ fontSize: 12, color: '#94A3B8' }}>
-                Часовой пояс устройства: <Text style={{ color: '#38BDF8', fontWeight: 'bold' }}>{systemTimeZone}</Text>
+              <Text style={{ fontSize: 12, color: colors.textSecondary }}>
+                Часовой пояс устройства: <Text style={{ color: colors.isDark ? '#38BDF8' : '#0284C7', fontWeight: 'bold' }}>{systemTimeZone}</Text>
               </Text>
             </View>
 
@@ -400,7 +400,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
 
             {/* Поле точного ввода времени (ЧЧ:ММ) */}
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-              <Text style={{ fontSize: 12, color: '#94A3B8', marginRight: 8 }}>Точное время (ЧЧ:ММ):</Text>
+              <Text style={{ fontSize: 12, color: colors.textSecondary, marginRight: 8 }}>Точное время (ЧЧ:ММ):</Text>
               <TextInput
                 style={{
                   backgroundColor: colors.inputBg,
@@ -464,7 +464,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
 
   const renderThemeSettings = () => (
     <View style={[styles.notifCard, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
-      <View style={styles.notifCardHeader}>
+      <View style={[styles.notifCardHeader, { borderBottomColor: colors.borderDivider }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <AppIcon name="sparkles" size={18} style={{ marginRight: 8 }} />
           <Text style={[styles.notifCardTitle, { color: colors.textPrimary }]}>Тема оформления</Text>
@@ -485,7 +485,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
           <TouchableOpacity
             style={[
               styles.pill,
-              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4, backgroundColor: colors.inputBg, borderColor: colors.cardBorder },
               themePreference === 'system' && styles.pillActive,
             ]}
             onPress={() => handleSelectTheme('system')}
@@ -493,6 +493,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             <Text
               style={[
                 styles.pillText,
+                { color: colors.textSecondary },
                 themePreference === 'system' && styles.pillTextActive,
                 { fontSize: 12, fontWeight: 'bold' },
               ]}
@@ -505,7 +506,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
           <TouchableOpacity
             style={[
               styles.pill,
-              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4, backgroundColor: colors.inputBg, borderColor: colors.cardBorder },
               themePreference === 'dark' && styles.pillActive,
             ]}
             onPress={() => handleSelectTheme('dark')}
@@ -513,6 +514,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             <Text
               style={[
                 styles.pillText,
+                { color: colors.textSecondary },
                 themePreference === 'dark' && styles.pillTextActive,
                 { fontSize: 12, fontWeight: 'bold' },
               ]}
@@ -525,7 +527,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
           <TouchableOpacity
             style={[
               styles.pill,
-              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4, backgroundColor: colors.inputBg, borderColor: colors.cardBorder },
               themePreference === 'light' && styles.pillActive,
             ]}
             onPress={() => handleSelectTheme('light')}
@@ -533,6 +535,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             <Text
               style={[
                 styles.pillText,
+                { color: colors.textSecondary },
                 themePreference === 'light' && styles.pillTextActive,
                 { fontSize: 12, fontWeight: 'bold' },
               ]}
@@ -580,12 +583,12 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             {/* Оповещения об успехе или ошибке */}
             {!!errorMsg && (
               <View style={styles.errorBox}>
-                <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+                <Text style={[styles.errorText, !colors.isDark && { color: '#B91C1C' }]}>⚠️ {errorMsg}</Text>
               </View>
             )}
             {!!successMsg && (
               <View style={styles.successBox}>
-                <Text style={styles.successText}>✓ {successMsg}</Text>
+                <Text style={[styles.successText, !colors.isDark && { color: '#15803D' }]}>✓ {successMsg}</Text>
               </View>
             )}
 
@@ -774,7 +777,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   onPress={() => setSyncLocalData(!syncLocalData)}
                   activeOpacity={0.8}
                 >
-                  <View style={[styles.checkbox, syncLocalData && styles.checkboxActive]}>
+                  <View style={[styles.checkbox, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }, syncLocalData && styles.checkboxActive]}>
                     {syncLocalData && <Text style={styles.checkmark}>✓</Text>}
                   </View>
                   <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
@@ -805,7 +808,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   onPress={onClose}
                   disabled={loading}
                 >
-                  <Text style={styles.guestBtnText}>
+                  <Text style={[styles.guestBtnText, { color: colors.textSecondary }]}>
                     Продолжить как гость (оффлайн режим)
                   </Text>
                 </TouchableOpacity>
@@ -821,11 +824,11 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   onPress={() => Linking.openURL('https://duda-tasks.tiinservice.online/')}
                   activeOpacity={0.7}
                 >
-                  <AppIcon name="globe" size={13} color="#64748B" style={{ marginRight: 6 }} />
-                  <Text style={styles.guestWebLinkText}>
+                  <AppIcon name="globe" size={13} color={colors.textSecondary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.guestWebLinkText, { color: colors.textSecondary }]}>
                     Веб-версия задач: duda-tasks.tiinservice.online
                   </Text>
-                  <AppIcon name="externalLink" size={11} color="#64748B" style={{ marginLeft: 4 }} />
+                  <AppIcon name="externalLink" size={11} color={colors.textSecondary} style={{ marginLeft: 4 }} />
                 </TouchableOpacity>
               </View>
             )}
