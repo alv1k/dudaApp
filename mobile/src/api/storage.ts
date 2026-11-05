@@ -409,9 +409,38 @@ export const LocalStorage = {
     }
   },
 
+  async resetToGuest() {
+    try {
+      await AsyncStorage.multiRemove([
+        KEYS.TOKEN,
+        KEYS.USER,
+        KEYS.SYNC_QUEUE,
+        '@lifepantry:token',
+        '@lifepantry:user',
+        '@lifepantry:sync_queue',
+        '@lifepantry:tasks',
+        '@lifepantry:shopping',
+        '@lifepantry:pantry',
+        '@lifepantry:inbox',
+        '@lifepantry:recipes',
+        '@lifepantry:notifications',
+      ]);
+      await AsyncStorage.multiSet([
+        [KEYS.TASKS, JSON.stringify(INITIAL_TASKS)],
+        [KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING)],
+        [KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY)],
+        [KEYS.INBOX, JSON.stringify(INITIAL_INBOX)],
+        [KEYS.RECIPES, JSON.stringify(INITIAL_RECIPES)],
+        [KEYS.NOTIFICATIONS, JSON.stringify(DEFAULT_NOTIFICATION_SETTINGS)],
+      ]);
+    } catch (e) {
+      console.warn('LocalStorage.resetToGuest error:', e);
+    }
+  },
+
   async logout() {
     try {
-      await AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER]);
+      await this.resetToGuest();
     } catch (e) {
       console.warn('LocalStorage.logout error:', e);
     }

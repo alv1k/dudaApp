@@ -50,6 +50,21 @@ export function connectInboxWebSocket() {
   });
 }
 
+export function disconnectInboxWebSocket() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (inboxWs) {
+    try {
+      inboxWs.onclose = null;
+      inboxWs.onerror = null;
+      inboxWs.close();
+    } catch {}
+    inboxWs = null;
+  }
+}
+
 export function subscribeToInboxEvents(listener: (event: any) => void) {
   inboxListeners.add(listener);
   connectInboxWebSocket();

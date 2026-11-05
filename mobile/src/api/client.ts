@@ -1,6 +1,7 @@
 // API клиент с поддержкой оффлайн-кэша, очереди синхронизации и обновления нативных виджетов
 import { LocalStorage, NotificationSettings } from './storage';
 import { updateAppWidgets } from './widgetSync';
+import { disconnectInboxWebSocket, connectInboxWebSocket } from './inboxSocket';
 
 // Базовые адреса: защищенный HTTPS домен, локальные эмуляторы и fallback IP
 const CANDIDATE_URLS = [
@@ -450,11 +451,11 @@ export const PantryAPI = {
   getAll: async (category?: string) => {
     try {
       const data = await request(`/pantry${category ? `?category=${category}` : ''}`);
-      if (Array.isArray(data) && data.length > 0) {
-        await LocalStorage.setPantry(data);
-        return data;
+      const safeData = Array.isArray(data) ? data : [];
+      if (!category) {
+        await LocalStorage.setPantry(safeData);
       }
-      return await LocalStorage.getPantry(category);
+      return safeData;
     } catch {
       return await LocalStorage.getPantry(category);
     }
@@ -1030,13 +1031,11 @@ export const RecipesAPI = {
 
     try {
       const data = await request(`/recipes${qs}`);
-      if (Array.isArray(data) && data.length > 0) {
-        if (!qs) {
-          await LocalStorage.setRecipes(data);
-        }
-        return data;
+      const safeData = Array.isArray(data) ? data : [];
+      if (!qs) {
+        await LocalStorage.setRecipes(safeData);
       }
-      return await LocalStorage.getRecipes(params);
+      return safeData;
     } catch {
       return await LocalStorage.getRecipes(params);
     }
@@ -1204,6 +1203,9 @@ export const AuthAPI = {
 
   logout: async () => {
     await LocalStorage.logout();
+    disconnectInboxWebSocket();
+    connectInboxWebSocket();
+    updateAppWidgets();
   },
 
   syncGuestData: async () => {
@@ -1308,4 +1310,4 @@ export function getBaseUrl(): string {
 }
 
 // 8. WebSocket для мгновенной real-time доставки событий буфера (In-Memory Queue)
-export { connectInboxWebSocket, subscribeToInboxEvents } from './inboxSocket';
+export { connectInboxWebSocket, disconnectInboxWebSocket, subscribeToInboxEvents } from './inboxSocket';
