@@ -756,8 +756,9 @@ export function KitchenScreen() {
           )}
 
           {/* Модальное окно быстрого добавления в кладовую */}
-          <Modal visible={addPantryModal} transparent animationType="fade">
+          <Modal visible={addPantryModal} transparent animationType="fade" onRequestClose={() => setAddPantryModal(false)}>
             <View style={styles.modalOverlay}>
+              <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setAddPantryModal(false)} />
               <View style={[styles.modalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
                   <AppIcon name="pantry" size={18} color="#F59E0B" style={{ marginRight: 8 }} />
@@ -828,6 +829,7 @@ export function KitchenScreen() {
         onRequestClose={() => setChefModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
+          <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setChefModalVisible(false)} />
           <View style={[styles.modalContent, styles.chefModalContent, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
             <View style={styles.chefModalHeader}>
               <View style={{ flex: 1, marginRight: 8 }}>

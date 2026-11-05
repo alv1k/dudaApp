@@ -343,6 +343,14 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
+        <TouchableOpacity
+          activeOpacity={1}
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            cancelAutoSave();
+            onClose();
+          }}
+        />
         <View style={[styles.card, { backgroundColor: colors.headerBg, borderColor: colors.cardBorder }]}>
           {/* Заголовок */}
           <View style={styles.header}>

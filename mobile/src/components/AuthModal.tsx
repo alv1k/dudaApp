@@ -559,6 +559,7 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
+        <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.dialogCard, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
           {/* Заголовок */}
           <View style={styles.header}>
