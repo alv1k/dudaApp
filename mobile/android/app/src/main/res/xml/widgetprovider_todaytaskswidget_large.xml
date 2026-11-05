@@ -9,6 +9,8 @@
     android:maxResizeWidth="550dp"
     android:maxResizeHeight="650dp"
     android:resizeMode="horizontal|vertical"
+    android:previewImage="@drawable/widget_preview_today_large"
+    android:description="@string/widget_today_large_desc"
     android:initialLayout="@layout/rn_widget"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen">

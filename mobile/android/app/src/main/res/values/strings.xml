@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Duda</string>
+    <string name="widget_quick_capture_desc">Быстрый ввод текстовых заметок и голосовых записей</string>
+    <string name="widget_today_compact_desc">Компактный список дел, буфера и покупок на сегодня (2x3)</string>
+    <string name="widget_today_medium_desc">Расширенный список дел, буфера и покупок на сегодня (3x4)</string>
+    <string name="widget_today_large_desc">Большой дашборд дел, буфера и покупок на сегодня (4x5)</string>
 </resources>
