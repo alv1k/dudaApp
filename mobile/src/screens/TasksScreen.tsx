@@ -13,10 +13,12 @@ import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme } from '../theme/ThemeContext';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
 export function TasksScreen() {
+  const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
@@ -146,7 +148,7 @@ export function TasksScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="calendar"
         title="Задачи и Планирование"
@@ -156,37 +158,53 @@ export function TasksScreen() {
       {/* Вкладки: Все / Скоро / В долгую / Сегодня */}
       <View style={styles.tabs}>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'all' && styles.tabActiveAll]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === 'all' && styles.tabActiveAll,
+          ]}
           onPress={() => setActiveTab('all')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="pin" size={12} style={{ marginRight: 4 }} />
-            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActiveAll]}>
+            <AppIcon name="pin" size={12} style={{ marginRight: 4 }} color={activeTab === 'all' ? '#38BDF8' : colors.textSecondary} />
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'all' && styles.tabTextActiveAll]}>
               Все
             </Text>
           </View>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'today' && styles.tabActiveToday]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === 'today' && styles.tabActiveToday,
+          ]}
           onPress={() => setActiveTab('today')}
         >
-          <Text style={[styles.tabText, activeTab === 'today' && styles.tabTextActiveToday]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'today' && styles.tabTextActiveToday]}>
             Сегодня
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'soon' && styles.tabActiveSoon]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === 'soon' && styles.tabActiveSoon,
+          ]}
           onPress={() => setActiveTab('soon')}
         >
-          <Text style={[styles.tabText, activeTab === 'soon' && styles.tabTextActiveSoon]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'soon' && styles.tabActiveSoon]}>
             Скоро
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === '1_6_months' && styles.tabActiveLong]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === '1_6_months' && styles.tabActiveLong,
+          ]}
           onPress={() => setActiveTab('1_6_months')}
         >
-          <Text style={[styles.tabText, activeTab === '1_6_months' && styles.tabTextActiveLong]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === '1_6_months' && styles.tabTextActiveLong]}>
             В долгую
           </Text>
         </TouchableOpacity>
@@ -196,7 +214,14 @@ export function TasksScreen() {
       <View style={styles.inputRow}>
         <TextInput
           ref={inputRef}
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.inputBg,
+              borderColor: colors.inputBorder,
+              color: colors.textPrimary,
+            },
+          ]}
           placeholder={
             activeTab === 'soon'
               ? 'Дело на ближайшие дни...'
@@ -204,7 +229,7 @@ export function TasksScreen() {
                 ? 'Долгосрочная цель...'
                 : 'Новое дело на сегодня...'
           }
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           value={newTitle}
           onChangeText={setNewTitle}
           onSubmitEditing={handleAddTask}
@@ -229,13 +254,18 @@ export function TasksScreen() {
             contentContainerStyle={{ paddingBottom: 30 }}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>Нет записей в этой категории</Text>
+                <Text style={[styles.emptyText, { color: colors.textMuted }]}>Нет записей в этой категории</Text>
               </View>
             }
             renderItem={({ item }) => {
               const badge = getTimeframeBadge(item.timeframe);
               return (
-                <View style={styles.taskCard}>
+                <View
+                  style={[
+                    styles.taskCard,
+                    { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+                  ]}
+                >
                   <TouchableOpacity
                     style={styles.checkbox}
                     onPress={() => handleToggle(item.id)}
@@ -254,6 +284,7 @@ export function TasksScreen() {
                     <Text
                       style={[
                         styles.taskTitle,
+                        { color: colors.textPrimary },
                         item.is_completed && styles.taskTitleCompleted,
                       ]}
                     >

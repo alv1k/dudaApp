@@ -14,11 +14,13 @@ import {
 import { RecipesAPI, PantryAPI, ShoppingAPI } from '../api/client';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useTheme } from '../theme/ThemeContext';
 
 type RecipeCategory = 'all' | 'soup' | 'main' | 'drinks' | 'sauce' | 'dessert';
 type AvailabilityFilter = 'all' | 'can_cook' | 'almost_cook' | 'favorites';
 
 export function KitchenScreen() {
+  const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<'recipes' | 'pantry'>('recipes');
   const [recipes, setRecipes] = useState<any[]>([]);
   const [pantryItems, setPantryItems] = useState<any[]>([]);
@@ -306,7 +308,7 @@ export function KitchenScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="kitchen"
         title="Кухня и Кладовая"
@@ -316,23 +318,43 @@ export function KitchenScreen() {
       {/* Переключатель вкладок: Рецепты / Кладовая */}
       <View style={styles.tabs}>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'recipes' && styles.tabActive]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === 'recipes' && styles.tabActive,
+          ]}
           onPress={() => setActiveTab('recipes')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="soup" size={16} style={{ marginRight: 6 }} />
-            <Text style={[styles.tabText, activeTab === 'recipes' && styles.tabTextActive]}>
+            <AppIcon name="soup" size={16} style={{ marginRight: 6 }} color={activeTab === 'recipes' ? '#34D399' : colors.textSecondary} />
+            <Text
+              style={[
+                styles.tabText,
+                { color: colors.textSecondary },
+                activeTab === 'recipes' && styles.tabTextActive,
+              ]}
+            >
               Рецепты
             </Text>
           </View>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, activeTab === 'pantry' && styles.tabActive]}
+          style={[
+            styles.tab,
+            { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+            activeTab === 'pantry' && styles.tabActive,
+          ]}
           onPress={() => setActiveTab('pantry')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppIcon name="pantry" size={16} style={{ marginRight: 6 }} />
-            <Text style={[styles.tabText, activeTab === 'pantry' && styles.tabTextActive]}>
+            <AppIcon name="pantry" size={16} style={{ marginRight: 6 }} color={activeTab === 'pantry' ? '#34D399' : colors.textSecondary} />
+            <Text
+              style={[
+                styles.tabText,
+                { color: colors.textSecondary },
+                activeTab === 'pantry' && styles.tabTextActive,
+              ]}
+            >
               Кладовая ({pantryItems.length})
             </Text>
           </View>

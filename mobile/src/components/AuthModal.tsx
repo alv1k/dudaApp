@@ -18,6 +18,7 @@ import { LocalStorage } from '../api/storage';
 import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from './AppIcon';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme, ThemePreference } from '../theme/ThemeContext';
 
 interface AuthModalProps {
   visible: boolean;
@@ -26,6 +27,9 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
+  const { themePreference, systemScheme, colors, setThemePreference } = useTheme();
+  const [themeMsg, setThemeMsg] = useState('');
+
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -48,9 +52,6 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const [systemTimeZone, setSystemTimeZone] = useState('Системное время');
   const [customTimeInput, setCustomTimeInput] = useState('09:00');
 
-  // Настройки темы виджетов
-  const [widgetTheme, setWidgetTheme] = useState<'dark' | 'light'>('dark');
-  const [widgetThemeMsg, setWidgetThemeMsg] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -86,23 +87,18 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
         setSystemTimeZone(tzInfo.fullDisplay);
       }
 
-      // Загружаем сохраненную тему виджетов
-      const savedTheme = await LocalStorage.getWidgetTheme();
-      setWidgetTheme(savedTheme);
     } catch (e) {
       console.warn('Error loading notification settings:', e);
     }
   };
 
-  const handleSelectWidgetTheme = async (theme: 'dark' | 'light') => {
+  const handleSelectTheme = async (theme: ThemePreference) => {
     try {
-      setWidgetTheme(theme);
-      await LocalStorage.setWidgetTheme(theme);
-      await updateAppWidgets();
-      setWidgetThemeMsg('✓ Тема виджетов обновлена!');
-      setTimeout(() => setWidgetThemeMsg(''), 2500);
+      await setThemePreference(theme);
+      setThemeMsg('✓ Тема оформления обновлена!');
+      setTimeout(() => setThemeMsg(''), 2500);
     } catch (e) {
-      console.warn('Error saving widget theme:', e);
+      console.warn('Error saving theme:', e);
     }
   };
 
@@ -466,63 +462,89 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
     </View>
   );
 
-  const renderWidgetSettings = () => (
-    <View style={styles.notifCard}>
+  const renderThemeSettings = () => (
+    <View style={[styles.notifCard, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
       <View style={styles.notifCardHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <AppIcon name="sparkles" size={18} style={{ marginRight: 8 }} />
-          <Text style={styles.notifCardTitle}>Виджеты рабочего стола</Text>
+          <Text style={[styles.notifCardTitle, { color: colors.textPrimary }]}>Тема оформления</Text>
         </View>
       </View>
 
       <View style={styles.notifSection}>
-        <Text style={styles.notifSectionTitle}>Цветовая тема виджетов</Text>
-        <Text style={styles.notifSectionDesc}>
-          Выберите тему оформления для виджетов быстрых заметок и задач на домашнем экране
+        <Text style={[styles.notifSectionTitle, { color: colors.textPrimary }]}>
+          Приложение и виджеты
+        </Text>
+        <Text style={[styles.notifSectionDesc, { color: colors.textSecondary }]}>
+          {themePreference === 'system'
+            ? `Синхронизируется с темой Android (сейчас: ${systemScheme === 'light' ? '☀️ светлая' : '🌙 тёмная'})`
+            : 'Единая выбранная тема для всего интерфейса и виджетов'}
         </Text>
 
         <View style={[styles.pillsRow, { marginTop: 10 }]}>
           <TouchableOpacity
             style={[
               styles.pill,
-              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
-              widgetTheme === 'dark' && styles.pillActive,
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              themePreference === 'system' && styles.pillActive,
             ]}
-            onPress={() => handleSelectWidgetTheme('dark')}
+            onPress={() => handleSelectTheme('system')}
           >
             <Text
               style={[
                 styles.pillText,
-                widgetTheme === 'dark' && styles.pillTextActive,
-                { fontSize: 13, fontWeight: 'bold' },
+                themePreference === 'system' && styles.pillTextActive,
+                { fontSize: 12, fontWeight: 'bold' },
               ]}
+              numberOfLines={1}
             >
-              🌙 Тёмная тема
+              ⚙️ Системная
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
               styles.pill,
-              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
-              widgetTheme === 'light' && styles.pillActive,
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              themePreference === 'dark' && styles.pillActive,
             ]}
-            onPress={() => handleSelectWidgetTheme('light')}
+            onPress={() => handleSelectTheme('dark')}
           >
             <Text
               style={[
                 styles.pillText,
-                widgetTheme === 'light' && styles.pillTextActive,
-                { fontSize: 13, fontWeight: 'bold' },
+                themePreference === 'dark' && styles.pillTextActive,
+                { fontSize: 12, fontWeight: 'bold' },
               ]}
+              numberOfLines={1}
             >
-              ☀️ Светлая тема
+              🌙 Тёмная
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.pill,
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4 },
+              themePreference === 'light' && styles.pillActive,
+            ]}
+            onPress={() => handleSelectTheme('light')}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                themePreference === 'light' && styles.pillTextActive,
+                { fontSize: 12, fontWeight: 'bold' },
+              ]}
+              numberOfLines={1}
+            >
+              ☀️ Светлая
             </Text>
           </TouchableOpacity>
         </View>
 
-        {!!widgetThemeMsg && (
-          <Text style={[styles.notifSavedSuccess, { marginTop: 10 }]}>{widgetThemeMsg}</Text>
+        {!!themeMsg && (
+          <Text style={[styles.notifSavedSuccess, { marginTop: 10 }]}>{themeMsg}</Text>
         )}
       </View>
     </View>
@@ -622,8 +644,8 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                 {/* Настройки уведомлений */}
                 {renderNotificationSettings()}
 
-                {/* Настройки виджетов */}
-                {renderWidgetSettings()}
+                {/* Настройки темы оформления */}
+                {renderThemeSettings()}
 
                 <TouchableOpacity
                   style={[styles.btn, styles.syncBtn]}
@@ -788,9 +810,9 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                   </Text>
                 </TouchableOpacity>
 
-                {/* Настройки темы виджетов для гостя */}
+                {/* Настройки темы оформления для гостя */}
                 <View style={{ marginTop: 12 }}>
-                  {renderWidgetSettings()}
+                  {renderThemeSettings()}
                 </View>
 
                 {/* Ссылка на веб-версию для гостя */}

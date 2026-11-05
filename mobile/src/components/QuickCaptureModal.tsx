@@ -18,6 +18,7 @@ import Voice from '@react-native-voice/voice';
 import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI } from '../api/client';
 import { AppIcon } from './AppIcon';
+import { useTheme } from '../theme/ThemeContext';
 
 interface QuickCaptureModalProps {
   visible: boolean;
@@ -27,6 +28,7 @@ interface QuickCaptureModalProps {
 }
 
 export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false }: QuickCaptureModalProps) {
+  const { colors } = useTheme();
   const [activeMode, setActiveMode] = useState<'voice' | 'text'>('voice');
   const [text, setText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -341,7 +343,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.headerBg, borderColor: colors.cardBorder }]}>
           {/* Заголовок */}
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -350,12 +352,12 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 size={18}
                 style={{ marginRight: 8 }}
               />
-              <Text style={styles.title}>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>
                 {activeMode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="cross" size={14} />
+              <AppIcon name="cross" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -438,9 +440,16 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
             <View style={styles.textContainer}>
               <TextInput
                 ref={inputRef}
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.inputBorder,
+                    color: colors.textPrimary,
+                  },
+                ]}
                 placeholder="Напишите задачу, мысль или покупку..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 value={text}
                 onChangeText={(val) => {
                   setText(val);
