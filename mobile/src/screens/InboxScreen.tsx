@@ -393,14 +393,21 @@ export function InboxScreen() {
       />
 
       {/* Поле ввода + кнопка микрофона */}
-      <View style={styles.inputContainer}>
+      <View
+        style={[
+          styles.inputContainer,
+          {
+            backgroundColor: colors.inputBg,
+            borderColor: colors.inputBorder,
+          },
+        ]}
+      >
         <TextInput
           ref={inputRef}
           style={[
             styles.textInput,
             {
-              backgroundColor: colors.inputBg,
-              borderColor: colors.inputBorder,
+              backgroundColor: 'transparent',
               color: colors.textPrimary,
             },
           ]}
@@ -413,17 +420,21 @@ export function InboxScreen() {
           numberOfLines={1}
         />
         <TouchableOpacity
-          style={[styles.voiceBtn, isRecording && styles.voiceBtnActive]}
+          style={[
+            styles.voiceBtn,
+            { backgroundColor: colors.isDark ? '#334155' : '#E2E8F0' },
+            isRecording && styles.voiceBtnActive,
+          ]}
           onPress={toggleRecording}
         >
           <AppIcon
             name="microphone"
             size={18}
-            color={isRecording ? '#EF4444' : '#FFFFFF'}
+            color={isRecording ? '#EF4444' : (colors.isDark ? '#FFFFFF' : '#475569')}
           />
         </TouchableOpacity>
         <TouchableOpacity style={styles.sendBtn} onPress={handleManualAdd}>
-          <AppIcon name="send" size={16} />
+          <AppIcon name="send" size={16} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -522,15 +533,18 @@ export function InboxScreen() {
             <View style={styles.modalTextRow}>
               <Text style={[styles.modalItemText, { color: colors.textSecondary }]} numberOfLines={3}>«{selectedItem?.raw_text}»</Text>
               <TouchableOpacity
-                style={styles.modalEditInlineBtn}
+                style={[
+                  styles.modalEditInlineBtn,
+                  !colors.isDark && { backgroundColor: '#E0F2FE' },
+                ]}
                 onPress={() => {
                   const target = selectedItem;
                   setSelectedItem(null);
                   handleStartEdit(target);
                 }}
               >
-                <AppIcon name="pencil" size={13} color="#38BDF8" style={{ marginRight: 4 }} />
-                <Text style={styles.modalEditInlineText}>Изменить</Text>
+                <AppIcon name="pencil" size={13} color={colors.isDark ? '#38BDF8' : '#0284C7'} style={{ marginRight: 4 }} />
+                <Text style={[styles.modalEditInlineText, !colors.isDark && { color: '#0284C7' }]}>Изменить</Text>
               </TouchableOpacity>
             </View>
 
