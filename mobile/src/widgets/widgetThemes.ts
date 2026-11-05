@@ -1,6 +1,8 @@
+import { Appearance } from 'react-native';
 import { ColorProp } from 'react-native-android-widget';
 
 export type WidgetThemeMode = 'dark' | 'light';
+export type ThemePreference = 'system' | 'dark' | 'light';
 
 export interface WidgetThemePalette {
   mode: WidgetThemeMode;
@@ -138,6 +140,18 @@ export const LIGHT_WIDGET_THEME: WidgetThemePalette = {
   </svg>`,
 };
 
-export function getWidgetThemePalette(theme?: WidgetThemeMode): WidgetThemePalette {
-  return theme === 'light' ? LIGHT_WIDGET_THEME : DARK_WIDGET_THEME;
+export function getEffectiveWidgetTheme(
+  theme?: ThemePreference | WidgetThemeMode
+): WidgetThemeMode {
+  if (theme === 'dark') return 'dark';
+  if (theme === 'light') return 'light';
+  // По умолчанию системная тема
+  return Appearance.getColorScheme() === 'light' ? 'light' : 'dark';
+}
+
+export function getWidgetThemePalette(
+  theme?: ThemePreference | WidgetThemeMode
+): WidgetThemePalette {
+  const effective = getEffectiveWidgetTheme(theme);
+  return effective === 'light' ? LIGHT_WIDGET_THEME : DARK_WIDGET_THEME;
 }

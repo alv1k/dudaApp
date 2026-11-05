@@ -21,8 +21,10 @@ import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme } from '../theme/ThemeContext';
 
 export function InboxScreen() {
+  const { colors } = useTheme();
   const [items, setItems] = useState<any[]>([]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -368,7 +370,7 @@ export function InboxScreen() {
   const isOnline = getServerStatus();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="inbox"
         title="Буфер"
@@ -394,9 +396,16 @@ export function InboxScreen() {
       <View style={styles.inputContainer}>
         <TextInput
           ref={inputRef}
-          style={styles.textInput}
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: colors.inputBg,
+              borderColor: colors.inputBorder,
+              color: colors.textPrimary,
+            },
+          ]}
           placeholder="Напишите задачу или мысль..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={handleManualAdd}
@@ -429,12 +438,15 @@ export function InboxScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Буфер пуст! Все мысли разобраны</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>Буфер пуст! Все мысли разобраны</Text>
             </View>
           }
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={styles.card}
+              style={[
+                styles.card,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+              ]}
               onPress={() => setSelectedItem(item)}
               onLongPress={() => copyWithToast(item.raw_text, 'Буфер')}
               activeOpacity={0.7}
@@ -445,10 +457,10 @@ export function InboxScreen() {
                     <AppIcon
                       name={item.source === 'voice' ? 'microphone' : 'pencil'}
                       size={12}
-                      color="#64748B"
+                      color={colors.textMuted}
                       style={{ marginRight: 4 }}
                     />
-                    <Text style={styles.cardSource}>
+                    <Text style={[styles.cardSource, { color: colors.textSecondary }]}>
                       {item.source === 'voice' ? 'Голос' : 'Текст'} •{' '}
                       {(() => {
                         const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
@@ -472,7 +484,7 @@ export function InboxScreen() {
                       );
                     })()}
                   </View>
-                  <Text style={styles.cardText}>{item.raw_text}</Text>
+                  <Text style={[styles.cardText, { color: colors.textPrimary }]}>{item.raw_text}</Text>
                 </View>
                 <View style={styles.cardActions}>
                   <TouchableOpacity

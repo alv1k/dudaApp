@@ -13,8 +13,10 @@ import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
+import { useTheme } from '../theme/ThemeContext';
 
 export function ShoppingScreen() {
+  const { colors } = useTheme();
   const [items, setItems] = useState<any[]>([]);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -88,7 +90,7 @@ export function ShoppingScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         icon="cart"
         title="Список покупок"
@@ -104,9 +106,16 @@ export function ShoppingScreen() {
       <View style={styles.inputRow}>
         <TextInput
           ref={inputRef}
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.inputBg,
+              borderColor: colors.inputBorder,
+              color: colors.textPrimary,
+            },
+          ]}
           placeholder="Что нужно купить..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           value={name}
           onChangeText={setName}
           onSubmitEditing={handleAdd}
@@ -129,12 +138,16 @@ export function ShoppingScreen() {
           contentContainerStyle={{ paddingBottom: 30 }}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>Список покупок пуст!</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>Список покупок пуст!</Text>
             </View>
           }
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={[styles.card, item.is_bought && styles.cardBought]}
+              style={[
+                styles.card,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+                item.is_bought && styles.cardBought,
+              ]}
               onPress={() => handleToggle(item.id)}
               onLongPress={() => copyWithToast(item.name, 'Покупка')}
             >
@@ -147,12 +160,13 @@ export function ShoppingScreen() {
                 <Text
                   style={[
                     styles.name,
+                    { color: colors.textPrimary },
                     item.is_bought && styles.nameBought,
                   ]}
                 >
                   {item.name}
                 </Text>
-                <Text style={styles.qty}>
+                <Text style={[styles.qty, { color: colors.textSecondary }]}>
                   {item.quantity} {item.unit}
                 </Text>
               </View>
