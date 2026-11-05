@@ -326,7 +326,26 @@ export const LocalStorage = {
     }
   },
 
-  // 7. Пользователь и авторизация
+  // 7. Тема виджетов на рабочем столе ('dark' | 'light')
+  async getWidgetTheme(): Promise<'dark' | 'light'> {
+    try {
+      const val = (await AsyncStorage.getItem('@duda:widget_theme'))
+        || (await AsyncStorage.getItem('@lifepantry:widget_theme'));
+      return (val === 'light' || val === 'dark') ? val : 'dark';
+    } catch {
+      return 'dark';
+    }
+  },
+
+  async setWidgetTheme(theme: 'dark' | 'light') {
+    try {
+      await AsyncStorage.setItem('@duda:widget_theme', theme);
+    } catch (e) {
+      console.warn('LocalStorage.setWidgetTheme error:', e);
+    }
+  },
+
+  // 8. Пользователь и авторизация
   async getToken(): Promise<string | null> {
     try {
       return await getItemWithFallback(KEYS.TOKEN);

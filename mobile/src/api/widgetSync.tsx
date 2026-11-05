@@ -18,6 +18,7 @@ export async function updateAppWidgets() {
       isInbox: true,
     }));
     const shoppingItems = await LocalStorage.getShopping(false);
+    const widgetTheme = await LocalStorage.getWidgetTheme();
 
     // 1. Дела на сегодня: компактный (2x3), средний (3x4) и большой (4x5)
     const activeTabCompact = await LocalStorage.getWidgetTab('TodayTasksWidget');
@@ -27,6 +28,7 @@ export async function updateAppWidgets() {
         renderWidget: () => (
           <TodayTasksWidget
             variant="compact"
+            theme={widgetTheme}
             activeTab={activeTabCompact || 'all'}
             tasks={todayTasks}
             unallocated={unallocated}
@@ -45,6 +47,7 @@ export async function updateAppWidgets() {
         renderWidget: () => (
           <TodayTasksWidget
             variant="medium"
+            theme={widgetTheme}
             activeTab={activeTabMedium || 'all'}
             tasks={todayTasks}
             unallocated={unallocated}
@@ -63,6 +66,7 @@ export async function updateAppWidgets() {
         renderWidget: () => (
           <TodayTasksWidget
             variant="large"
+            theme={widgetTheme}
             activeTab={activeTabLarge || 'all'}
             tasks={todayTasks}
             unallocated={unallocated}
@@ -78,7 +82,7 @@ export async function updateAppWidgets() {
     try {
       await requestWidgetUpdate({
         widgetName: 'QuickCaptureWidget',
-        renderWidget: () => <QuickCaptureWidget />,
+        renderWidget: () => <QuickCaptureWidget theme={widgetTheme} />,
       });
       console.log('QuickCaptureWidget updated successfully!');
     } catch (e) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlexWidget, TextWidget, SvgWidget } from 'react-native-android-widget';
 import { WidgetIcons } from './widgetIcons';
+import { WidgetThemeMode, getWidgetThemePalette } from './widgetThemes';
 
 export interface TaskItem {
   id: number;
@@ -33,6 +34,7 @@ export interface CombinedWidgetProps {
   shoppingItems?: ShoppingItem[];
   items?: ShoppingItem[]; // Совместимость
   variant?: 'compact' | 'medium' | 'large';
+  theme?: WidgetThemeMode;
 }
 
 /**
@@ -55,6 +57,9 @@ function formatFirstLine(text: string | undefined | null, maxChars = 34): string
  * - compact (2x3 ячейки): базовый размер
  * - medium (3x4 ячейки): +1x+1 (больше строк, шире текст)
  * - large (4x5 ячеек): +2x+2 (максимальный дашборд)
+ * И 2 темы:
+ * - dark (тёмная)
+ * - light (светлая)
  */
 export function TodayTasksWidget({
   activeTab = 'all',
@@ -63,7 +68,9 @@ export function TodayTasksWidget({
   shoppingItems = [],
   items = [],
   variant = 'compact',
+  theme = 'dark',
 }: CombinedWidgetProps) {
+  const palette = getWidgetThemePalette(theme);
   const actualShopping = shoppingItems.length > 0 ? shoppingItems : items;
 
   // 1. Дедупликация задач по ID и названию
@@ -143,11 +150,11 @@ export function TodayTasksWidget({
         style={{
           height: 'match_parent',
           width: 'match_parent',
-          backgroundColor: '#0B0F19',
+          backgroundColor: palette.cardBg,
           borderRadius: 4,
           overflow: 'hidden',
           borderWidth: 1,
-          borderColor: '#334155',
+          borderColor: palette.border,
           padding: isLarge ? 8 : (isMedium ? 6 : 5),
           flexDirection: 'column',
         }}
@@ -161,7 +168,7 @@ export function TodayTasksWidget({
             paddingBottom: isLarge ? 6 : 4,
             marginBottom: isLarge ? 6 : 4,
             borderBottomWidth: 1,
-            borderBottomColor: '#1E293B',
+            borderBottomColor: palette.divider,
           }}
         >
           {/* Быстрые фильтры-счетчики с векторными иконками (слева) */}
@@ -171,7 +178,7 @@ export function TodayTasksWidget({
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'today' }}
               style={{
-                backgroundColor: activeTab === 'today' ? '#1E3A8A' : '#1E293B',
+                backgroundColor: activeTab === 'today' ? palette.tabActiveTasksBg : palette.tabBg,
                 borderRadius: 3,
                 overflow: 'hidden',
                 paddingHorizontal: isLarge ? 6 : 4,
@@ -189,7 +196,7 @@ export function TodayTasksWidget({
                 text={`${uncompletedTasksCount}`}
                 style={{
                   fontSize: textSize,
-                  color: activeTab === 'today' ? '#60A5FA' : '#94A3B8',
+                  color: activeTab === 'today' ? palette.tabActiveTasksText : palette.tabInactiveText,
                   fontWeight: 'bold',
                 }}
               />
@@ -200,7 +207,7 @@ export function TodayTasksWidget({
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'unallocated' }}
               style={{
-                backgroundColor: activeTab === 'unallocated' ? '#78350F' : '#1E293B',
+                backgroundColor: activeTab === 'unallocated' ? palette.tabActiveUnallocBg : palette.tabBg,
                 borderRadius: 3,
                 overflow: 'hidden',
                 paddingHorizontal: isLarge ? 6 : 4,
@@ -218,7 +225,7 @@ export function TodayTasksWidget({
                 text={`${uniqueUnallocated.length}`}
                 style={{
                   fontSize: textSize,
-                  color: activeTab === 'unallocated' ? '#FBBF24' : '#94A3B8',
+                  color: activeTab === 'unallocated' ? palette.tabActiveUnallocText : palette.tabInactiveText,
                   fontWeight: 'bold',
                 }}
               />
@@ -229,7 +236,7 @@ export function TodayTasksWidget({
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'shopping' }}
               style={{
-                backgroundColor: activeTab === 'shopping' ? '#064E3B' : '#1E293B',
+                backgroundColor: activeTab === 'shopping' ? palette.tabActiveShoppingBg : palette.tabBg,
                 borderRadius: 3,
                 overflow: 'hidden',
                 paddingHorizontal: isLarge ? 6 : 4,
@@ -246,7 +253,7 @@ export function TodayTasksWidget({
                 text={`${uniqueShopping.length}`}
                 style={{
                   fontSize: textSize,
-                  color: activeTab === 'shopping' ? '#34D399' : '#94A3B8',
+                  color: activeTab === 'shopping' ? palette.tabActiveShoppingText : palette.tabInactiveText,
                   fontWeight: 'bold',
                 }}
               />
@@ -262,7 +269,7 @@ export function TodayTasksWidget({
             >
               <TextWidget
                 text={isLarge ? 'Duda Tasks' : 'Duda'}
-                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#F8FAFC' }}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: palette.headerTitle }}
               />
             </FlexWidget>
           ) : (
@@ -270,7 +277,7 @@ export function TodayTasksWidget({
               clickAction="SELECT_TAB"
               clickActionData={{ tab: 'all' }}
               style={{
-                backgroundColor: '#2563EB',
+                backgroundColor: palette.backBtnBg,
                 borderRadius: 3,
                 overflow: 'hidden',
                 paddingHorizontal: 6,
@@ -285,7 +292,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text="Все"
-                style={{ fontSize: textSize, fontWeight: 'bold', color: '#FFFFFF' }}
+                style={{ fontSize: textSize, fontWeight: 'bold', color: palette.backBtnText }}
               />
             </FlexWidget>
           )}
@@ -312,7 +319,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`СЕГОДНЯ (${uncompletedTasksCount})`}
-                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#60A5FA' }}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: palette.todaySectionTitle }}
               />
             </FlexWidget>
 
@@ -322,7 +329,7 @@ export function TodayTasksWidget({
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B50',
+                  backgroundColor: palette.rowBg,
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
@@ -336,7 +343,7 @@ export function TodayTasksWidget({
                   style={{ marginRight: 4 }}
                 >
                   <SvgWidget
-                    svg={t.is_completed ? WidgetIcons.taskChecked : WidgetIcons.taskUnchecked}
+                    svg={t.is_completed ? WidgetIcons.taskChecked : palette.taskUncheckedSvg}
                     style={{ width: iconSize + 1, height: iconSize + 1 }}
                   />
                 </FlexWidget>
@@ -351,7 +358,7 @@ export function TodayTasksWidget({
                     truncate="END"
                     style={{
                       fontSize: textSize,
-                      color: t.is_completed ? '#64748B' : '#F1F5F9',
+                      color: t.is_completed ? palette.textCompleted : palette.textItem,
                     }}
                   />
                 </FlexWidget>
@@ -365,7 +372,7 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="• Дел на сегодня нет"
-                  style={{ fontSize: textSize - 0.5, color: '#64748B' }}
+                  style={{ fontSize: textSize - 0.5, color: palette.emptyText }}
                 />
               </FlexWidget>
             )}
@@ -387,7 +394,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`БУФЕР (${uniqueUnallocated.length})`}
-                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#FBBF24' }}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: palette.unallocSectionTitle }}
               />
             </FlexWidget>
 
@@ -399,7 +406,7 @@ export function TodayTasksWidget({
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B50',
+                  backgroundColor: palette.rowBg,
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
@@ -418,7 +425,7 @@ export function TodayTasksWidget({
                     truncate="END"
                     style={{
                       fontSize: textSize,
-                      color: '#FEF08A',
+                      color: palette.textUnalloc,
                     }}
                   />
                 </FlexWidget>
@@ -427,7 +434,7 @@ export function TodayTasksWidget({
             {uniqueUnallocated.length === 0 && (
               <TextWidget
                 text="• Буфер пуст"
-                style={{ fontSize: textSize - 0.5, color: '#64748B', marginBottom: 2 }}
+                style={{ fontSize: textSize - 0.5, color: palette.emptyText, marginBottom: 2 }}
               />
             )}
 
@@ -448,7 +455,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`ПОКУПКИ (${uniqueShopping.length})`}
-                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: '#34D399' }}
+                style={{ fontSize: sectionTitleSize, fontWeight: 'bold', color: palette.shoppingSectionTitle }}
               />
             </FlexWidget>
 
@@ -458,7 +465,7 @@ export function TodayTasksWidget({
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: '#1E293B50',
+                  backgroundColor: palette.rowBg,
                   borderRadius: 3,
                   overflow: 'hidden',
                   paddingHorizontal: 4,
@@ -492,7 +499,7 @@ export function TodayTasksWidget({
                     truncate="END"
                     style={{
                       fontSize: textSize,
-                      color: '#F1F5F9',
+                      color: palette.textItem,
                     }}
                   />
                 </FlexWidget>
@@ -501,7 +508,7 @@ export function TodayTasksWidget({
             {uniqueShopping.length === 0 && (
               <TextWidget
                 text="• Список покупок пуст"
-                style={{ fontSize: textSize - 0.5, color: '#64748B' }}
+                style={{ fontSize: textSize - 0.5, color: palette.emptyText }}
               />
             )}
           </FlexWidget>
@@ -521,7 +528,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`Все задачи на сегодня (${uncompletedTasksCount})`}
-                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#60A5FA' }}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: palette.todaySectionTitle }}
               />
             </FlexWidget>
 
@@ -533,7 +540,7 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="🎉 Все дела на сегодня выполнены!"
-                  style={{ fontSize: textSize, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: palette.emptyText }}
                 />
               </FlexWidget>
             ) : (
@@ -543,7 +550,7 @@ export function TodayTasksWidget({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    backgroundColor: '#1E293B50',
+                    backgroundColor: palette.rowBg,
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
@@ -557,7 +564,7 @@ export function TodayTasksWidget({
                     style={{ marginRight: 4 }}
                   >
                     <SvgWidget
-                      svg={t.is_completed ? WidgetIcons.taskChecked : WidgetIcons.taskUnchecked}
+                      svg={t.is_completed ? WidgetIcons.taskChecked : palette.taskUncheckedSvg}
                       style={{ width: iconSize + 1, height: iconSize + 1 }}
                     />
                   </FlexWidget>
@@ -572,7 +579,7 @@ export function TodayTasksWidget({
                       truncate="END"
                       style={{
                         fontSize: textSize,
-                        color: t.is_completed ? '#64748B' : '#E2E8F0',
+                        color: t.is_completed ? palette.textCompleted : palette.textItem,
                       }}
                     />
                   </FlexWidget>
@@ -596,7 +603,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`Буфер (${uniqueUnallocated.length})`}
-                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#FBBF24' }}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: palette.unallocSectionTitle }}
               />
             </FlexWidget>
 
@@ -608,7 +615,7 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="✨ Буфер пуст!"
-                  style={{ fontSize: textSize, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: palette.emptyText }}
                 />
               </FlexWidget>
             ) : (
@@ -620,7 +627,7 @@ export function TodayTasksWidget({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    backgroundColor: '#1E293B50',
+                    backgroundColor: palette.rowBg,
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
@@ -639,7 +646,7 @@ export function TodayTasksWidget({
                       truncate="END"
                       style={{
                         fontSize: textSize,
-                        color: '#FEF08A',
+                        color: palette.textUnalloc,
                       }}
                     />
                   </FlexWidget>
@@ -663,7 +670,7 @@ export function TodayTasksWidget({
               />
               <TextWidget
                 text={`Список покупок (${uniqueShopping.length})`}
-                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: '#34D399' }}
+                style={{ fontSize: headerTitleSize, fontWeight: 'bold', color: palette.shoppingSectionTitle }}
               />
             </FlexWidget>
 
@@ -675,7 +682,7 @@ export function TodayTasksWidget({
               >
                 <TextWidget
                   text="✨ Список покупок пуст!"
-                  style={{ fontSize: textSize, color: '#64748B' }}
+                  style={{ fontSize: textSize, color: palette.emptyText }}
                 />
               </FlexWidget>
             ) : (
@@ -685,7 +692,7 @@ export function TodayTasksWidget({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    backgroundColor: '#1E293B50',
+                    backgroundColor: palette.rowBg,
                     borderRadius: 3,
                     overflow: 'hidden',
                     paddingHorizontal: 4,
@@ -717,7 +724,7 @@ export function TodayTasksWidget({
                       )}
                       maxLines={1}
                       truncate="END"
-                      style={{ fontSize: textSize, color: '#E2E8F0' }}
+                      style={{ fontSize: textSize, color: palette.textItem }}
                     />
                   </FlexWidget>
                 </FlexWidget>

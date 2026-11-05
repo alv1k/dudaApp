@@ -42,6 +42,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const countdownIntervalRef = useRef<any>(null);
   const startTimerRef = useRef<any>(null);
   const sessionStartTimeRef = useRef<number>(0);
+  const hasReceivedResultsRef = useRef(false);
   const inputRef = useRef<TextInput>(null);
 
   // Синхронизация режима при открытии
@@ -99,6 +100,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
     setText('');
     recognizedBaseTextRef.current = '';
     lastPartialTextRef.current = '';
+    hasReceivedResultsRef.current = false;
     setIsRecording(false);
     setSaving(false);
     setSavedSuccess(false);
@@ -118,29 +120,36 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
     Voice.onSpeechStart = () => {
       cancelAutoSave();
+      hasReceivedResultsRef.current = false;
       setIsRecording(true);
       setStatusMessage('Говорите, слушаю...');
     };
 
     Voice.onSpeechEnd = () => {
       setIsRecording(false);
-      // Фиксируем распознанное в сессии
-      if (lastPartialTextRef.current) {
-        const combined = recognizedBaseTextRef.current
-          ? `${recognizedBaseTextRef.current} ${lastPartialTextRef.current}`.trim()
-          : lastPartialTextRef.current.trim();
-        recognizedBaseTextRef.current = combined;
-        setText(combined);
-        lastPartialTextRef.current = '';
-      }
-
-      const currentContent = recognizedBaseTextRef.current || text.trim();
-      if (currentContent && !isSavingRef.current) {
-        // Не закрываем сразу, запускаем таймер с возможностью дополнить
-        startAutoSaveCountdown(currentContent);
-      } else if (!currentContent) {
-        setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
-      }
+      // Важно: Android SpeechRecognizer вызывает onSpeechResults сразу после onSpeechEnd.
+      // Не склеиваем здесь текст с базой, чтобы фраза не задваивалась!
+      // Запускаем отложенную проверку: если onSpeechResults не пришел, используем резерв.
+      setTimeout(() => {
+        if (!hasReceivedResultsRef.current && lastPartialTextRef.current) {
+          const fallback = lastPartialTextRef.current.trim();
+          const combined = recognizedBaseTextRef.current
+            ? `${recognizedBaseTextRef.current} ${fallback}`.trim()
+            : fallback;
+          setText(combined);
+          lastPartialTextRef.current = '';
+          if (combined && !isSavingRef.current) {
+            startAutoSaveCountdown(combined);
+          }
+        } else {
+          const currentContent = text.trim() || recognizedBaseTextRef.current;
+          if (currentContent && !isSavingRef.current) {
+            startAutoSaveCountdown(currentContent);
+          } else if (!currentContent) {
+            setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
+          }
+        }
+      }, 400);
     };
 
     Voice.onSpeechPartialResults = (e: any) => {
@@ -158,13 +167,13 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
     Voice.onSpeechResults = (e: any) => {
       cancelAutoSave();
+      hasReceivedResultsRef.current = true;
       const candidates = e.value || [];
-      const best = candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current;
+      const best = (candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current || '').trim();
       if (best) {
         const combined = recognizedBaseTextRef.current
           ? `${recognizedBaseTextRef.current} ${best}`.trim()
-          : best.trim();
-        recognizedBaseTextRef.current = combined;
+          : best;
         setText(combined);
         lastPartialTextRef.current = '';
         setIsRecording(false);
@@ -256,6 +265,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       } catch {}
 
       sessionStartTimeRef.current = Date.now();
+      hasReceivedResultsRef.current = false;
       // При повторном запуске сохраняем уже набранный текст в базу
       if (text.trim()) {
         recognizedBaseTextRef.current = text.trim();

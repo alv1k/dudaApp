@@ -15,6 +15,7 @@ import {
 import { AuthAPI, SettingsAPI } from '../api/client';
 import { NotificationService } from '../api/notifications';
 import { LocalStorage } from '../api/storage';
+import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from './AppIcon';
 import { copyWithToast } from '../utils/clipboard';
 
@@ -46,6 +47,10 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
   const [systemTimeZone, setSystemTimeZone] = useState('Системное время');
   const [customTimeInput, setCustomTimeInput] = useState('09:00');
+
+  // Настройки темы виджетов
+  const [widgetTheme, setWidgetTheme] = useState<'dark' | 'light'>('dark');
+  const [widgetThemeMsg, setWidgetThemeMsg] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -80,8 +85,24 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
       if (tzInfo && tzInfo.fullDisplay) {
         setSystemTimeZone(tzInfo.fullDisplay);
       }
+
+      // Загружаем сохраненную тему виджетов
+      const savedTheme = await LocalStorage.getWidgetTheme();
+      setWidgetTheme(savedTheme);
     } catch (e) {
       console.warn('Error loading notification settings:', e);
+    }
+  };
+
+  const handleSelectWidgetTheme = async (theme: 'dark' | 'light') => {
+    try {
+      setWidgetTheme(theme);
+      await LocalStorage.setWidgetTheme(theme);
+      await updateAppWidgets();
+      setWidgetThemeMsg('✓ Тема виджетов обновлена!');
+      setTimeout(() => setWidgetThemeMsg(''), 2500);
+    } catch (e) {
+      console.warn('Error saving widget theme:', e);
     }
   };
 
@@ -445,6 +466,68 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
     </View>
   );
 
+  const renderWidgetSettings = () => (
+    <View style={styles.notifCard}>
+      <View style={styles.notifCardHeader}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AppIcon name="sparkles" size={18} style={{ marginRight: 8 }} />
+          <Text style={styles.notifCardTitle}>Виджеты рабочего стола</Text>
+        </View>
+      </View>
+
+      <View style={styles.notifSection}>
+        <Text style={styles.notifSectionTitle}>Цветовая тема виджетов</Text>
+        <Text style={styles.notifSectionDesc}>
+          Выберите тему оформления для виджетов быстрых заметок и задач на домашнем экране
+        </Text>
+
+        <View style={[styles.pillsRow, { marginTop: 10 }]}>
+          <TouchableOpacity
+            style={[
+              styles.pill,
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+              widgetTheme === 'dark' && styles.pillActive,
+            ]}
+            onPress={() => handleSelectWidgetTheme('dark')}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                widgetTheme === 'dark' && styles.pillTextActive,
+                { fontSize: 13, fontWeight: 'bold' },
+              ]}
+            >
+              🌙 Тёмная тема
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.pill,
+              { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+              widgetTheme === 'light' && styles.pillActive,
+            ]}
+            onPress={() => handleSelectWidgetTheme('light')}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                widgetTheme === 'light' && styles.pillTextActive,
+                { fontSize: 13, fontWeight: 'bold' },
+              ]}
+            >
+              ☀️ Светлая тема
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {!!widgetThemeMsg && (
+          <Text style={[styles.notifSavedSuccess, { marginTop: 10 }]}>{widgetThemeMsg}</Text>
+        )}
+      </View>
+    </View>
+  );
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -538,6 +621,9 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
 
                 {/* Настройки уведомлений */}
                 {renderNotificationSettings()}
+
+                {/* Настройки виджетов */}
+                {renderWidgetSettings()}
 
                 <TouchableOpacity
                   style={[styles.btn, styles.syncBtn]}
@@ -701,6 +787,11 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
                     Продолжить как гость (оффлайн режим)
                   </Text>
                 </TouchableOpacity>
+
+                {/* Настройки темы виджетов для гостя */}
+                <View style={{ marginTop: 12 }}>
+                  {renderWidgetSettings()}
+                </View>
 
                 {/* Ссылка на веб-версию для гостя */}
                 <TouchableOpacity
