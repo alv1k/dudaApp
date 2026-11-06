@@ -4,10 +4,9 @@ import { updateAppWidgets } from './widgetSync';
 import { disconnectInboxWebSocket, connectInboxWebSocket } from './inboxSocket';
 import { E2EEService } from '../utils/e2ee';
 
-// Базовые адреса: защищенный HTTPS домен, локальные эмуляторы и fallback IP
+// Базовые адреса: защищенный HTTPS домен и локальные эмуляторы для разработки
 const CANDIDATE_URLS = [
-  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL
-  'http://91.132.161.112:8020/api',           // Прямой IP VPS (fallback)
+  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL (скрывает IP сервера)
   ...(__DEV__ ? [
     'http://10.0.2.2:8000/api',        // Android эмулятор
     'http://127.0.0.1:8000/api',       // Локальный через adb reverse
@@ -468,6 +467,40 @@ export const TasksAPI = {
         method: 'DELETE',
       });
       return { success: true };
+    }
+  },
+
+  confirmCompletion: async (taskIds: number[], action: 'complete' | 'dismiss' = 'complete') => {
+    // 1. Оптимистично обновляем локальное хранилище
+    const all = await LocalStorage.getTasks();
+    const updated = all.map((t: any) => {
+      if (taskIds.includes(t.id)) {
+        return {
+          ...t,
+          completion_candidate: false,
+          is_completed: action === 'complete' ? true : t.is_completed,
+          done: action === 'complete' ? true : t.done,
+        };
+      }
+      return t;
+    });
+    await LocalStorage.setTasks(updated);
+    updateAppWidgets();
+
+    // 2. Отправляем подтверждение на сервер
+    try {
+      return await request('/tasks/confirm-completion', {
+        method: 'POST',
+        body: JSON.stringify({ task_ids: taskIds, action }),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'TASKS_CONFIRM_COMPLETION',
+        endpoint: '/tasks/confirm-completion',
+        method: 'POST',
+        body: { task_ids: taskIds, action },
+      });
+      return { status: 'offline_saved' };
     }
   },
 };
