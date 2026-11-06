@@ -86,5 +86,25 @@ class TestNotesEncryption(unittest.TestCase):
         item = self.db.query(InboxItem).filter(InboxItem.id == 100).first()
         self.assertEqual(item.raw_text, "Старый текст")
 
+    def test_e2ee_envelope_storage_and_retrieval(self):
+        # Client sends client-encrypted E2EE envelope
+        e2ee_cipher = "ENC:v1:c29tZV9pdl8xMmJ5dGVz:Y2lwaGVydGV4dF93aXRoX3RhZ18xNmJ5dGVz"
+        item = InboxItem(user_id=1, raw_text=e2ee_cipher)
+        self.db.add(item)
+        self.db.commit()
+        self.db.refresh(item)
+
+        # In ORM, the exact E2EE envelope is preserved
+        self.assertEqual(item.raw_text, e2ee_cipher)
+
+        # In raw database, it has additional server-side Fernet protection
+        with self.engine.connect() as conn:
+            raw_val = conn.execute(
+                text("SELECT raw_text FROM inbox_items WHERE id = :id"),
+                {"id": item.id}
+            ).scalar()
+            self.assertTrue(raw_val.startswith("gAAAAA"))
+            self.assertNotEqual(raw_val, e2ee_cipher)
+
 if __name__ == "__main__":
     unittest.main()

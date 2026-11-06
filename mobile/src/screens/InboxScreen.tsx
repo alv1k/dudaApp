@@ -22,6 +22,7 @@ import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
 import { useTheme } from '../theme/ThemeContext';
+import { E2EEService } from '../utils/e2ee';
 
 export function InboxScreen() {
   const { colors } = useTheme();
@@ -44,9 +45,10 @@ export function InboxScreen() {
     loadInbox();
 
     // Слушатель WebSocket событий буфера (In-Memory Queue)
-    const unsubscribeWs = subscribeToInboxEvents((event) => {
+    const unsubscribeWs = subscribeToInboxEvents(async (event) => {
       if (event.type === 'INBOX_ITEM_CREATED' && event.data) {
-        const serverItem = { ...event.data, is_offline: false };
+        const decryptedRaw = await E2EEService.decrypt(event.data.raw_text);
+        const serverItem = { ...event.data, raw_text: decryptedRaw, is_offline: false };
         setItems((prev) => {
           let updated: any[];
           if (prev.some((i) => i.id === serverItem.id || (i.raw_text || '').trim() === (serverItem.raw_text || '').trim())) {
