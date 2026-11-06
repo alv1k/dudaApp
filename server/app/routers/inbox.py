@@ -77,14 +77,14 @@ async def create_inbox_item(
 
     # 1. Быстрая проверка дубликатов в RAM
     if inbox_buffer.is_duplicate(user_id, payload.raw_text, payload.source):
-        recent = db.query(InboxItem).filter(
+        recent_items = db.query(InboxItem).filter(
             InboxItem.user_id == user_id,
-            InboxItem.raw_text == payload.raw_text,
             InboxItem.source == payload.source,
             InboxItem.is_processed == False
-        ).order_by(InboxItem.created_at.desc()).first()
-        if recent:
-            return recent
+        ).order_by(InboxItem.created_at.desc()).limit(10).all()
+        for recent in recent_items:
+            if recent.raw_text == payload.raw_text:
+                return recent
 
     # 2. Запись в БД
     item = InboxItem(

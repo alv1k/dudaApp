@@ -60,15 +60,15 @@ def create_task(
 ):
     clean_title = payload.title.strip()
     # Защита от дублирования: если такое же незавершенное и неудаленное дело уже существует у пользователя
-    existing = db.query(Task).filter(
+    active_candidates = db.query(Task).filter(
         Task.user_id == current_user.id,
-        Task.title == clean_title,
         (Task.removed == False) | (Task.removed.is_(None)),
         (Task.done == False) | (Task.done.is_(None)),
         (Task.is_completed == False) | (Task.is_completed.is_(None)),
-    ).first()
-    if existing:
-        return existing
+    ).all()
+    for candidate in active_candidates:
+        if candidate.title and candidate.title.strip() == clean_title:
+            return candidate
 
     data = payload.model_dump()
     data["user_id"] = current_user.id

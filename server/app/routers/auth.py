@@ -85,48 +85,55 @@ def sync_guest_data(
     favorites_count = 0
 
     # 1. Синхронизация входящих
+    user_inbox = db.query(InboxItem).filter(
+        InboxItem.user_id == current_user.id,
+        InboxItem.is_processed == False
+    ).all()
+    existing_inbox_texts = {item.raw_text.strip() for item in user_inbox if item.raw_text}
+
     for item in payload.inbox_items:
         clean_text = item.raw_text.strip()
-        existing = db.query(InboxItem).filter(
-            InboxItem.user_id == current_user.id,
-            InboxItem.raw_text == clean_text,
-            InboxItem.is_processed == False
-        ).first()
-        if not existing:
-            new_inbox = InboxItem(
-                user_id=current_user.id,
-                raw_text=clean_text,
-                source=item.source or "text"
-            )
-            db.add(new_inbox)
-            inbox_count += 1
+        if clean_text in existing_inbox_texts:
+            continue
+        new_inbox = InboxItem(
+            user_id=current_user.id,
+            raw_text=clean_text,
+            source=item.source or "text"
+        )
+        db.add(new_inbox)
+        existing_inbox_texts.add(clean_text)
+        inbox_count += 1
 
     # 2. Синхронизация задач
+    user_tasks = db.query(Task).filter(Task.user_id == current_user.id).all()
+    existing_tasks_keys = {
+        (t.title.strip(), bool(t.is_completed or t.done))
+        for t in user_tasks if t.title
+    }
+
     for task in payload.tasks:
         clean_title = task.title.strip()
-        existing = db.query(Task).filter(
-            Task.user_id == current_user.id,
-            Task.title == clean_title,
-            Task.is_completed == (task.is_completed or False)
-        ).first()
-        if not existing:
-            is_done = getattr(task, "done", None)
-            if is_done is None:
-                is_done = task.is_completed or False
-            is_removed = getattr(task, "removed", None) or False
-            new_task = Task(
-                user_id=current_user.id,
-                title=clean_title,
-                description=task.description,
-                timeframe=task.timeframe or "today",
-                due_date=task.due_date,
-                is_completed=is_done,
-                done=is_done,
-                removed=is_removed,
-                category=task.category
-            )
-            db.add(new_task)
-            tasks_count += 1
+        is_done = getattr(task, "done", None)
+        if is_done is None:
+            is_done = task.is_completed or False
+        task_key = (clean_title, bool(is_done))
+        if task_key in existing_tasks_keys:
+            continue
+        is_removed = getattr(task, "removed", None) or False
+        new_task = Task(
+            user_id=current_user.id,
+            title=clean_title,
+            description=task.description,
+            timeframe=task.timeframe or "today",
+            due_date=task.due_date,
+            is_completed=is_done,
+            done=is_done,
+            removed=is_removed,
+            category=task.category
+        )
+        db.add(new_task)
+        existing_tasks_keys.add(task_key)
+        tasks_count += 1
 
     # 3. Синхронизация кладовой
     for p in payload.pantry_items:
