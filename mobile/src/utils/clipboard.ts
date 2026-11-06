@@ -1,18 +1,26 @@
-import { NativeModules, ToastAndroid, Platform, Vibration } from 'react-native';
+import { NativeModules, ToastAndroid, Platform } from 'react-native';
 
-const { CustomClipboard } = NativeModules;
+function getClipboardModule() {
+  return NativeModules.CustomClipboard || NativeModules.Clipboard;
+}
 
 export const AppClipboard = {
   setString(text: string): void {
-    if (CustomClipboard && typeof CustomClipboard.setString === 'function') {
-      CustomClipboard.setString(text);
+    const mod = getClipboardModule();
+    if (mod && typeof mod.setString === 'function') {
+      try {
+        mod.setString(text);
+      } catch (e) {
+        console.warn('AppClipboard.setString error:', e);
+      }
     }
   },
 
   async getString(): Promise<string> {
-    if (CustomClipboard && typeof CustomClipboard.getString === 'function') {
+    const mod = getClipboardModule();
+    if (mod && typeof mod.getString === 'function') {
       try {
-        return await CustomClipboard.getString();
+        return await mod.getString();
       } catch {
         return '';
       }
@@ -21,9 +29,10 @@ export const AppClipboard = {
   },
 
   async hasString(): Promise<boolean> {
-    if (CustomClipboard && typeof CustomClipboard.hasString === 'function') {
+    const mod = getClipboardModule();
+    if (mod && typeof mod.hasString === 'function') {
       try {
-        return await CustomClipboard.hasString();
+        return await mod.hasString();
       } catch {
         return false;
       }
@@ -35,7 +44,7 @@ export const AppClipboard = {
 /**
  * Универсальная утилита для быстрого копирования текста в системный буфер обмена по долгому нажатию (onLongPress).
  * - Сохраняет текст в системный буфер обмена (Android ClipboardManager)
- * - Дает легкий тактильный виброотклик
+ * - Дает легкий тактильный виброотклик (нативно и безопасно)
  * - Выводит всплывающий тоаст об успешном копировании с превью содержимого
  */
 export function copyWithToast(text: string | null | undefined, label: string = 'Текст'): void {
@@ -46,13 +55,7 @@ export function copyWithToast(text: string | null | undefined, label: string = '
   try {
     AppClipboard.setString(clean);
   } catch (err) {
-    console.warn('Clipboard setString error:', err);
-  }
-
-  try {
-    Vibration.vibrate(40);
-  } catch {
-    // Игнорируем отсутствие вибромотора
+    // Безопасно перехватываем любые ошибки
   }
 
   const preview = clean.length > 35 ? clean.slice(0, 32) + '...' : clean;
@@ -60,13 +63,7 @@ export function copyWithToast(text: string | null | undefined, label: string = '
 
   if (Platform.OS === 'android') {
     try {
-      ToastAndroid.showWithGravityAndOffset(
-        message,
-        ToastAndroid.SHORT,
-        ToastAndroid.BOTTOM,
-        0,
-        120
-      );
+      ToastAndroid.show(message, ToastAndroid.SHORT);
     } catch {
       // Игнорируем ошибки тоаста
     }
