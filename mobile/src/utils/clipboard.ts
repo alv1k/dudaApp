@@ -1,8 +1,40 @@
-import { Clipboard, ToastAndroid, Platform, Vibration } from 'react-native';
+import { NativeModules, ToastAndroid, Platform, Vibration } from 'react-native';
+
+const { CustomClipboard } = NativeModules;
+
+export const AppClipboard = {
+  setString(text: string): void {
+    if (CustomClipboard && typeof CustomClipboard.setString === 'function') {
+      CustomClipboard.setString(text);
+    }
+  },
+
+  async getString(): Promise<string> {
+    if (CustomClipboard && typeof CustomClipboard.getString === 'function') {
+      try {
+        return await CustomClipboard.getString();
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  },
+
+  async hasString(): Promise<boolean> {
+    if (CustomClipboard && typeof CustomClipboard.hasString === 'function') {
+      try {
+        return await CustomClipboard.hasString();
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  },
+};
 
 /**
- * Универсальная утилита для быстрого копирования текста в буфер обмена по долгому нажатию (onLongPress).
- * - Сохраняет текст в системный буфер обмена (Clipboard)
+ * Универсальная утилита для быстрого копирования текста в системный буфер обмена по долгому нажатию (onLongPress).
+ * - Сохраняет текст в системный буфер обмена (Android ClipboardManager)
  * - Дает легкий тактильный виброотклик
  * - Выводит всплывающий тоаст об успешном копировании с превью содержимого
  */
@@ -12,9 +44,9 @@ export function copyWithToast(text: string | null | undefined, label: string = '
   if (!clean) return;
 
   try {
-    Clipboard.setString(clean);
+    AppClipboard.setString(clean);
   } catch (err) {
-    console.warn('Clipboard error:', err);
+    console.warn('Clipboard setString error:', err);
   }
 
   try {
@@ -27,12 +59,16 @@ export function copyWithToast(text: string | null | undefined, label: string = '
   const message = `Скопировано: "${preview}"`;
 
   if (Platform.OS === 'android') {
-    ToastAndroid.showWithGravityAndOffset(
-      message,
-      ToastAndroid.SHORT,
-      ToastAndroid.BOTTOM,
-      0,
-      120
-    );
+    try {
+      ToastAndroid.showWithGravityAndOffset(
+        message,
+        ToastAndroid.SHORT,
+        ToastAndroid.BOTTOM,
+        0,
+        120
+      );
+    } catch {
+      // Игнорируем ошибки тоаста
+    }
   }
 }
