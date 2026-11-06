@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { TasksAPI } from '../api/client';
 import { updateAppWidgets } from '../api/widgetSync';
+import { subscribeToInboxEvents } from '../api/inboxSocket';
 import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
@@ -28,6 +29,48 @@ export function TasksScreen() {
   useEffect(() => {
     loadTasks();
   }, [activeTab]);
+
+  useEffect(() => {
+    const unsub = subscribeToInboxEvents((event) => {
+      if (
+        event?.type === 'TASK_COMPLETION_CANDIDATES' ||
+        event?.type === 'TASK_COMPLETION_CONFIRMED'
+      ) {
+        loadTasks();
+      }
+    });
+    return () => {
+      unsub();
+    };
+  }, []);
+
+  const candidateTasks = tasks.filter((t: any) => t.completion_candidate && !t.is_completed);
+
+  const handleConfirmCandidates = async (action: 'complete' | 'dismiss') => {
+    const ids = candidateTasks.map((t: any) => t.id);
+    if (ids.length === 0) return;
+
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (ids.includes(t.id)) {
+          return {
+            ...t,
+            completion_candidate: false,
+            is_completed: action === 'complete' ? true : t.is_completed,
+            done: action === 'complete' ? true : t.done,
+          };
+        }
+        return t;
+      })
+    );
+
+    try {
+      await TasksAPI.confirmCompletion(ids, action);
+      await loadTasks();
+    } catch (e) {
+      console.warn('Error confirming candidate tasks:', e);
+    }
+  };
 
   const loadTasks = async () => {
     try {
@@ -154,6 +197,80 @@ export function TasksScreen() {
         title="Задачи и Планирование"
         subtitle="Текущие дела, ближайшие планы и задачи на будущее"
       />
+
+      {/* Баннер претендентов на завершение из веб-версии Duda */}
+      {candidateTasks.length > 0 && (
+        <View
+          style={[
+            styles.candidateBanner,
+            {
+              backgroundColor: colors.isDark ? '#064E3B40' : '#ECFDF5',
+              borderColor: colors.isDark ? '#059669' : '#10B981',
+            },
+          ]}
+        >
+          <View style={styles.candidateHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              <AppIcon name="calendar" size={15} color={colors.isDark ? '#34D399' : '#059669'} />
+              <Text
+                style={[
+                  styles.candidateBannerTitle,
+                  { color: colors.isDark ? '#A7F3D0' : '#065F46' },
+                ]}
+              >
+                Претенденты на завершение ({candidateTasks.length})
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => handleConfirmCandidates('dismiss')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={[styles.candidateDismissLink, { color: colors.textMuted }]}>Скрыть</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[styles.candidateBannerSubtitle, { color: colors.textSecondary }]}>
+            Отправлено из веб-версии Duda. Подтвердите выполнение:
+          </Text>
+
+          <View style={styles.candidateList}>
+            {candidateTasks.map((t: any) => (
+              <View key={t.id} style={styles.candidateItemRow}>
+                <View style={styles.candidateDot} />
+                <Text
+                  style={[styles.candidateItemText, { color: colors.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {t.title}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.candidateActionsRow}>
+            <TouchableOpacity
+              style={[styles.candidateConfirmBtn, { backgroundColor: '#10B981' }]}
+              onPress={() => handleConfirmCandidates('complete')}
+            >
+              <Text style={styles.candidateConfirmBtnText}>
+                Утвердить выполнение ({candidateTasks.length})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.candidateRejectBtn,
+                { backgroundColor: colors.isDark ? '#1E293B' : '#E2E8F0', borderColor: colors.cardBorder },
+              ]}
+              onPress={() => handleConfirmCandidates('dismiss')}
+            >
+              <Text style={[styles.candidateRejectBtnText, { color: colors.textSecondary }]}>
+                Отклонить
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Вкладки: Все / Скоро / В долгую / Сегодня */}
       <View style={[styles.tabs, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}>
@@ -323,11 +440,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#334155',
     borderWidth: 1,
     borderColor: '#94A3B8',
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
-    elevation: 3,
   },
   tabTextActiveAll: { color: '#F8FAFC', fontWeight: 'bold' },
   tabActiveToday: {
@@ -340,22 +452,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#4F46E525',
     borderWidth: 1,
     borderColor: '#818CF8',
-    shadowColor: '#818CF8',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.7,
-    shadowRadius: 6,
-    elevation: 4,
   },
   tabTextActiveSoon: { color: '#818CF8', fontWeight: 'bold' },
   tabActiveLong: {
     backgroundColor: '#9333EA25',
     borderWidth: 1,
     borderColor: '#C084FC',
-    shadowColor: '#C084FC',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.7,
-    shadowRadius: 6,
-    elevation: 4,
   },
   tabTextActiveLong: { color: '#C084FC', fontWeight: 'bold' },
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
@@ -427,4 +529,79 @@ const styles = StyleSheet.create({
   deleteIcon: { color: '#EF4444', fontSize: 15, paddingHorizontal: 6 },
   emptyBox: { alignItems: 'center', marginTop: 40 },
   emptyText: { color: '#64748B', fontSize: 13 },
+  candidateBanner: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 12,
+    marginBottom: 12,
+  },
+  candidateHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  candidateBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  candidateDismissLink: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  candidateBannerSubtitle: {
+    fontSize: 11,
+    marginBottom: 8,
+  },
+  candidateList: {
+    marginBottom: 10,
+    gap: 4,
+  },
+  candidateItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  candidateDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  candidateItemText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  candidateActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  candidateConfirmBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  candidateConfirmBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  candidateRejectBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  candidateRejectBtnText: {
+    fontWeight: '600',
+    fontSize: 12,
+  },
 });

@@ -2,11 +2,11 @@
 import { LocalStorage, NotificationSettings } from './storage';
 import { updateAppWidgets } from './widgetSync';
 import { disconnectInboxWebSocket, connectInboxWebSocket } from './inboxSocket';
+import { E2EEService } from '../utils/e2ee';
 
-// Базовые адреса: защищенный HTTPS домен, локальные эмуляторы и fallback IP
+// Базовые адреса: защищенный HTTPS домен и локальные эмуляторы для разработки
 const CANDIDATE_URLS = [
-  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL
-  'http://91.132.161.112:8020/api',           // Прямой IP VPS (fallback)
+  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL (скрывает IP сервера)
   ...(__DEV__ ? [
     'http://10.0.2.2:8000/api',        // Android эмулятор
     'http://127.0.0.1:8000/api',       // Локальный через adb reverse
@@ -157,7 +157,13 @@ export const InboxAPI = {
   getAll: async (onlyPending = true) => {
     try {
       const data = await request(`/inbox?only_pending=${onlyPending}`);
-      const safeData = Array.isArray(data) ? data : [];
+      const rawServerData = Array.isArray(data) ? data : [];
+      const safeData = await Promise.all(
+        rawServerData.map(async (item: any) => ({
+          ...item,
+          raw_text: await E2EEService.decrypt(item.raw_text),
+        }))
+      );
       // Сохраняем локальные несинхронизированные заметки, исключая уже обработанные/удаленные
       const localItems = await LocalStorage.getInbox(false);
       const offlinePending = (localItems || []).filter(
@@ -222,26 +228,28 @@ export const InboxAPI = {
     await LocalStorage.setInbox([newItem, ...localItems]);
     updateAppWidgets();
 
+    const encryptedText = await E2EEService.encrypt(raw_text);
+
     try {
       const res = await request('/inbox', {
         method: 'POST',
-        body: JSON.stringify({ raw_text, source }),
+        body: JSON.stringify({ raw_text: encryptedText, source }),
       });
-      // Обновляем id временной локальной записи на серверный реальный id и снимаем оффлайн-флаг
+      // Обновляем id временной локальной записи на серверный реальный id и сохраняем открытый текст
       if (res && res.id) {
         const updatedLocal = await LocalStorage.getInbox(false);
         const mapped = updatedLocal.map((item: any) =>
-          item.id === newItem.id ? { ...res, is_offline: false } : item
+          item.id === newItem.id ? { ...res, raw_text, is_offline: false } : item
         );
         await LocalStorage.setInbox(mapped);
       }
-      return res ? { ...res, is_offline: false } : newItem;
+      return res ? { ...res, raw_text, is_offline: false } : newItem;
     } catch {
       await LocalStorage.enqueueAction({
         type: 'INBOX_ADD',
         endpoint: '/inbox',
         method: 'POST',
-        body: { raw_text, source },
+        body: { raw_text: encryptedText, source },
       });
       return newItem;
     }
@@ -292,17 +300,22 @@ export const InboxAPI = {
 
     updateAppWidgets();
 
+    const payloadToSend: any = { ...data };
+    if (data.target_type === 'task' && data.title) {
+      payloadToSend.title = await E2EEService.encrypt(data.title);
+    }
+
     try {
       return await request(`/inbox/${id}/convert`, {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify(payloadToSend),
       });
     } catch {
       await LocalStorage.enqueueAction({
         type: 'INBOX_CONVERT',
         endpoint: `/inbox/${id}/convert`,
         method: 'POST',
-        body: data,
+        body: payloadToSend,
       });
       return { success: true, offline: true };
     }
@@ -358,7 +371,14 @@ export const TasksAPI = {
     const isFiltered = timeframe && timeframe !== 'all';
     try {
       const data = await request(`/tasks${isFiltered ? `?timeframe=${timeframe}` : ''}`);
-      const safeData = Array.isArray(data) ? data : [];
+      const rawData = Array.isArray(data) ? data : [];
+      const safeData = await Promise.all(
+        rawData.map(async (t: any) => ({
+          ...t,
+          title: await E2EEService.decrypt(t.title),
+          description: t.description ? await E2EEService.decrypt(t.description) : t.description,
+        }))
+      );
       if (isFiltered) {
         const allLocal = await LocalStorage.getTasks();
         const otherTasks = allLocal.filter((t: any) => t.timeframe !== timeframe);
@@ -385,14 +405,19 @@ export const TasksAPI = {
     await LocalStorage.setTasks([newTask, ...all]);
     updateAppWidgets();
 
+    const encTitle = await E2EEService.encrypt(title);
+    const encDesc = description ? await E2EEService.encrypt(description) : description;
+
     try {
       const res = await request('/tasks', {
         method: 'POST',
-        body: JSON.stringify({ title, timeframe, description }),
+        body: JSON.stringify({ title: encTitle, timeframe, description: encDesc }),
       });
       if (res && res.id) {
         const currentLocal = await LocalStorage.getTasks();
-        const updated = currentLocal.map((t: any) => (t.id === newTask.id ? res : t));
+        const updated = currentLocal.map((t: any) =>
+          t.id === newTask.id ? { ...res, title, description: description || '' } : t
+        );
         await LocalStorage.setTasks(updated);
       }
       return res;
@@ -401,7 +426,7 @@ export const TasksAPI = {
         type: 'TASK_CREATE',
         endpoint: '/tasks',
         method: 'POST',
-        body: { title, timeframe, description },
+        body: { title: encTitle, timeframe, description: encDesc },
       });
       return newTask;
     }
@@ -442,6 +467,40 @@ export const TasksAPI = {
         method: 'DELETE',
       });
       return { success: true };
+    }
+  },
+
+  confirmCompletion: async (taskIds: number[], action: 'complete' | 'dismiss' = 'complete') => {
+    // 1. Оптимистично обновляем локальное хранилище
+    const all = await LocalStorage.getTasks();
+    const updated = all.map((t: any) => {
+      if (taskIds.includes(t.id)) {
+        return {
+          ...t,
+          completion_candidate: false,
+          is_completed: action === 'complete' ? true : t.is_completed,
+          done: action === 'complete' ? true : t.done,
+        };
+      }
+      return t;
+    });
+    await LocalStorage.setTasks(updated);
+    updateAppWidgets();
+
+    // 2. Отправляем подтверждение на сервер
+    try {
+      return await request('/tasks/confirm-completion', {
+        method: 'POST',
+        body: JSON.stringify({ task_ids: taskIds, action }),
+      });
+    } catch {
+      await LocalStorage.enqueueAction({
+        type: 'TASKS_CONFIRM_COMPLETION',
+        endpoint: '/tasks/confirm-completion',
+        method: 'POST',
+        body: { task_ids: taskIds, action },
+      });
+      return { status: 'offline_saved' };
     }
   },
 };
@@ -1157,9 +1216,18 @@ export const RecipesAPI = {
 // 6. Аутентификация и синхронизация
 export const AuthAPI = {
   register: async (username: string, password: string) => {
+    let authPassword = password;
+    try {
+      const keys = await E2EEService.deriveAccountKeys(username, password);
+      await E2EEService.setKey(keys.dataKey);
+      authPassword = keys.authKey;
+    } catch (e) {
+      console.warn('E2EE key derivation skipped in register:', e);
+    }
+
     const data = await request('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password: authPassword }),
     });
     if (data?.access_token) {
       await LocalStorage.setToken(data.access_token);
@@ -1169,13 +1237,40 @@ export const AuthAPI = {
   },
 
   login: async (username: string, password: string) => {
-    const data = await request('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
+    let authPassword = password;
+    let derivedDataKey: string | null = null;
+    try {
+      const keys = await E2EEService.deriveAccountKeys(username, password);
+      derivedDataKey = keys.dataKey;
+      authPassword = keys.authKey;
+    } catch (e) {
+      console.warn('E2EE key derivation skipped in login:', e);
+    }
+
+    let data;
+    try {
+      data = await request('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password: authPassword }),
+      });
+    } catch (err: any) {
+      // Fallback на raw password для legacy пользователей, зарегистрированных до E2EE
+      if (err?.message?.includes('Неверный') || err?.message?.includes('400')) {
+        data = await request('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        });
+      } else {
+        throw err;
+      }
+    }
+
     if (data?.access_token) {
       await LocalStorage.setToken(data.access_token);
       await LocalStorage.setUser(data.user);
+      if (derivedDataKey) {
+        await E2EEService.setKey(derivedDataKey);
+      }
     }
     return data;
   },
@@ -1202,6 +1297,7 @@ export const AuthAPI = {
   },
 
   logout: async () => {
+    await E2EEService.clearKey();
     await LocalStorage.logout();
     disconnectInboxWebSocket();
     connectInboxWebSocket();
@@ -1221,21 +1317,29 @@ export const AuthAPI = {
       .filter((r: any) => r.is_favorite)
       .map((r: any) => r.id);
 
+    const encInbox = await Promise.all(
+      (inbox || []).map(async (i: any) => ({
+        raw_text: await E2EEService.encrypt(i.raw_text),
+        source: i.source || 'text',
+      }))
+    );
+
+    const encTasks = await Promise.all(
+      (tasks || []).map(async (t: any) => ({
+        title: await E2EEService.encrypt(t.title),
+        description: t.description ? await E2EEService.encrypt(t.description) : t.description,
+        timeframe: t.timeframe || 'today',
+        is_completed: !!t.is_completed,
+        category: t.category,
+      }))
+    );
+
     try {
       const result = await request('/auth/sync', {
         method: 'POST',
         body: JSON.stringify({
-          inbox_items: (inbox || []).map((i: any) => ({
-            raw_text: i.raw_text,
-            source: i.source || 'text',
-          })),
-          tasks: (tasks || []).map((t: any) => ({
-            title: t.title,
-            description: t.description,
-            timeframe: t.timeframe || 'today',
-            is_completed: !!t.is_completed,
-            category: t.category,
-          })),
+          inbox_items: encInbox,
+          tasks: encTasks,
           pantry_items: (pantry || []).map((p: any) => ({
             name: p.name,
             category: p.category,

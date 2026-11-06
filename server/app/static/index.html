@@ -219,7 +219,13 @@
 
           <!-- Copy Buttons Group -->
           <div class="flex items-center flex-wrap gap-1.5">
-            <span class="text-[11px] text-slate-500 mr-1 hidden sm:inline">Скопировать как:</span>
+            <!-- Send as completion candidate to mobile app -->
+            <button id="suggestDoneBtn" title="Отправить выбранные задачи на телефон как претенденты на завершение" class="text-xs px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition-all duration-150 flex items-center gap-1.5 shadow-sm shadow-emerald-500/20 active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              <span>Отправить как выполненное</span>
+            </button>
+
+            <span class="text-[11px] text-slate-500 mx-1 hidden sm:inline">Скопировать:</span>
             
             <!-- Plain Text List -->
             <button id="copyPlainBtn" title="Скопировать простым списком (построчно)" class="copy-action-btn text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-500 hover:text-slate-950 text-slate-200 font-medium transition-all duration-150 border border-slate-700 hover:border-transparent flex items-center gap-1.5">
@@ -778,6 +784,38 @@
     document.getElementById('copyMarkdownBtn').addEventListener('click', () => handleExport('markdown'));
     document.getElementById('copyTelegramBtn').addEventListener('click', () => handleExport('telegram'));
     document.getElementById('copyNumberedBtn').addEventListener('click', () => handleExport('numbered'));
+
+    document.getElementById('suggestDoneBtn').addEventListener('click', async () => {
+      const selected = getSelectedTasks();
+      if (!selected || selected.length === 0) {
+        showToast('Сначала выберите задачи галочками', true);
+        return;
+      }
+      const taskIds = selected.filter(t => !t.is_buffer).map(t => Number(t.id));
+      if (taskIds.length === 0) {
+        showToast('Записи из буфера пока не являются задачами', true);
+        return;
+      }
+      try {
+        const res = await fetch('/api/tasks/suggest-completion', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ task_ids: taskIds, status: true })
+        });
+        if (res.ok) {
+          showToast(`Отправлено на телефон: ${taskIds.length} задач на подтверждение!`);
+          selectedTaskIds.clear();
+          renderTasks();
+        } else {
+          showToast('Ошибка при отправке на телефон', true);
+        }
+      } catch (e) {
+        showToast('Сетевая ошибка при отправке', true);
+      }
+    });
 
     // Tabs switching
     document.querySelectorAll('.tab-btn').forEach(btn => {

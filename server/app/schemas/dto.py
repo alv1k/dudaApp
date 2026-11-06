@@ -38,6 +38,7 @@ class TaskBase(BaseModel):
     is_completed: Optional[bool] = False
     done: Optional[bool] = False
     removed: Optional[bool] = False
+    completion_candidate: Optional[bool] = False
     category: Optional[str] = None
 
 class TaskCreate(TaskBase):
@@ -51,7 +52,16 @@ class TaskUpdate(BaseModel):
     is_completed: Optional[bool] = None
     done: Optional[bool] = None
     removed: Optional[bool] = None
+    completion_candidate: Optional[bool] = None
     category: Optional[str] = None
+
+class TaskCandidatePayload(BaseModel):
+    task_ids: List[int]
+    status: bool = True
+
+class TaskConfirmPayload(BaseModel):
+    task_ids: List[int]
+    action: str = "complete"  # "complete" or "dismiss"
 
 class TaskResponse(TaskBase):
     id: int

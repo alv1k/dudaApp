@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import Task, User
 from app.auth import get_current_user
-from app.schemas.dto import TaskCreate, TaskUpdate, TaskResponse
+from app.schemas.dto import TaskCreate, TaskUpdate, TaskResponse, TaskCandidatePayload, TaskConfirmPayload
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -60,15 +60,15 @@ def create_task(
 ):
     clean_title = payload.title.strip()
     # Защита от дублирования: если такое же незавершенное и неудаленное дело уже существует у пользователя
-    existing = db.query(Task).filter(
+    active_candidates = db.query(Task).filter(
         Task.user_id == current_user.id,
-        Task.title == clean_title,
         (Task.removed == False) | (Task.removed.is_(None)),
         (Task.done == False) | (Task.done.is_(None)),
         (Task.is_completed == False) | (Task.is_completed.is_(None)),
-    ).first()
-    if existing:
-        return existing
+    ).all()
+    for candidate in active_candidates:
+        if candidate.title and candidate.title.strip() == clean_title:
+            return candidate
 
     data = payload.model_dump()
     data["user_id"] = current_user.id
@@ -140,3 +140,64 @@ def delete_task(
     task.removed = True
     db.commit()
     return {"status": "deleted", "id": task_id, "removed": True, "done": task.done}
+
+@router.post("/suggest-completion")
+async def suggest_task_completion(
+    payload: TaskCandidatePayload,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Отмечает список задач как 'претенденты на завершение' (из веб-версии)
+    и рассылает WebSocket уведомление на мобильные устройства пользователя.
+    """
+    tasks = db.query(Task).filter(
+        Task.user_id == current_user.id,
+        Task.id.in_(payload.task_ids)
+    ).all()
+
+    for t in tasks:
+        t.completion_candidate = payload.status
+
+    db.commit()
+
+    from app.services.inbox_buffer import inbox_buffer
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASK_COMPLETION_CANDIDATES",
+        {"task_ids": payload.task_ids, "status": payload.status}
+    )
+
+    return {"status": "ok", "count": len(tasks), "task_ids": payload.task_ids}
+
+@router.post("/confirm-completion")
+async def confirm_task_completion(
+    payload: TaskConfirmPayload,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Утверждает (action='complete') или отклоняет (action='dismiss')
+    выполнение задач-претендентов с мобильного приложения.
+    """
+    tasks = db.query(Task).filter(
+        Task.user_id == current_user.id,
+        Task.id.in_(payload.task_ids)
+    ).all()
+
+    for t in tasks:
+        t.completion_candidate = False
+        if payload.action == "complete":
+            t.done = True
+            t.is_completed = True
+
+    db.commit()
+
+    from app.services.inbox_buffer import inbox_buffer
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASK_COMPLETION_CONFIRMED",
+        {"task_ids": payload.task_ids, "action": payload.action}
+    )
+
+    return {"status": "ok", "updated": len(tasks), "action": payload.action}
