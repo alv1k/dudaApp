@@ -415,6 +415,7 @@ export const LocalStorage = {
         KEYS.TOKEN,
         KEYS.USER,
         KEYS.SYNC_QUEUE,
+        '@duda:e2ee_key',
         '@lifepantry:token',
         '@lifepantry:user',
         '@lifepantry:sync_queue',
