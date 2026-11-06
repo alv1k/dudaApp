@@ -41,6 +41,29 @@ try:
                     conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN user_id INTEGER REFERENCES users(id)"))
 
         conn.commit()
+
+        # Автоматическое шифрование существующих незашифрованных заметок и задач
+        from app.services.crypto import encrypt_text, is_encrypted
+        if "inbox_items" in tables:
+            rows = conn.execute(text("SELECT id, raw_text FROM inbox_items WHERE raw_text IS NOT NULL")).fetchall()
+            for row_id, raw_text in rows:
+                if raw_text and not is_encrypted(raw_text):
+                    enc = encrypt_text(raw_text)
+                    conn.execute(
+                        text("UPDATE inbox_items SET raw_text = :enc WHERE id = :id"),
+                        {"enc": enc, "id": row_id}
+                    )
+        if "tasks" in tables:
+            t_rows = conn.execute(text("SELECT id, title, description FROM tasks WHERE title IS NOT NULL OR description IS NOT NULL")).fetchall()
+            for row_id, title, desc in t_rows:
+                enc_title = encrypt_text(title) if (title and not is_encrypted(title)) else title
+                enc_desc = encrypt_text(desc) if (desc and not is_encrypted(desc)) else desc
+                if enc_title != title or enc_desc != desc:
+                    conn.execute(
+                        text("UPDATE tasks SET title = :title, description = :desc WHERE id = :id"),
+                        {"title": enc_title, "desc": enc_desc, "id": row_id}
+                    )
+        conn.commit()
 except Exception as e:
     print(f"Migration error (ignored if columns exist): {e}")
 

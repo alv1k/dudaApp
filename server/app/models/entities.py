@@ -2,6 +2,22 @@ from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
+from sqlalchemy.types import TypeDecorator
+from app.services.crypto import encrypt_text, decrypt_text
+
+class EncryptedText(TypeDecorator):
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        return encrypt_text(str(value))
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return decrypt_text(str(value))
 
 class User(Base):
     __tablename__ = "users"
@@ -36,7 +52,7 @@ class InboxItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
-    raw_text = Column(String, nullable=False)
+    raw_text = Column(EncryptedText, nullable=False)
     source = Column(String, default="text")  # "voice" or "text"
     is_processed = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -48,8 +64,8 @@ class Task(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
-    title = Column(String, nullable=False)
-    description = Column(Text, nullable=True)
+    title = Column(EncryptedText, nullable=False)
+    description = Column(EncryptedText, nullable=True)
     timeframe = Column(String, default="today")  # "today", "soon", "1_6_months"
     due_date = Column(DateTime, nullable=True)
     is_completed = Column(Boolean, default=False)
