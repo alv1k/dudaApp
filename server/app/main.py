@@ -32,6 +32,8 @@ try:
             if "done" not in columns:
                 conn.execute(text("ALTER TABLE tasks ADD COLUMN done BOOLEAN DEFAULT 0"))
                 conn.execute(text("UPDATE tasks SET done = is_completed WHERE is_completed IS NOT NULL"))
+            if "completion_candidate" not in columns:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN completion_candidate BOOLEAN DEFAULT 0"))
 
         # Миграция user_id для других таблиц
         for tbl in ["inbox_items", "tasks", "pantry_items", "shopping_items"]:

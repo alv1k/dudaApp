@@ -71,6 +71,7 @@ class Task(Base):
     is_completed = Column(Boolean, default=False)
     done = Column(Boolean, default=False, index=True)
     removed = Column(Boolean, default=False, index=True)
+    completion_candidate = Column(Boolean, default=False, nullable=True)
     category = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
