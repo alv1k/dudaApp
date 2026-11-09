@@ -44,28 +44,56 @@ try:
 
         conn.commit()
 
+        # Автоматическая дедупликация продуктов в кладовой
+        try:
+            if "pantry_items" in tables:
+                p_rows = conn.execute(text("SELECT id, user_id, name, quantity FROM pantry_items ORDER BY id ASC")).fetchall()
+                p_seen = {}
+                for pid, puid, pname, pqty in p_rows:
+                    pkey = (puid, (pname or "").strip().lower())
+                    if pkey in p_seen:
+                        prev_id, prev_qty = p_seen[pkey]
+                        if pqty is not None:
+                            new_qty = max(prev_qty or 0, pqty)
+                            conn.execute(text("UPDATE pantry_items SET quantity = :q WHERE id = :id"), {"q": new_qty, "id": prev_id})
+                            p_seen[pkey] = (prev_id, new_qty)
+                        conn.execute(text("DELETE FROM pantry_items WHERE id = :id"), {"id": pid})
+                    else:
+                        p_seen[pkey] = (pid, pqty)
+                conn.commit()
+        except Exception as e_pantry:
+            print(f"Pantry deduplication note: {e_pantry}")
+
         # Автоматическое шифрование существующих незашифрованных заметок и задач
         from app.services.crypto import encrypt_text, is_encrypted
-        if "inbox_items" in tables:
-            rows = conn.execute(text("SELECT id, raw_text FROM inbox_items WHERE raw_text IS NOT NULL")).fetchall()
-            for row_id, raw_text in rows:
-                if raw_text and not is_encrypted(raw_text):
-                    enc = encrypt_text(raw_text)
-                    conn.execute(
-                        text("UPDATE inbox_items SET raw_text = :enc WHERE id = :id"),
-                        {"enc": enc, "id": row_id}
-                    )
-        if "tasks" in tables:
-            t_rows = conn.execute(text("SELECT id, title, description FROM tasks WHERE title IS NOT NULL OR description IS NOT NULL")).fetchall()
-            for row_id, title, desc in t_rows:
-                enc_title = encrypt_text(title) if (title and not is_encrypted(title)) else title
-                enc_desc = encrypt_text(desc) if (desc and not is_encrypted(desc)) else desc
-                if enc_title != title or enc_desc != desc:
-                    conn.execute(
-                        text("UPDATE tasks SET title = :title, description = :desc WHERE id = :id"),
-                        {"title": enc_title, "desc": enc_desc, "id": row_id}
-                    )
-        conn.commit()
+        try:
+            if "inbox_items" in tables:
+                rows = conn.execute(text("SELECT id, raw_text FROM inbox_items WHERE raw_text IS NOT NULL")).fetchall()
+                for row_id, raw_text in rows:
+                    if raw_text and not is_encrypted(raw_text):
+                        enc = encrypt_text(raw_text)
+                        conn.execute(
+                            text("UPDATE inbox_items SET raw_text = :enc WHERE id = :id"),
+                            {"enc": enc, "id": row_id}
+                        )
+                conn.commit()
+        except Exception as e_enc1:
+            print(f"Inbox encryption note: {e_enc1}")
+
+        try:
+            if "tasks" in tables:
+                t_rows = conn.execute(text("SELECT id, title, description FROM tasks WHERE title IS NOT NULL OR description IS NOT NULL")).fetchall()
+                for row_id, title, desc in t_rows:
+                    enc_title = encrypt_text(title) if (title and not is_encrypted(title)) else title
+                    enc_desc = encrypt_text(desc) if (desc and not is_encrypted(desc)) else desc
+                    if enc_title != title or enc_desc != desc:
+                        conn.execute(
+                            text("UPDATE tasks SET title = :title, description = :desc WHERE id = :id"),
+                            {"title": enc_title, "desc": enc_desc, "id": row_id}
+                        )
+                conn.commit()
+        except Exception as e_enc2:
+            print(f"Tasks encryption note: {e_enc2}")
 except Exception as e:
     print(f"Migration error (ignored if columns exist): {e}")
 
@@ -111,6 +139,39 @@ app.include_router(tasks.router, prefix="/api")
 app.include_router(pantry.router, prefix="/api")
 app.include_router(shopping.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
+
+from typing import Optional
+from fastapi import WebSocket, WebSocketDisconnect, Query, status as ws_status
+import jwt
+from app.auth import SECRET_KEY, ALGORITHM
+from app.services.inbox_buffer import inbox_buffer
+
+@app.websocket("/ws/tasks")
+async def tasks_websocket(
+    websocket: WebSocket,
+    token: Optional[str] = Query(None)
+):
+    user_id = None
+    if token:
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            user_id = payload.get("user_id")
+        except Exception:
+            pass
+    if not user_id:
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await inbox_buffer.connect(websocket, user_id)
+    try:
+        while True:
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        pass
+    finally:
+        inbox_buffer.disconnect(websocket, user_id)
 
 import os
 from fastapi import Request, HTTPException
