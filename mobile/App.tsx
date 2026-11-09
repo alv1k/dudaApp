@@ -22,6 +22,7 @@ import { IconName } from './src/widgets/widgetIcons';
 import { updateAppWidgets } from './src/api/widgetSync';
 import { LocalStorage } from './src/api/storage';
 import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI, PantryAPI, RecipesAPI } from './src/api/client';
+import { subscribeToInboxEvents } from './src/api/inboxSocket';
 import { NotificationService } from './src/api/notifications';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
@@ -45,7 +46,30 @@ function MainApp() {
   const [isFromWidget, setIsFromWidget] = useState(false);
   const [authModalVisible, setAuthModalVisible] = useState(false);
   const [user, setUser] = useState<any | null>(null);
+  const [candidateCount, setCandidateCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    // Подписка на события претендентов на завершение задач из веб-версии
+    const unsub = subscribeToInboxEvents(async (event) => {
+      if (event?.type === 'TASK_COMPLETION_CANDIDATES') {
+        const count = Array.isArray(event.data?.task_ids) ? event.data.task_ids.length : 1;
+        setCandidateCount(count);
+        try {
+          await NotificationService.sendTestNotification(
+            'Duda Задачи',
+            `Получено ${count} претендентов на завершение из веб-версии`
+          );
+        } catch {}
+      } else if (event?.type === 'TASK_COMPLETION_CONFIRMED') {
+        setCandidateCount(0);
+      }
+    });
+
+    return () => {
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
     // Загружаем текущего пользователя
@@ -240,6 +264,11 @@ function MainApp() {
                     size={22}
                     color={isActive ? theme.color : colors.textSecondary}
                   />
+                  {tab === 'tasks' && candidateCount > 0 && (
+                    <View style={styles.navBadge}>
+                      <Text style={styles.navBadgeText}>{candidateCount}</Text>
+                    </View>
+                  )}
                 </View>
                 <Text
                   style={[
@@ -380,6 +409,24 @@ const styles = StyleSheet.create({
     marginBottom: 2,
     borderWidth: 1,
     borderColor: 'transparent',
+    position: 'relative',
+  },
+  navBadge: {
+    position: 'absolute',
+    top: -2,
+    right: 2,
+    backgroundColor: '#10B981',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  navBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: 'bold',
   },
   navLabel: { fontSize: 11, color: '#94A3B8', fontWeight: '500' },
 });
