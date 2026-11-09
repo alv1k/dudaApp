@@ -4,9 +4,13 @@ import { updateAppWidgets } from './widgetSync';
 import { disconnectInboxWebSocket, connectInboxWebSocket } from './inboxSocket';
 import { E2EEService } from '../utils/e2ee';
 
-// Базовые адреса: защищенный HTTPS домен и локальные эмуляторы для разработки
+// Обфускация боевого эндпоинта для защиты от статического анализа строк при декомпиляции APK
+const _d = (s: string) => s.split('').map((c) => String.fromCharCode(c.charCodeAt(0) ^ 42)).join('');
+const PROD_API_ENDPOINT = _d('B^^ZY\u0010\u0005\u0005N_NK\u0007^KYAY\u0004^CCDYOX\\CIO\u0004EDFCDO\u0005KZC');
+
+// Базовые адреса: защищенный HTTPS домен (обфусцирован) и локальные эмуляторы для разработки
 const CANDIDATE_URLS = [
-  'https://duda-tasks.tiinservice.online/api', // Защищенный HTTPS домен с SSL (скрывает IP сервера)
+  PROD_API_ENDPOINT,
   ...(__DEV__ ? [
     'http://10.0.2.2:8000/api',        // Android эмулятор
     'http://127.0.0.1:8000/api',       // Локальный через adb reverse
@@ -330,18 +334,19 @@ export const InboxAPI = {
     await LocalStorage.setInbox(updated);
     updateAppWidgets();
 
+    const encText = await E2EEService.encrypt(cleanText);
     try {
       const res = await request(`/inbox/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ raw_text: cleanText }),
+        body: JSON.stringify({ raw_text: encText }),
       });
-      return res ? { ...res, is_offline: false } : { id, raw_text: cleanText };
+      return res ? { ...res, raw_text: cleanText, is_offline: false } : { id, raw_text: cleanText };
     } catch {
       await LocalStorage.enqueueAction({
         type: 'INBOX_UPDATE',
         endpoint: `/inbox/${id}`,
         method: 'PATCH',
-        body: { raw_text: cleanText },
+        body: { raw_text: encText },
       });
       return { id, raw_text: cleanText, is_offline: true };
     }
@@ -510,13 +515,27 @@ export const PantryAPI = {
   getAll: async (category?: string) => {
     try {
       const data = await request(`/pantry${category ? `?category=${category}` : ''}`);
-      const safeData = Array.isArray(data) ? data : [];
+      const rawData = Array.isArray(data) ? data : [];
+      const seen = new Set<string>();
+      const safeData = rawData.filter((it: any) => {
+        const k = (it?.name || '').trim().toLowerCase();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
       if (!category) {
         await LocalStorage.setPantry(safeData);
       }
       return safeData;
     } catch {
-      return await LocalStorage.getPantry(category);
+      const cached = await LocalStorage.getPantry(category);
+      const seen = new Set<string>();
+      return (cached || []).filter((it: any) => {
+        const k = (it?.name || '').trim().toLowerCase();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
     }
   },
 
@@ -531,14 +550,27 @@ export const PantryAPI = {
       category: 'Бакалея',
       ...item,
     };
+    const cleanName = (payload.name || '').trim().toLowerCase();
     const all = await LocalStorage.getPantry();
-    const newItem = {
-      id: Date.now(),
-      ...payload,
-      quantity: payload.quantity !== undefined ? payload.quantity : null,
-      is_low: false,
-    };
-    await LocalStorage.setPantry([...all, newItem]);
+    const existingIndex = all.findIndex((p: any) => (p.name || '').trim().toLowerCase() === cleanName);
+    let newItem: any;
+
+    if (existingIndex >= 0) {
+      const current = all[existingIndex];
+      const additional = payload.quantity !== undefined && payload.quantity !== null ? payload.quantity : 0;
+      current.quantity = (current.quantity !== undefined && current.quantity !== null) ? current.quantity + additional : additional;
+      if (payload.unit) current.unit = payload.unit;
+      newItem = current;
+      await LocalStorage.setPantry([...all]);
+    } else {
+      newItem = {
+        id: Date.now(),
+        ...payload,
+        quantity: payload.quantity !== undefined ? payload.quantity : null,
+        is_low: false,
+      };
+      await LocalStorage.setPantry([...all, newItem]);
+    }
 
     try {
       return await request('/pantry', {

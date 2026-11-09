@@ -87,6 +87,12 @@
 
       <!-- Controls & WS Status -->
       <div class="flex items-center gap-2 sm:gap-3">
+        <!-- User Local Clock Indicator -->
+        <div id="userClockBadge" title="Локальное время" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800/90 border border-slate-700 text-slate-300">
+          <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="userClockText" class="font-mono text-[11px] sm:text-xs">--</span>
+        </div>
+
         <!-- WebSocket Indicator -->
         <div id="wsStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800/90 border border-slate-700 text-slate-300">
           <span id="wsStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -309,6 +315,127 @@
       household: { label: 'Хозяйство', bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/30' }
     };
 
+    // Russian Short Date & Time Formatting: "31 окт. 2026"
+    const RU_MONTHS_SHORT = [
+      'янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.',
+      'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'
+    ];
+
+    function parseDate(value) {
+      if (!value) return null;
+      if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+      if (typeof value === 'number') {
+        const d = new Date(value);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      if (typeof value === 'string') {
+        let clean = value.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+          const parts = clean.split('-').map(Number);
+          const localD = new Date(parts[0], parts[1] - 1, parts[2]);
+          return isNaN(localD.getTime()) ? null : localD;
+        }
+        if (clean.includes(' ') && !clean.includes('T')) {
+          clean = clean.replace(' ', 'T');
+        }
+        if (!clean.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(clean)) {
+          clean += 'Z';
+        }
+        const d = new Date(clean);
+        if (!isNaN(d.getTime())) return d;
+        const fallback = new Date(value);
+        return isNaN(fallback.getTime()) ? null : fallback;
+      }
+      return null;
+    }
+
+    function formatDate(value) {
+      const d = parseDate(value);
+      if (!d) return '';
+      const day = d.getDate();
+      const month = RU_MONTHS_SHORT[d.getMonth()];
+      const year = d.getFullYear();
+      return `${day} ${month} ${year}`;
+    }
+
+    function formatDateTime(value) {
+      const d = parseDate(value);
+      if (!d) return '';
+      const datePart = formatDate(d);
+      const hours = String(d.getHours()).padStart(2, '0');
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      return `${datePart}, ${hours}:${minutes}`;
+    }
+
+    let webE2EEKey = null;
+
+    async function deriveWebDataKey(username, password) {
+      try {
+        const enc = new TextEncoder();
+        const cleanUser = username.trim().toLowerCase();
+        const saltHash = await crypto.subtle.digest('SHA-256', enc.encode('duda_e2ee_v1:' + cleanUser));
+        const baseKey = await crypto.subtle.importKey(
+          'raw',
+          enc.encode(password),
+          'PBKDF2',
+          false,
+          ['deriveBits']
+        );
+        const derivedBits = await crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: saltHash,
+            iterations: 100000,
+            hash: 'SHA-256'
+          },
+          baseKey,
+          512
+        );
+        const dataKeyRaw = new Uint8Array(derivedBits, 0, 32);
+        return await crypto.subtle.importKey(
+          'raw',
+          dataKeyRaw,
+          'AES-GCM',
+          false,
+          ['decrypt', 'encrypt']
+        );
+      } catch (e) {
+        console.warn('deriveWebDataKey error:', e);
+        return null;
+      }
+    }
+
+    async function decryptWebE2EE(ciphertext) {
+      if (!ciphertext || typeof ciphertext !== 'string' || !ciphertext.startsWith('ENC:v1:')) {
+        return ciphertext;
+      }
+      if (!webE2EEKey) return ciphertext;
+      try {
+        const parts = ciphertext.split(':');
+        if (parts.length < 4) return ciphertext;
+        const iv = Uint8Array.from(atob(parts[2]), c => c.charCodeAt(0));
+        const data = Uint8Array.from(atob(parts[3]), c => c.charCodeAt(0));
+        const decrypted = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv },
+          webE2EEKey,
+          data
+        );
+        return new TextDecoder().decode(decrypted);
+      } catch (e) {
+        return ciphertext;
+      }
+    }
+
+    function updateUserClock() {
+      const now = new Date();
+      const el = document.getElementById('userClockText');
+      if (el) {
+        el.textContent = formatDateTime(now);
+      }
+    }
+    updateUserClock();
+    setInterval(updateUserClock, 10000);
+
     // DOM Elements
     const authContainer = document.getElementById('authContainer');
     const tasksView = document.getElementById('tasksView');
@@ -446,6 +573,10 @@
         localStorage.setItem('duda_jwt_token', authToken);
         localStorage.setItem('duda_username', currentUsername);
 
+        try {
+          webE2EEKey = await deriveWebDataKey(username, password);
+        } catch {}
+
         showToast(`Добро пожаловать, ${currentUsername}!`);
         showApp();
         await fetchTasks();
@@ -499,25 +630,29 @@
         const tasksData = tasksRes.ok ? await tasksRes.json() : [];
         const inboxData = inboxRes.ok ? await inboxRes.json() : [];
 
-        const regularTasks = (Array.isArray(tasksData) ? tasksData : []).map(t => ({
+        const regularTasks = await Promise.all((Array.isArray(tasksData) ? tasksData : []).map(async t => ({
           ...t,
           id: String(t.id),
           raw_id: t.id,
-          is_buffer: false
-        }));
+          title: await decryptWebE2EE(t.title),
+          description: t.description ? await decryptWebE2EE(t.description) : '',
+          is_buffer: false,
+          created_at: t.created_at,
+          formatted_date: t.created_at ? formatDate(t.created_at) : ''
+        })));
 
-        const bufferTasks = (Array.isArray(inboxData) ? inboxData : []).map(item => ({
+        const bufferTasks = await Promise.all((Array.isArray(inboxData) ? inboxData : []).map(async item => ({
           id: `inbox_${item.id}`,
           raw_id: item.id,
-          title: item.raw_text,
-          description: item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : '',
+          title: await decryptWebE2EE(item.raw_text),
+          description: item.created_at ? formatDateTime(item.created_at) : '',
           timeframe: 'inbox',
           is_buffer: true,
           source: item.source || 'text',
           is_completed: Boolean(item.is_processed),
           done: Boolean(item.is_processed),
           created_at: item.created_at
-        }));
+        })));
 
         allTasks = [...regularTasks, ...bufferTasks];
         updateCounters();
@@ -623,13 +758,15 @@
               </div>
 
               <!-- Task Text & Metadata -->
-              <div class="flex min-w-0 gap-5">
+              <div class="flex items-center min-w-0 gap-3">
                 <div class="text-sm font-medium ${isDone ? 'line-through text-slate-500' : 'text-slate-100'} break-words">
                   ${escapeHtml(task.title)}
                 </div>
                 ${task.description ? `
                   <div class="text-xs text-slate-400 mt-0.5 line-clamp-2">${escapeHtml(task.description)}</div>
-                ` : ''}
+                ` : (task.formatted_date ? `
+                  <div class="text-xs text-slate-400 font-mono mt-0.5 whitespace-nowrap">${task.formatted_date}</div>
+                ` : '')}
               </div>
 
             </div>

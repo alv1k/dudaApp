@@ -3,6 +3,7 @@ import asyncio
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.database import get_db
 from app.models.entities import PantryItem, ShoppingItem, User
 from app.auth import get_current_user
@@ -60,7 +61,17 @@ def get_pantry_items(
     if category:
         query = query.filter(PantryItem.category == category)
     items = query.order_by(PantryItem.category, PantryItem.name).all()
-    return [enrich_pantry_item(it) for it in items]
+
+    # Защитная дедупликация по нормализованному названию
+    unique_items = []
+    seen = set()
+    for it in items:
+        norm_key = (it.name or "").strip().lower()
+        if norm_key in seen:
+            continue
+        seen.add(norm_key)
+        unique_items.append(it)
+    return [enrich_pantry_item(it) for it in unique_items]
 
 @router.post("", response_model=PantryItemResponse)
 def create_pantry_item(
@@ -69,8 +80,29 @@ def create_pantry_item(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    clean_name = payload.name.strip().lower()
+    existing = db.query(PantryItem).filter(
+        PantryItem.user_id == current_user.id,
+        func.lower(PantryItem.name) == clean_name
+    ).first()
+
+    if existing:
+        if payload.quantity is not None:
+            existing.quantity = (existing.quantity or 0) + payload.quantity
+        if payload.unit:
+            existing.unit = payload.unit
+        if payload.category:
+            existing.category = payload.category
+        if payload.min_threshold is not None:
+            existing.min_threshold = payload.min_threshold
+        db.commit()
+        db.refresh(existing)
+        schedule_pantry_pregeneration(background_tasks, db, current_user.id)
+        return enrich_pantry_item(existing)
+
     data = payload.model_dump()
     data["user_id"] = current_user.id
+    data["name"] = payload.name.strip()
     item = PantryItem(**data)
     db.add(item)
     db.commit()

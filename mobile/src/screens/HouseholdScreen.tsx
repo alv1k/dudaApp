@@ -15,6 +15,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { IconName } from '../widgets/widgetIcons';
 import { copyWithToast } from '../utils/clipboard';
 import { useTheme } from '../theme/ThemeContext';
+import { formatDate } from '../utils/dateFormat';
 
 type HouseholdFilter = 'all' | 'sizes' | 'hardware' | 'info';
 
@@ -302,6 +303,11 @@ export function HouseholdScreen() {
 
                 <View style={styles.contentCol}>
                   <Text style={[styles.titleText, { color: colors.textPrimary }]}>{item.title}</Text>
+                  {item.created_at ? (
+                    <Text style={[styles.dateText, { color: colors.textMuted }]}>
+                      {formatDate(item.created_at)}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <TouchableOpacity
@@ -415,6 +421,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   contentCol: { flex: 1 },
+  dateText: { fontSize: 10, marginTop: 2, fontWeight: '500' },
   titleText: {
     color: '#F8FAFC',
     fontSize: 13,
