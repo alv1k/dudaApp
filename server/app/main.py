@@ -140,6 +140,39 @@ app.include_router(pantry.router, prefix="/api")
 app.include_router(shopping.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
 
+from typing import Optional
+from fastapi import WebSocket, WebSocketDisconnect, Query, status as ws_status
+import jwt
+from app.auth import SECRET_KEY, ALGORITHM
+from app.services.inbox_buffer import inbox_buffer
+
+@app.websocket("/ws/tasks")
+async def tasks_websocket(
+    websocket: WebSocket,
+    token: Optional[str] = Query(None)
+):
+    user_id = None
+    if token:
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            user_id = payload.get("user_id")
+        except Exception:
+            pass
+    if not user_id:
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
+
+    await inbox_buffer.connect(websocket, user_id)
+    try:
+        while True:
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        pass
+    finally:
+        inbox_buffer.disconnect(websocket, user_id)
+
 import os
 from fastapi import Request, HTTPException
 from fastapi.responses import FileResponse
