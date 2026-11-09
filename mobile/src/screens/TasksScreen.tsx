@@ -15,6 +15,7 @@ import { AppIcon } from '../components/AppIcon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
 import { useTheme } from '../theme/ThemeContext';
+import { formatDate } from '../utils/dateFormat';
 
 type TabType = 'all' | 'today' | 'soon' | '1_6_months';
 
@@ -22,6 +23,7 @@ export function TasksScreen() {
   const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [tasks, setTasks] = useState<any[]>([]);
+  const [candidateTasks, setCandidateTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -44,12 +46,11 @@ export function TasksScreen() {
     };
   }, []);
 
-  const candidateTasks = tasks.filter((t: any) => t.completion_candidate && !t.is_completed);
-
   const handleConfirmCandidates = async (action: 'complete' | 'dismiss') => {
     const ids = candidateTasks.map((t: any) => t.id);
     if (ids.length === 0) return;
 
+    setCandidateTasks([]);
     setTasks((prev) =>
       prev.map((t) => {
         if (ids.includes(t.id)) {
@@ -75,10 +76,18 @@ export function TasksScreen() {
   const loadTasks = async () => {
     try {
       setLoading(true);
-      const rawData = await TasksAPI.getAll(activeTab);
+      const [rawData, allData] = await Promise.all([
+        TasksAPI.getAll(activeTab),
+        TasksAPI.getAll('all'),
+      ]);
       const data = activeTab === 'all'
-        ? rawData.filter((t: any) => t.timeframe !== 'household')
-        : rawData;
+        ? (rawData || []).filter((t: any) => t.timeframe !== 'household')
+        : (rawData || []);
+
+      const candidates = (allData || []).filter(
+        (t: any) => t.completion_candidate && !t.is_completed && t.timeframe !== 'household'
+      );
+      setCandidateTasks(candidates);
       // Сортировка: сначала активные (Сегодня -> Скоро -> В долгую), затем завершенные
       const timeframeOrder: Record<string, number> = {
         today: 1,
@@ -309,7 +318,7 @@ export function TasksScreen() {
           ]}
           onPress={() => setActiveTab('soon')}
         >
-          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'soon' && styles.tabActiveSoon]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'soon' && styles.tabTextActiveSoon]}>
             Скоро
           </Text>
         </TouchableOpacity>
@@ -407,8 +416,15 @@ export function TasksScreen() {
                     >
                       {item.title}
                     </Text>
-                    <View style={[styles.badge, badge.style]}>
-                      <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
+                    <View style={styles.taskMetaRow}>
+                      {item.created_at ? (
+                        <Text style={[styles.taskDateText, { color: colors.textMuted }]}>
+                          {formatDate(item.created_at)}
+                        </Text>
+                      ) : null}
+                      <View style={[styles.badge, badge.style]}>
+                        <Text style={[styles.badgeText, badge.textStyle]}>{badge.label}</Text>
+                      </View>
                     </View>
                   </TouchableOpacity>
 
@@ -512,6 +528,15 @@ const styles = StyleSheet.create({
   taskTitleCompleted: {
     textDecorationLine: 'line-through',
     color: '#64748B',
+  },
+  taskMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  taskDateText: {
+    fontSize: 10,
+    marginRight: 6,
+    fontWeight: '500',
   },
   badge: {
     paddingHorizontal: 7,

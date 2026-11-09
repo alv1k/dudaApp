@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models.entities import Task, User
 from app.auth import get_current_user
 from app.schemas.dto import TaskCreate, TaskUpdate, TaskResponse, TaskCandidatePayload, TaskConfirmPayload
+from app.services.inbox_buffer import inbox_buffer
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 def get_tasks(
     timeframe: Optional[str] = None,  # "today", "soon", "1_6_months"
     completed: Optional[bool] = None,
-    include_done: bool = False,
+    include_done: bool = True,
     include_removed: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -24,7 +25,7 @@ def get_tasks(
     if not include_removed:
         query = query.filter((Task.removed == False) | (Task.removed.is_(None)))
 
-    # Исключаем выполненные по умолчанию (done == 1 не показывать, хотя можно посмотреть)
+    # Исключаем выполненные, только если явно запрошено completed=False или include_done=False
     if completed is not None:
         query = query.filter((Task.done == completed) | (Task.is_completed == completed))
     elif not include_done:
@@ -53,7 +54,7 @@ def get_tasks(
     return unique_tasks
 
 @router.post("", response_model=TaskResponse)
-def create_task(
+async def create_task(
     payload: TaskCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -82,10 +83,16 @@ def create_task(
     db.add(task)
     db.commit()
     db.refresh(task)
+
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASKS_CHANGED",
+        {"action": "create", "task_id": task.id}
+    )
     return task
 
 @router.patch("/{task_id}", response_model=TaskResponse)
-def update_task(
+async def update_task(
     task_id: int,
     payload: TaskUpdate,
     current_user: User = Depends(get_current_user),
@@ -106,10 +113,16 @@ def update_task(
 
     db.commit()
     db.refresh(task)
+
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASKS_CHANGED",
+        {"action": "update", "task_id": task.id, "done": task.done, "is_completed": task.is_completed}
+    )
     return task
 
 @router.post("/{task_id}/toggle", response_model=TaskResponse)
-def toggle_task(
+async def toggle_task(
     task_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -125,10 +138,16 @@ def toggle_task(
 
     db.commit()
     db.refresh(task)
+
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASKS_CHANGED",
+        {"action": "toggle", "task_id": task.id, "done": new_status, "is_completed": new_status}
+    )
     return task
 
 @router.delete("/{task_id}")
-def delete_task(
+async def delete_task(
     task_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -139,6 +158,12 @@ def delete_task(
 
     task.removed = True
     db.commit()
+
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASKS_CHANGED",
+        {"action": "delete", "task_id": task_id}
+    )
     return {"status": "deleted", "id": task_id, "removed": True, "done": task.done}
 
 @router.post("/suggest-completion")
@@ -198,6 +223,11 @@ async def confirm_task_completion(
         current_user.id,
         "TASK_COMPLETION_CONFIRMED",
         {"task_ids": payload.task_ids, "action": payload.action}
+    )
+    await inbox_buffer.broadcast_event(
+        current_user.id,
+        "TASKS_CHANGED",
+        {"action": "confirm_completion", "task_ids": payload.task_ids, "status": payload.action}
     )
 
     return {"status": "ok", "updated": len(tasks), "action": payload.action}

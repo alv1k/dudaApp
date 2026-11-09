@@ -23,6 +23,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { copyWithToast } from '../utils/clipboard';
 import { useTheme } from '../theme/ThemeContext';
 import { E2EEService } from '../utils/e2ee';
+import { formatDateTime } from '../utils/dateFormat';
 
 export function InboxScreen() {
   const { colors } = useTheme();
@@ -66,16 +67,18 @@ export function InboxScreen() {
           return updated;
         });
       } else if (event.type === 'INBOX_ITEM_UPDATED' && event.data) {
+        const decryptedRaw = await E2EEService.decrypt(event.data.raw_text);
+        const serverItem = { ...event.data, raw_text: decryptedRaw, is_offline: false };
         setItems((prev) => {
           const updated = prev.map((i) =>
-            i.id === event.data.id ? { ...i, ...event.data, is_offline: false } : i
+            i.id === serverItem.id ? { ...i, ...serverItem } : i
           );
           LocalStorage.setInbox(updated);
           updateAppWidgets();
           return updated;
         });
         setSelectedItem((prev: any) =>
-          prev?.id === event.data.id ? { ...prev, ...event.data, is_offline: false } : prev
+          prev?.id === serverItem.id ? { ...prev, ...serverItem } : prev
         );
       } else if (event.type === 'INBOX_ITEM_DELETED' && event.data) {
         setItems((prev) => {
@@ -474,13 +477,8 @@ export function InboxScreen() {
                       style={{ marginRight: 4 }}
                     />
                     <Text style={[styles.cardSource, { color: colors.textSecondary }]}>
-                      {item.source === 'voice' ? 'Голос' : 'Текст'} •{' '}
-                      {(() => {
-                        const d = item.created_at ? new Date(item.created_at.replace(' ', 'T')) : new Date();
-                        return !isNaN(d.getTime())
-                          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                          : '';
-                      })()}
+                      {item.source === 'voice' ? 'Голос' : 'Текст'}
+                      {item.created_at ? ` • ${formatDateTime(item.created_at)}` : ''}
                     </Text>
 
                     {/* Статус синхронизации: одна галочка - оффлайн, две - в базе */}

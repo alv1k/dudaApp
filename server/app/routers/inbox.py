@@ -189,14 +189,22 @@ async def convert_inbox_item(
         )
         db.add(new_task)
     elif payload.target_type == "pantry":
-        new_pantry = PantryItem(
-            user_id=user_id,
-            name=target_title,
-            category=payload.category or "other",
-            quantity=payload.quantity or 1.0,
-            unit=payload.unit or "шт",
-        )
-        db.add(new_pantry)
+        clean_name = target_title.strip().lower()
+        existing = db.query(PantryItem).filter(
+            PantryItem.user_id == user_id,
+            func.lower(PantryItem.name) == clean_name
+        ).first()
+        if existing:
+            existing.quantity = (existing.quantity or 0) + (payload.quantity or 1.0)
+        else:
+            new_pantry = PantryItem(
+                user_id=user_id,
+                name=target_title.strip(),
+                category=payload.category or "other",
+                quantity=payload.quantity or 1.0,
+                unit=payload.unit or "шт",
+            )
+            db.add(new_pantry)
     elif payload.target_type == "shopping":
         new_shopping = ShoppingItem(
             user_id=user_id,
