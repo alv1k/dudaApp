@@ -12,13 +12,19 @@ mobile/android/app/src/main/res/raw/
 **/local.properties
 
 # Python / FastAPI
+venv/
+.venv/
 server/venv/
 **/__pycache__/
 *.pyc
+data/
 server/data/
+app.db
+*.db
 server/app.db
 .env*
 *.env
+!.env.example
 
 
 # OS / IDE
