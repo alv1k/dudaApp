@@ -9,6 +9,7 @@ class InboxItemBase(BaseModel):
 
 class InboxItemUpdate(BaseModel):
     raw_text: Optional[str] = None
+    is_processed: Optional[bool] = None
 
 class InboxItemCreate(InboxItemBase):
     pass

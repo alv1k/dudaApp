@@ -4,7 +4,11 @@ from sqlalchemy.orm import sessionmaker
 
 import os
 
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app.db")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+default_db_path = os.path.join(BASE_DIR, "app.db").replace(os.sep, "/")
+default_db_url = f"sqlite:///{default_db_path}"
+
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", default_db_url)
 
 # Если SQLite и указана папка, создаем директорию при необходимости
 if SQLALCHEMY_DATABASE_URL.startswith("sqlite:////"):
