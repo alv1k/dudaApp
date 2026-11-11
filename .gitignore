@@ -90,6 +90,21 @@ mobile/ios/*.xcworkspace/xcuserdata/
 mobile/ios/*.xcodeproj/xcuserdata/
 mobile/ios/*.xcodeproj/project.xcworkspace/xcuserdata/
 *.ipa
+# Python / FastAPI
+venv/
+.venv/
+server/venv/
+**/__pycache__/
+*.pyc
+data/
+server/data/
+app.db
+*.db
+server/app.db
+.env*
+*.env
+!.env.example
+
 
 # --- Operating Systems & IDEs ---
 .DS_Store
