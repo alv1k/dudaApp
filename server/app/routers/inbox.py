@@ -129,6 +129,9 @@ async def update_inbox_item(
             raise HTTPException(status_code=400, detail="Текст записи не может быть пустым")
         item.raw_text = clean_text
 
+    if payload.is_processed is not None:
+        item.is_processed = payload.is_processed
+
     db.commit()
     db.refresh(item)
 
@@ -245,4 +248,6 @@ async def convert_inbox_item(
         "id": item_id,
         "target_type": payload.target_type
     })
+    if payload.target_type == "task":
+        await inbox_buffer.broadcast_event(user_id, "TASKS_CHANGED", {})
     return {"status": "converted", "target_type": payload.target_type}
