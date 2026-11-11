@@ -1,16 +1,95 @@
-# Node / React Native
+# ==========================================
+# Duda App .gitignore
+# ==========================================
+
+# --- Environment & Secrets ---
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+*.pem
+*.key
+*.cert
+
+# --- SQLite Databases & WAL files ---
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+server/data/
+server/app.db
+
+# --- Python & FastAPI ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+server/venv/
+venv/
+.venv/
+env/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Node.js & React Native ---
+node_modules/
 mobile/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 mobile/.expo/
 mobile/.cache/
+.metro-health-check*
+
+# React Native Bundles (Generated)
+mobile/android/app/src/main/assets/index.android.bundle
+mobile/android/app/src/main/res/drawable-mdpi/
+mobile/android/app/src/main/res/drawable-hdpi/
+mobile/android/app/src/main/res/drawable-xhdpi/
+mobile/android/app/src/main/res/drawable-xxhdpi/
+mobile/android/app/src/main/res/drawable-xxxhdpi/
+mobile/android/app/src/main/res/raw/
+
+# --- Android ---
 mobile/android/.gradle/
 mobile/android/build/
 mobile/android/app/build/
-mobile/android/app/src/main/assets/index.android.bundle
-mobile/android/app/src/main/res/drawable-*
-mobile/android/app/src/main/res/raw/
-*.apk
 **/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+com.testrn_preferences.xml
 
+# --- iOS ---
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/ios/*.xcworkspace/xcuserdata/
+mobile/ios/*.xcodeproj/xcuserdata/
+mobile/ios/*.xcodeproj/project.xcworkspace/xcuserdata/
+*.ipa
 # Python / FastAPI
 venv/
 .venv/
@@ -27,12 +106,21 @@ server/app.db
 !.env.example
 
 
-# OS / IDE
+# --- Operating Systems & IDEs ---
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
-.vscode/
+[Dd]esktop.ini
+
 .idea/
-.agents/
+.vscode/
+*.swp
+*.swo
+*~
 *.log
 screen.png
-com.testrn_preferences.xml
+.agents/
