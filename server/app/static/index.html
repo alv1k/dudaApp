@@ -661,6 +661,26 @@
       }, 2500);
     }
 
+    // Переводит технические ошибки (Failed to fetch и т.п.) в понятные сообщения
+    function humanizeError(err, fallback) {
+      const msg = (err && err.message) ? String(err.message) : '';
+      if (!msg) return fallback;
+      if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+        return 'Нет соединения с сервером. Проверьте интернет и попробуйте ещё раз.';
+      }
+      if (/abort|timeout|timed?\s*out/i.test(msg)) {
+        return 'Сервер долго не отвечает. Попробуйте ещё раз чуть позже.';
+      }
+      if (/unexpected token|json/i.test(msg)) {
+        return 'Сервер вернул неожиданный ответ. Попробуйте обновить страницу.';
+      }
+      // Оставляем сообщения на русском, технические английские заменяем на fallback
+      if (/[а-яА-ЯёЁ]/.test(msg)) return msg;
+      return fallback;
+    }
+
+    const CLIPBOARD_ERROR_TEXT = 'Не удалось скопировать в буфер обмена: браузер запретил доступ. Кликните по странице и повторите, либо скопируйте текст вручную (Ctrl+C).';
+
     // Copy to clipboard with fallback
     async function copyTextToClipboard(text) {
       if (!text) return false;
@@ -802,7 +822,7 @@
         await fetchTasks();
         connectWebSocket();
       } catch (err) {
-        loginError.textContent = err.message || 'Ошибка аутентификации';
+        loginError.textContent = humanizeError(err, 'Ошибка аутентификации');
         loginError.classList.remove('hidden');
       } finally {
         submitBtn.disabled = false;
@@ -879,7 +899,7 @@
         renderTasks();
       } catch (err) {
         console.error('Fetch tasks & inbox error:', err);
-        if (!silent) showToast('Не удалось загрузить задачи', true);
+        if (!silent) showToast(humanizeError(err, 'Не удалось загрузить задачи'), true);
       } finally {
         loadingBox.classList.add('hidden');
       }
@@ -1131,6 +1151,8 @@
       const ok = await copyTextToClipboard(numberedText);
       if (ok) {
         showToast(`📋 В буфере обмена: ${selected.length} ${selected.length === 1 ? 'задача' : 'задач'} (нумерованный список)`);
+      } else {
+        showToast(CLIPBOARD_ERROR_TEXT, true);
       }
     }
 
@@ -1143,7 +1165,7 @@
       if (success) {
         showToast(`Скопировано: "${task.title.slice(0, 30)}${task.title.length > 30 ? '...' : ''}"`);
       } else {
-        showToast('Не удалось скопировать в буфер', true);
+        showToast(CLIPBOARD_ERROR_TEXT, true);
       }
     }
 
@@ -1175,7 +1197,7 @@
           showToast('Ошибка при отправке на телефон', true);
         }
       } catch (e) {
-        showToast('Сетевая ошибка при отправке', true);
+        showToast(humanizeError(e, 'Нет соединения с сервером. Задача не отправлена на телефон — попробуйте ещё раз.'), true);
       }
     }
 
@@ -1226,7 +1248,7 @@
       if (success) {
         showToast(`Скопировано ${tasks.length} задач в буфер (${format})`);
       } else {
-        showToast('Ошибка при копировании в буфер', true);
+        showToast(CLIPBOARD_ERROR_TEXT, true);
       }
     }
 
@@ -1278,7 +1300,7 @@
         showToast(`✓ Перемещено в ${tfNames[timeframe] || timeframe}: ${movedCount} шт.`);
         await fetchTasks(true);
       } catch (err) {
-        showToast(err.message || 'Ошибка при перемещении', true);
+        showToast(humanizeError(err, 'Ошибка при перемещении'), true);
       }
     }
 
@@ -1325,7 +1347,7 @@
         showToast(`✓ Отмечено как выполненное: ${count} шт.`);
         await fetchTasks(true);
       } catch (err) {
-        showToast(err.message || 'Ошибка обновления статуса задач', true);
+        showToast(humanizeError(err, 'Ошибка обновления статуса задач'), true);
       }
     }
 
@@ -1366,7 +1388,7 @@
         showToast(newStatus ? '✓ Отмечено как выполненное!' : '↩ Возвращено в работу');
         await fetchTasks(true);
       } catch (err) {
-        showToast(err.message || 'Ошибка обновления', true);
+        showToast(humanizeError(err, 'Ошибка обновления'), true);
       }
     }
 
@@ -1392,7 +1414,7 @@
         showToast(`✓ Перемещено в ${tfNames[timeframe] || timeframe}`);
         await fetchTasks(true);
       } catch (err) {
-        showToast(err.message || 'Ошибка перемещения', true);
+        showToast(humanizeError(err, 'Ошибка перемещения'), true);
       }
     }
 
@@ -1430,7 +1452,7 @@
           showToast('📥 Добавлено в буфер!');
           await fetchTasks(true);
         } catch (err) {
-          showToast(err.message || 'Ошибка добавления', true);
+          showToast(humanizeError(err, 'Не удалось добавить запись в буфер. Попробуйте ещё раз.'), true);
         } finally {
           addInboxBtn.disabled = false;
           addInboxBtn.classList.remove('opacity-70');
