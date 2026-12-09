@@ -1364,6 +1364,7 @@
         }
 
         showToast(newStatus ? '✓ Отмечено как выполненное!' : '↩ Возвращено в работу');
+        if (isBuffer && newStatus) selectedTaskIds.delete(`inbox_${rawId}`);
         await fetchTasks(true);
       } catch (err) {
         showToast(err.message || 'Ошибка обновления', true);
@@ -1390,6 +1391,7 @@
         }
 
         showToast(`✓ Перемещено в ${tfNames[timeframe] || timeframe}`);
+        selectedTaskIds.delete(`inbox_${inboxId}`);
         await fetchTasks(true);
       } catch (err) {
         showToast(err.message || 'Ошибка перемещения', true);
