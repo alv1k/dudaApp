@@ -1349,22 +1349,52 @@ export const AuthAPI = {
       .filter((r: any) => r.is_favorite)
       .map((r: any) => r.id);
 
-    const encInbox = await Promise.all(
-      (inbox || []).map(async (i: any) => ({
-        raw_text: await E2EEService.encrypt(i.raw_text),
-        source: i.source || 'text',
-      }))
-    );
+    // Записи с префиксом ENC:v1 в гостевой очереди — либо зашифрованные текущим
+    // ключом оффлайн-записи (их оставляем как есть), либо остатки прошлой сессии
+    // с чужим ключом (пропускаем, чтобы они не перетекали в текущий аккаунт).
+    const encInbox = (
+      await Promise.all(
+        (inbox || []).map(async (i: any) => {
+          if (E2EEService.isEncrypted(i.raw_text)) {
+            const decrypted = await E2EEService.decrypt(i.raw_text);
+            if (E2EEService.isEncrypted(decrypted)) {
+              console.warn('syncGuestData: пропуск inbox-записи с чужим E2EE-ключом');
+              return null;
+            }
+            return { raw_text: i.raw_text, source: i.source || 'text' };
+          }
+          return {
+            raw_text: await E2EEService.encrypt(i.raw_text),
+            source: i.source || 'text',
+          };
+        })
+      )
+    ).filter(Boolean);
 
-    const encTasks = await Promise.all(
-      (tasks || []).map(async (t: any) => ({
-        title: await E2EEService.encrypt(t.title),
-        description: t.description ? await E2EEService.encrypt(t.description) : t.description,
-        timeframe: t.timeframe || 'today',
-        is_completed: !!t.is_completed,
-        category: t.category,
-      }))
-    );
+    const encTasks = (
+      await Promise.all(
+        (tasks || []).map(async (t: any) => {
+          const checkField = async (v: any) => {
+            if (!E2EEService.isEncrypted(v)) return { ok: true, value: await E2EEService.encrypt(v) };
+            const decrypted = await E2EEService.decrypt(v);
+            return E2EEService.isEncrypted(decrypted) ? { ok: false, value: v } : { ok: true, value: v };
+          };
+          const title = await checkField(t.title);
+          const description = t.description ? await checkField(t.description) : { ok: true, value: t.description };
+          if (!title.ok || !description.ok) {
+            console.warn('syncGuestData: пропуск задачи с чужим E2EE-ключом');
+            return null;
+          }
+          return {
+            title: title.value,
+            description: description.value,
+            timeframe: t.timeframe || 'today',
+            is_completed: !!t.is_completed,
+            category: t.category,
+          };
+        })
+      )
+    ).filter(Boolean);
 
     try {
       const result = await request('/auth/sync', {
