@@ -551,7 +551,7 @@
         try {
           let keyB64 = '';
           for (let i = 0; i < dataKeyRaw.length; i++) keyB64 += String.fromCharCode(dataKeyRaw[i]);
-          sessionStorage.setItem('duda_e2ee_key', btoa(keyB64));
+          localStorage.setItem('duda_e2ee_key', btoa(keyB64));
         } catch { }
         return await crypto.subtle.importKey(
           'raw',
@@ -568,7 +568,7 @@
 
     async function restoreWebDataKey() {
       try {
-        const keyB64 = sessionStorage.getItem('duda_e2ee_key');
+        const keyB64 = localStorage.getItem('duda_e2ee_key');
         if (!keyB64) return null;
         const raw = Uint8Array.from(atob(keyB64), c => c.charCodeAt(0));
         return await crypto.subtle.importKey(
@@ -859,7 +859,7 @@
     logoutBtn.addEventListener('click', () => {
       localStorage.removeItem('duda_jwt_token');
       localStorage.removeItem('duda_username');
-      sessionStorage.removeItem('duda_e2ee_key');
+      localStorage.removeItem('duda_e2ee_key');
       webE2EEKey = null;
       authToken = '';
       currentUsername = '';
@@ -889,7 +889,7 @@
 
         if (tasksRes.status === 401 || inboxRes.status === 401) {
           localStorage.removeItem('duda_jwt_token');
-          sessionStorage.removeItem('duda_e2ee_key');
+          localStorage.removeItem('duda_e2ee_key');
           webE2EEKey = null;
           authToken = '';
           showAuth();
