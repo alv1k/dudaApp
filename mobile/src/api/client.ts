@@ -1013,14 +1013,27 @@ export const ShoppingAPI = {
   getAll: async (bought?: boolean) => {
     try {
       const data = await request(`/shopping${bought !== undefined ? `?bought=${bought}` : ''}`);
-      const safeData = Array.isArray(data) ? data : [];
+      // Имена товаров, созданных конвертацией из буфера, могут быть зашифрованы
+      // клиентским E2EE-ключом (сервер копирует raw_text как есть) — дешифруем здесь.
+      const safeData = await Promise.all(
+        (Array.isArray(data) ? data : []).map(async (item: any) => ({
+          ...item,
+          name: await E2EEService.decrypt(item.name),
+        }))
+      );
       if (bought === undefined) {
         await LocalStorage.setShopping(safeData);
       }
       updateAppWidgets();
       return safeData;
     } catch {
-      return await LocalStorage.getShopping(bought);
+      const cached = await LocalStorage.getShopping(bought);
+      return await Promise.all(
+        (cached || []).map(async (item: any) => ({
+          ...item,
+          name: await E2EEService.decrypt(item.name),
+        }))
+      );
     }
   },
 
