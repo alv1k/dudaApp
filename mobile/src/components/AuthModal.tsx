@@ -24,9 +24,10 @@ interface AuthModalProps {
   visible: boolean;
   onClose: () => void;
   onAuthChange?: () => void;
+  sessionNotice?: string | null;
 }
 
-export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
+export function AuthModal({ visible, onClose, onAuthChange, sessionNotice }: AuthModalProps) {
   const { themePreference, systemScheme, colors, setThemePreference } = useTheme();
   const [themeMsg, setThemeMsg] = useState('');
 
@@ -583,6 +584,14 @@ export function AuthModal({ visible, onClose, onAuthChange }: AuthModalProps) {
             nestedScrollEnabled={true}
           >
             {/* Оповещения об успехе или ошибке */}
+            {!!sessionNotice && !currentUser && (
+              <View style={styles.sessionNoticeBox}>
+                <AppIcon name="lock" size={16} color="#F59E0B" style={{ marginRight: 8 }} />
+                <Text style={[styles.sessionNoticeText, { color: colors.isDark ? '#FDE68A' : '#92400E' }]}>
+                  {sessionNotice}
+                </Text>
+              </View>
+            )}
             {!!errorMsg && (
               <View style={styles.errorBox}>
                 <Text style={[styles.errorText, !colors.isDark && { color: '#B91C1C' }]}>⚠️ {errorMsg}</Text>
@@ -1012,6 +1021,22 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontSize: 13,
     textDecorationLine: 'underline',
+  },
+  sessionNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  sessionNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   errorBox: {
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
