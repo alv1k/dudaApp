@@ -24,6 +24,7 @@ import { LocalStorage } from './src/api/storage';
 import { AuthAPI, TasksAPI, InboxAPI, ShoppingAPI, SettingsAPI, PantryAPI, RecipesAPI } from './src/api/client';
 import { subscribeToInboxEvents } from './src/api/inboxSocket';
 import { NotificationService } from './src/api/notifications';
+import { subscribeSessionExpired } from './src/api/sessionEvents';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'inbox' | 'tasks' | 'household' | 'kitchen' | 'shopping';
@@ -43,8 +44,10 @@ function MainApp() {
   const { colors, resolvedTheme } = useTheme();
   const [currentTab, setCurrentTab] = useState<TabKey>('inbox');
   const [quickModalMode, setQuickModalMode] = useState<'voice' | 'text' | null>(null);
+  const [quickModalSessionKey, setQuickModalSessionKey] = useState(0);
   const [isFromWidget, setIsFromWidget] = useState(false);
   const [authModalVisible, setAuthModalVisible] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [user, setUser] = useState<any | null>(null);
   const [candidateCount, setCandidateCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -69,6 +72,14 @@ function MainApp() {
     return () => {
       unsub();
     };
+  }, []);
+
+  useEffect(() => {
+    return subscribeSessionExpired(() => {
+      setUser(null);
+      setSessionNotice('Сессия завершена. Войдите в аккаунт заново — локальные данные и очередь синхронизации сохранены.');
+      setAuthModalVisible(true);
+    });
   }, []);
 
   useEffect(() => {
@@ -152,6 +163,7 @@ function MainApp() {
   };
 
   const handleAuthChange = async () => {
+    setSessionNotice(null);
     const token = await LocalStorage.getToken();
     if (token) {
       await loadCurrentUser();
@@ -167,9 +179,11 @@ function MainApp() {
     if (url.includes('quick-voice')) {
       setIsFromWidget(true);
       setQuickModalMode('voice');
+      setQuickModalSessionKey((k) => k + 1);
     } else if (url.includes('quick-text')) {
       setIsFromWidget(true);
       setQuickModalMode('text');
+      setQuickModalSessionKey((k) => k + 1);
     } else if (url.includes('tasks')) {
       setCurrentTab('tasks');
     } else if (url.includes('household')) {
@@ -222,6 +236,18 @@ function MainApp() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {!!sessionNotice && !user && !authModalVisible && (
+          <TouchableOpacity
+            style={styles.sessionBanner}
+            onPress={() => setAuthModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <AppIcon name="lock" size={14} color="#B45309" style={{ marginRight: 8 }} />
+            <Text style={styles.sessionBannerText}>Сессия завершена</Text>
+            <Text style={styles.sessionBannerAction}>Войти</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Текущий активный экран */}
         <View style={styles.content} key={refreshKey}>
@@ -290,6 +316,7 @@ function MainApp() {
           visible={!!quickModalMode}
           mode={quickModalMode}
           isFromWidget={isFromWidget}
+          sessionKey={quickModalSessionKey}
           onClose={() => {
             setQuickModalMode(null);
             setRefreshKey((k) => k + 1);
@@ -301,6 +328,7 @@ function MainApp() {
           visible={authModalVisible}
           onClose={() => setAuthModalVisible(false)}
           onAuthChange={handleAuthChange}
+          sessionNotice={sessionNotice}
         />
       </View>
     </SafeAreaView>
@@ -389,6 +417,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#F8FAFC',
+  },
+  sessionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F59E0B',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  sessionBannerText: {
+    flex: 1,
+    color: '#92400E',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  sessionBannerAction: {
+    color: '#B45309',
+    fontSize: 13,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
   content: { flex: 1 },
   bottomBar: {

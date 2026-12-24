@@ -439,6 +439,20 @@ export const LocalStorage = {
     }
   },
 
+  async expireSession() {
+    try {
+      await AsyncStorage.multiRemove([
+        KEYS.TOKEN,
+        KEYS.USER,
+        '@duda:e2ee_key',
+        '@lifepantry:token',
+        '@lifepantry:user',
+      ]);
+    } catch (e) {
+      console.warn('LocalStorage.expireSession error:', e);
+    }
+  },
+
   async logout() {
     try {
       await this.resetToGuest();

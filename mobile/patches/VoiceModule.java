@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionService;
 import android.speech.RecognizerIntent;
@@ -36,14 +37,23 @@ import javax.annotation.Nullable;
 
 public class VoiceModule extends ReactContextBaseJavaModule implements RecognitionListener {
 
+  private static final long CANCEL_SETTLE_MS = 250L;
+
   final ReactApplicationContext reactContext;
+  private final Handler mainHandler;
   private SpeechRecognizer speech = null;
   private boolean isRecognizing = false;
+  private boolean sessionActive = false;
+  private long lastCancelTime = 0L;
+  private long lastStartRequestTime = 0L;
+  private int startGeneration = 0;
+  private Runnable pendingStartRunnable = null;
   private String locale = null;
 
   public VoiceModule(ReactApplicationContext reactContext) {
     super(reactContext);
     this.reactContext = reactContext;
+    this.mainHandler = new Handler(reactContext.getMainLooper());
   }
 
   private String getLocale(String locale) {
@@ -54,26 +64,44 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
     return Locale.getDefault().toString();
   }
 
-  private void startListening(ReadableMap opts) {
-    if (speech == null) {
-      if(opts.hasKey("RECOGNIZER_ENGINE")) {
-        switch (opts.getString("RECOGNIZER_ENGINE")) {
-          case "GOOGLE": {
-            speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext, ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService"));
-            break;
-          }
-          default:
-            speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
-        }
-      } else {
-        speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
-      }
-      speech.setRecognitionListener(this);
-    } else {
-      try {
-        speech.cancel();
-      } catch (Exception e) {}
+  private void cancelPendingStart() {
+    if (pendingStartRunnable != null) {
+      mainHandler.removeCallbacks(pendingStartRunnable);
+      pendingStartRunnable = null;
     }
+  }
+
+  private void createRecognizerIfNeeded(ReadableMap opts) {
+    if (speech != null) {
+      return;
+    }
+    if (opts != null && opts.hasKey("RECOGNIZER_ENGINE") && "GOOGLE".equals(opts.getString("RECOGNIZER_ENGINE"))) {
+      speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext, ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService"));
+    } else {
+      speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext);
+    }
+    speech.setRecognitionListener(this);
+  }
+
+  private void doStartListening(Intent intent) {
+    pendingStartRunnable = null;
+    try {
+      createRecognizerIfNeeded(null);
+      lastStartRequestTime = SystemClock.uptimeMillis();
+      sessionActive = true;
+      isRecognizing = true;
+      speech.startListening(intent);
+    } catch (Exception e) {
+      sessionActive = false;
+      isRecognizing = false;
+      emitStartError(e.getMessage());
+    }
+  }
+
+  private void startListening(ReadableMap opts) {
+    startGeneration++;
+    final int generation = startGeneration;
+    cancelPendingStart();
 
     final Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 
@@ -130,26 +158,62 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
     }
 
     if (!opts.hasKey("EXTRA_PREFER_OFFLINE")) {
-      intent.putExtra("android.speech.extra.PREFER_OFFLINE", true);
+      intent.putExtra("android.speech.extra.PREFER_OFFLINE", false);
     }
 
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, getLocale(this.locale));
-    speech.startListening(intent);
+
+    final ReadableMap engineOpts = opts;
+    if (speech != null && sessionActive) {
+      try { speech.cancel(); } catch (Exception e) {}
+      sessionActive = false;
+      isRecognizing = false;
+      lastCancelTime = SystemClock.uptimeMillis();
+    }
+
+    long sinceCancel = SystemClock.uptimeMillis() - lastCancelTime;
+    long delayMs = Math.max(0L, CANCEL_SETTLE_MS - sinceCancel);
+
+    if (delayMs == 0L) {
+      createRecognizerIfNeeded(engineOpts);
+      doStartListening(intent);
+    } else {
+      pendingStartRunnable = new Runnable() {
+        @Override
+        public void run() {
+          if (generation != startGeneration) {
+            return;
+          }
+          createRecognizerIfNeeded(engineOpts);
+          doStartListening(intent);
+        }
+      };
+      mainHandler.postDelayed(pendingStartRunnable, delayMs);
+    }
+  }
+
+  private void emitStartError(String message) {
+    WritableMap error = Arguments.createMap();
+    error.putString("message", message != null ? message : "Failed to start listening");
+    error.putString("code", String.valueOf(SpeechRecognizer.ERROR_CLIENT));
+    WritableMap event = Arguments.createMap();
+    event.putMap("error", error);
+    sendEvent("onSpeechError", event);
   }
 
   private void startSpeechWithPermissions(final String locale, final ReadableMap opts, final Callback callback) {
     this.locale = locale;
 
-    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
     mainHandler.post(new Runnable() {
       @Override
       public void run() {
         try {
           startListening(opts);
-          isRecognizing = true;
           callback.invoke(false);
         } catch (Exception e) {
-          callback.invoke(e.getMessage());
+          sessionActive = false;
+          isRecognizing = false;
+          callback.invoke(e.getMessage() != null ? e.getMessage() : "startListening failed");
         }
       }
     });
@@ -162,22 +226,29 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @ReactMethod
   public void startSpeech(final String locale, final ReadableMap opts, final Callback callback) {
-    if (!isPermissionGranted() && opts.getBoolean("REQUEST_PERMISSIONS_AUTO")) {
-      String[] PERMISSIONS = {Manifest.permission.RECORD_AUDIO};
-      if (this.getCurrentActivity() != null) {
+    boolean autoRequest = opts.hasKey("REQUEST_PERMISSIONS_AUTO") && opts.getBoolean("REQUEST_PERMISSIONS_AUTO");
+    if (!isPermissionGranted()) {
+      if (autoRequest && this.getCurrentActivity() instanceof PermissionAwareActivity) {
+        String[] PERMISSIONS = {Manifest.permission.RECORD_AUDIO};
         ((PermissionAwareActivity) this.getCurrentActivity()).requestPermissions(PERMISSIONS, 1, new PermissionListener() {
           public boolean onRequestPermissionsResult(final int requestCode,
                                                     @NonNull final String[] permissions,
                                                     @NonNull final int[] grantResults) {
-            boolean permissionsGranted = true;
+            boolean permissionsGranted = grantResults.length > 0;
             for (int i = 0; i < permissions.length; i++) {
-              final boolean granted = grantResults[i] == PackageManager.PERMISSION_GRANTED;
+              boolean granted = i < grantResults.length && grantResults[i] == PackageManager.PERMISSION_GRANTED;
               permissionsGranted = permissionsGranted && granted;
             }
-            startSpeechWithPermissions(locale, opts, callback);
+            if (permissionsGranted) {
+              startSpeechWithPermissions(locale, opts, callback);
+            } else {
+              callback.invoke("Insufficient permissions");
+            }
             return permissionsGranted;
           }
         });
+      } else {
+        callback.invoke("Insufficient permissions");
       }
       return;
     }
@@ -186,18 +257,20 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @ReactMethod
   public void stopSpeech(final Callback callback) {
-    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
     mainHandler.post(new Runnable() {
       @Override
       public void run() {
         try {
-          if (speech != null) {
-            speech.stopListening();
+          if (sessionActive) {
+            cancelPendingStart();
+            if (speech != null) {
+              speech.stopListening();
+            }
           }
           isRecognizing = false;
           callback.invoke(false);
         } catch(Exception e) {
-          callback.invoke(e.getMessage());
+          callback.invoke(e.getMessage() != null ? e.getMessage() : "stopSpeech failed");
         }
       }
     });
@@ -205,18 +278,21 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @ReactMethod
   public void cancelSpeech(final Callback callback) {
-    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
     mainHandler.post(new Runnable() {
       @Override
       public void run() {
         try {
+          startGeneration++;
+          cancelPendingStart();
           if (speech != null) {
             speech.cancel();
           }
+          lastCancelTime = SystemClock.uptimeMillis();
+          sessionActive = false;
           isRecognizing = false;
           callback.invoke(false);
         } catch(Exception e) {
-          callback.invoke(e.getMessage());
+          callback.invoke(e.getMessage() != null ? e.getMessage() : "cancelSpeech failed");
         }
       }
     });
@@ -224,19 +300,23 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @ReactMethod
   public void destroySpeech(final Callback callback) {
-    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
     mainHandler.post(new Runnable() {
       @Override
       public void run() {
         try {
+          startGeneration++;
+          cancelPendingStart();
+          sessionActive = false;
           isRecognizing = false;
+          lastCancelTime = SystemClock.uptimeMillis();
           if (speech != null) {
             speech.destroy();
             speech = null;
           }
           callback.invoke(false);
         } catch(Exception e) {
-          callback.invoke(e.getMessage());
+          speech = null;
+          callback.invoke(e.getMessage() != null ? e.getMessage() : "destroySpeech failed");
         }
       }
     });
@@ -245,7 +325,6 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
   @ReactMethod
   public void isSpeechAvailable(final Callback callback) {
     final VoiceModule self = this;
-    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
     mainHandler.post(new Runnable() {
       @Override
       public void run() {
@@ -301,7 +380,6 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
     WritableMap event = Arguments.createMap();
     event.putBoolean("error", false);
     sendEvent("onSpeechRecognized", event);
-    Log.d("ASR", "onBufferReceived()");
   }
 
   @Override
@@ -315,12 +393,14 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @Override
   public void onError(int errorCode) {
-    // Игнорируем остаточные ошибки от предыдущей закрытой/отмененной сессии
-    if (!isRecognizing && (errorCode == SpeechRecognizer.ERROR_CLIENT || errorCode == SpeechRecognizer.ERROR_NO_MATCH || errorCode == 11)) {
+    boolean hadActiveSession = sessionActive;
+    sessionActive = false;
+    isRecognizing = false;
+
+    if (!hadActiveSession && (errorCode == SpeechRecognizer.ERROR_CLIENT || errorCode == SpeechRecognizer.ERROR_NO_MATCH || errorCode == 11)) {
       Log.d("ASR", "Ignoring stale onError() code " + errorCode + " because session is not active");
       return;
     }
-    isRecognizing = false;
     if (errorCode == 11) {
       Log.d("ASR", "ERROR_SERVER_DISCONNECTED (11) caught, resetting recognizer instance");
       if (speech != null) {
@@ -360,6 +440,7 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @Override
   public void onReadyForSpeech(Bundle arg0) {
+    isRecognizing = true;
     WritableMap event = Arguments.createMap();
     event.putBoolean("error", false);
     sendEvent("onSpeechStart", event);
@@ -368,6 +449,8 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
 
   @Override
   public void onResults(Bundle results) {
+    sessionActive = false;
+    isRecognizing = false;
     WritableArray arr = Arguments.createArray();
 
     ArrayList<String> matches = results != null ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
