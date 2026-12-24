@@ -14,7 +14,7 @@ import {
   InteractionManager,
 } from 'react-native';
 import { NotificationService } from '../api/notifications';
-import Voice from '@react-native-voice/voice';
+import { voiceService } from '../utils/voiceService';
 import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI } from '../api/client';
 import { AppIcon } from './AppIcon';
@@ -25,9 +25,10 @@ interface QuickCaptureModalProps {
   mode: 'voice' | 'text' | null;
   onClose: () => void;
   isFromWidget?: boolean;
+  sessionKey?: number;
 }
 
-export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false }: QuickCaptureModalProps) {
+export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false, sessionKey = 0 }: QuickCaptureModalProps) {
   const { colors } = useTheme();
   const [activeMode, setActiveMode] = useState<'voice' | 'text'>('voice');
   const [text, setText] = useState('');
@@ -37,38 +38,42 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
 
+  const ownerTokenRef = useRef(Symbol('quick-capture-modal'));
   const isSavingRef = useRef(false);
+  const isRecordingRef = useRef(false);
+  const textRef = useRef('');
   const recognizedBaseTextRef = useRef('');
   const lastPartialTextRef = useRef('');
   const autoSaveTimerRef = useRef<any>(null);
   const countdownIntervalRef = useRef<any>(null);
   const startTimerRef = useRef<any>(null);
+  const endFallbackTimerRef = useRef<any>(null);
+  const retryTimerRef = useRef<any>(null);
+  const closeTimerRef = useRef<any>(null);
   const sessionStartTimeRef = useRef<number>(0);
   const hasReceivedResultsRef = useRef(false);
+  const sessionOpenRef = useRef(false);
+  const modalGenRef = useRef(0);
+  const pendingForegroundStartRef = useRef(false);
+  const startVoiceSessionRef = useRef<(retryCount?: number) => void>(() => {});
+  const saveNoteRef = useRef<(content: string, source: 'voice' | 'text') => void>(() => {});
   const inputRef = useRef<TextInput>(null);
 
-  // Синхронизация режима при открытии
-  useEffect(() => {
-    if (visible && mode) {
-      setActiveMode(mode);
-    }
-  }, [visible, mode]);
+  const setTextValue = (value: string) => {
+    textRef.current = value;
+    setText(value);
+  };
 
-  useEffect(() => {
-    if (!visible) return;
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      cancelAutoSave();
-      onClose();
-      return true;
-    });
-    return () => backHandler.remove();
-  }, [visible, onClose]);
+  const clearTimer = (ref: React.MutableRefObject<any>) => {
+    if (ref.current) {
+      clearTimeout(ref.current);
+      clearInterval(ref.current);
+      ref.current = null;
+    }
+  };
 
   const cancelAutoSave = () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
+    clearTimer(autoSaveTimerRef);
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
       countdownIntervalRef.current = null;
@@ -92,206 +97,304 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         setStatusMessage(`Сохранится через ${timeLeft} сек...`);
       } else {
         cancelAutoSave();
-        saveNote(trimmed, 'voice');
+        saveNoteRef.current(trimmed, 'voice');
       }
     }, 1000);
   };
 
+  const cleanupSessionResources = () => {
+    sessionOpenRef.current = false;
+    modalGenRef.current += 1;
+    isRecordingRef.current = false;
+    clearTimer(startTimerRef);
+    clearTimer(endFallbackTimerRef);
+    clearTimer(retryTimerRef);
+    clearTimer(closeTimerRef);
+    clearTimer(autoSaveTimerRef);
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    voiceService.destroy(ownerTokenRef.current).catch(() => {});
+  };
+
   const resetState = () => {
-    cancelAutoSave();
-    setText('');
+    isSavingRef.current = false;
+    isRecordingRef.current = false;
+    setTextValue('');
     recognizedBaseTextRef.current = '';
     lastPartialTextRef.current = '';
     hasReceivedResultsRef.current = false;
     setIsRecording(false);
     setSaving(false);
     setSavedSuccess(false);
-    isSavingRef.current = false;
+    setCountdown(null);
     setStatusMessage('Слушаю вас...');
-    if (startTimerRef.current) clearTimeout(startTimerRef.current);
-    try {
-      Voice.stop();
-    } catch {}
+  };
+
+  const handleClose = () => {
+    cancelAutoSave();
+    cleanupSessionResources();
+    onClose();
   };
 
   useEffect(() => {
-    if (!visible) {
+    if (visible && mode) {
+      setActiveMode(mode);
+    }
+  }, [visible, mode, sessionKey]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleClose();
+      return true;
+    });
+    return () => backHandler.remove();
+  }, [visible, onClose]);
+
+  useEffect(() => {
+    if (!visible || !mode) {
+      cleanupSessionResources();
       resetState();
       return;
     }
 
-    Voice.onSpeechStart = () => {
-      cancelAutoSave();
-      hasReceivedResultsRef.current = false;
-      setIsRecording(true);
-      setStatusMessage('Говорите, слушаю...');
-    };
+    const myGen = modalGenRef.current;
+    sessionOpenRef.current = true;
 
-    Voice.onSpeechEnd = () => {
-      setIsRecording(false);
-      // Важно: Android SpeechRecognizer вызывает onSpeechResults сразу после onSpeechEnd.
-      // Не склеиваем здесь текст с базой, чтобы фраза не задваивалась!
-      // Запускаем отложенную проверку: если onSpeechResults не пришел, используем резерв.
-      setTimeout(() => {
-        if (!hasReceivedResultsRef.current && lastPartialTextRef.current) {
-          const fallback = lastPartialTextRef.current.trim();
-          const combined = recognizedBaseTextRef.current
-            ? `${recognizedBaseTextRef.current} ${fallback}`.trim()
-            : fallback;
-          setText(combined);
-          lastPartialTextRef.current = '';
-          if (combined && !isSavingRef.current) {
-            startAutoSaveCountdown(combined);
-          }
-        } else {
-          const currentContent = text.trim() || recognizedBaseTextRef.current;
-          if (currentContent && !isSavingRef.current) {
-            startAutoSaveCountdown(currentContent);
-          } else if (!currentContent) {
-            setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
-          }
-        }
-      }, 400);
-    };
-
-    Voice.onSpeechPartialResults = (e: any) => {
-      cancelAutoSave();
-      const partial = (e.value?.[0] || '').trim();
-      if (partial) {
-        lastPartialTextRef.current = partial;
-        const combined = recognizedBaseTextRef.current
-          ? `${recognizedBaseTextRef.current} ${partial}`
-          : partial;
-        setText(combined);
-        setStatusMessage(`«${combined}»`);
-      }
-    };
-
-    Voice.onSpeechResults = (e: any) => {
-      cancelAutoSave();
-      hasReceivedResultsRef.current = true;
-      const candidates = e.value || [];
-      const best = (candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current || '').trim();
-      if (best) {
-        const combined = recognizedBaseTextRef.current
-          ? `${recognizedBaseTextRef.current} ${best}`.trim()
-          : best;
-        setText(combined);
-        lastPartialTextRef.current = '';
+    const appStateSub = AppState.addEventListener('change', (st) => {
+      if (!sessionOpenRef.current || modalGenRef.current !== myGen) return;
+      if (st !== 'active') {
+        pendingForegroundStartRef.current = false;
+        clearTimer(startTimerRef);
+        clearTimer(retryTimerRef);
+        cancelAutoSave();
+        isRecordingRef.current = false;
         setIsRecording(false);
-        startAutoSaveCountdown(combined);
+        voiceService.cancel(ownerTokenRef.current).catch(() => {});
+      } else if (activeMode === 'voice' && pendingForegroundStartRef.current) {
+        pendingForegroundStartRef.current = false;
+        clearTimer(startTimerRef);
+        startTimerRef.current = setTimeout(() => {
+          if (sessionOpenRef.current && modalGenRef.current === myGen) {
+            startVoiceSessionRef.current(0);
+          }
+        }, 200);
       }
-    };
-
-    Voice.onSpeechError = (e: any) => {
-      const code = String(e?.error?.code || '');
-      console.warn('Voice error in QuickCapture:', e);
-
-      // Если системная ошибка отмены/клиента пришла в первые 450мс после старта
-      if (Date.now() - sessionStartTimeRef.current < 650 && (code === '5' || code === '8' || code === '11')) {
-        console.log('Stale cancel/client error ignored, retrying start...');
-        setTimeout(() => startVoiceSession(), 150);
-        return;
-      }
-
-      setIsRecording(false);
-      // Если часть фразы уже есть, не сбрасываем ее
-      const currentContent = recognizedBaseTextRef.current || text.trim();
-      if (currentContent) {
-        setStatusMessage('Пауза в распознавании. Дополните или сохраните.');
-      } else {
-        setStatusMessage('Не удалось распознать речь. Нажмите микрофон для повтора.');
-      }
-    };
+    });
 
     if (activeMode === 'voice') {
+      cancelAutoSave();
+      setIsRecording(false);
+      setStatusMessage('Запуск микрофона...');
+      pendingForegroundStartRef.current = true;
+
       const interactionTask = InteractionManager.runAfterInteractions(() => {
         startTimerRef.current = setTimeout(() => {
+          if (!sessionOpenRef.current || modalGenRef.current !== myGen) return;
           if (AppState.currentState === 'active') {
-            startVoiceSession();
+            pendingForegroundStartRef.current = false;
+            startVoiceSessionRef.current(0);
           } else {
-            const appSub = AppState.addEventListener('change', (st) => {
-              if (st === 'active') {
-                appSub.remove();
-                startVoiceSession();
-              }
-            });
+            pendingForegroundStartRef.current = true;
+            setStatusMessage('Ожидание запуска микрофона...');
           }
-        }, 300);
+        }, 250);
       });
+
       return () => {
         interactionTask.cancel();
-        if (startTimerRef.current) clearTimeout(startTimerRef.current);
+        appStateSub.remove();
+        cleanupSessionResources();
       };
-    } else if (activeMode === 'text') {
-      const interactionTask = InteractionManager.runAfterInteractions(() => {
-        const timer = setTimeout(() => {
-          inputRef.current?.focus();
-        }, 100);
-        return () => clearTimeout(timer);
-      });
-      return () => interactionTask.cancel();
     }
 
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
     return () => {
-      cancelAutoSave();
-      if (startTimerRef.current) clearTimeout(startTimerRef.current);
-      try {
-        Voice.stop();
-        Voice.destroy().then(Voice.removeAllListeners);
-      } catch {}
+      clearTimeout(focusTimer);
+      appStateSub.remove();
+      cleanupSessionResources();
     };
-  }, [visible, activeMode]);
+  }, [visible, activeMode, sessionKey]);
 
   const startVoiceSession = async (retryCount = 0) => {
+    if (!sessionOpenRef.current) return;
+    const myGen = modalGenRef.current;
+    const isAlive = () => sessionOpenRef.current && modalGenRef.current === myGen;
+
     cancelAutoSave();
-    try {
-      if (Platform.OS === 'android') {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-          {
-            title: 'Доступ к микрофону',
-            message: 'Разрешите микрофон для голосового ввода заметок и дел в Duda',
-            buttonPositive: 'Разрешить',
-            buttonNegative: 'Отмена',
+    clearTimer(endFallbackTimerRef);
+    clearTimer(retryTimerRef);
+
+    if (Platform.OS === 'android') {
+      try {
+        let granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+        if (!granted) {
+          const res = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+            {
+              title: 'Доступ к микрофону',
+              message: 'Разрешите микрофон для голосового ввода заметок и дел в Duda',
+              buttonPositive: 'Разрешить',
+              buttonNegative: 'Отмена',
+            }
+          );
+          granted = res === PermissionsAndroid.RESULTS.GRANTED;
+        }
+        if (!granted) {
+          if (isAlive()) {
+            isRecordingRef.current = false;
+            setIsRecording(false);
+            setStatusMessage('Доступ к микрофону отклонен в настройках');
           }
-        );
-        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          setStatusMessage('Доступ к микрофону отклонен в настройках');
           return;
         }
+      } catch (err) {
+        if (isAlive()) {
+          isRecordingRef.current = false;
+          setIsRecording(false);
+          setStatusMessage('Не удалось проверить доступ к микрофону');
+        }
+        return;
       }
+    }
 
-      try {
-        await Voice.stop();
-      } catch {}
+    if (!isAlive()) return;
 
-      sessionStartTimeRef.current = Date.now();
-      hasReceivedResultsRef.current = false;
-      // При повторном запуске сохраняем уже набранный текст в базу
-      if (text.trim()) {
-        recognizedBaseTextRef.current = text.trim();
-      }
-      lastPartialTextRef.current = '';
-      setIsRecording(true);
-      setStatusMessage('Говорите, слушаю...');
-      await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
+    sessionStartTimeRef.current = Date.now();
+    hasReceivedResultsRef.current = false;
+    if (textRef.current.trim()) {
+      recognizedBaseTextRef.current = textRef.current.trim();
+    }
+    lastPartialTextRef.current = '';
+    isRecordingRef.current = true;
+    setIsRecording(true);
+    setStatusMessage('Запуск микрофона...');
+
+    try {
+      await voiceService.start(ownerTokenRef.current, 'ru-RU', VOICE_RECOGNITION_OPTIONS, {
+        onSpeechStart: () => {
+          if (!isAlive()) return;
+          cancelAutoSave();
+          hasReceivedResultsRef.current = false;
+          isRecordingRef.current = true;
+          setIsRecording(true);
+          setStatusMessage('Говорите, слушаю...');
+        },
+        onSpeechEnd: () => {
+          if (!isAlive()) return;
+          isRecordingRef.current = false;
+          setIsRecording(false);
+          clearTimer(endFallbackTimerRef);
+          endFallbackTimerRef.current = setTimeout(() => {
+            if (!isAlive()) return;
+            if (!hasReceivedResultsRef.current && lastPartialTextRef.current.trim()) {
+              const fallback = lastPartialTextRef.current.trim();
+              const combined = recognizedBaseTextRef.current
+                ? `${recognizedBaseTextRef.current} ${fallback}`.trim()
+                : fallback;
+              setTextValue(combined);
+              lastPartialTextRef.current = '';
+              if (combined && !isSavingRef.current) {
+                startAutoSaveCountdown(combined);
+              }
+            } else {
+              const currentContent = textRef.current.trim() || recognizedBaseTextRef.current.trim();
+              if (currentContent && !isSavingRef.current) {
+                startAutoSaveCountdown(currentContent);
+              } else if (!currentContent) {
+                setStatusMessage('Не удалось распознать речь. Нажмите микрофон или напишите текст.');
+              }
+            }
+          }, 400);
+        },
+        onSpeechPartialResults: (e: any) => {
+          if (!isAlive()) return;
+          cancelAutoSave();
+          const partial = (e?.value?.[0] || '').trim();
+          if (partial) {
+            lastPartialTextRef.current = partial;
+            const combined = recognizedBaseTextRef.current
+              ? `${recognizedBaseTextRef.current} ${partial}`
+              : partial;
+            setTextValue(combined);
+            setStatusMessage(`«${combined}»`);
+          }
+        },
+        onSpeechResults: (e: any) => {
+          if (!isAlive()) return;
+          clearTimer(endFallbackTimerRef);
+          cancelAutoSave();
+          hasReceivedResultsRef.current = true;
+          const candidates = e?.value || [];
+          const best = (candidates.find((t: string) => t && t.trim().length > 0) || lastPartialTextRef.current || '').trim();
+          isRecordingRef.current = false;
+          setIsRecording(false);
+          if (best) {
+            const combined = recognizedBaseTextRef.current
+              ? `${recognizedBaseTextRef.current} ${best}`.trim()
+              : best;
+            setTextValue(combined);
+            lastPartialTextRef.current = '';
+            startAutoSaveCountdown(combined);
+          } else {
+            setStatusMessage('Не удалось распознать речь. Нажмите микрофон для повтора.');
+          }
+        },
+        onSpeechError: (e: any) => {
+          if (!isAlive()) return;
+          clearTimer(endFallbackTimerRef);
+          cancelAutoSave();
+          const code = String(e?.error?.code || '');
+          console.warn('Voice error in QuickCapture:', e);
+
+          if ((code === '5' || code === '8' || code === '11') && retryCount < 1) {
+            setStatusMessage('Перезапуск микрофона...');
+            voiceService.cancel(ownerTokenRef.current).catch(() => {});
+            retryTimerRef.current = setTimeout(() => {
+              if (isAlive()) {
+                startVoiceSessionRef.current(retryCount + 1);
+              }
+            }, 350);
+            return;
+          }
+
+          isRecordingRef.current = false;
+          setIsRecording(false);
+          const currentContent = textRef.current.trim() || recognizedBaseTextRef.current;
+          if (currentContent) {
+            setStatusMessage('Пауза в распознавании. Дополните или сохраните.');
+          } else {
+            setStatusMessage('Не удалось распознать речь. Нажмите микрофон для повтора.');
+          }
+        },
+      });
     } catch (err) {
+      if (!isAlive()) return;
       console.warn('Failed to start voice session, retry:', retryCount, err);
-      if (retryCount < 2) {
-        setTimeout(() => startVoiceSession(retryCount + 1), 350);
+      if (retryCount < 1) {
+        voiceService.cancel(ownerTokenRef.current).catch(() => {});
+        retryTimerRef.current = setTimeout(() => {
+          if (isAlive()) startVoiceSessionRef.current(retryCount + 1);
+        }, 350);
       } else {
+        isRecordingRef.current = false;
         setIsRecording(false);
         setStatusMessage('Микрофон ожидает. Нажмите кнопку для старта.');
       }
     }
   };
+  startVoiceSessionRef.current = startVoiceSession;
 
   const saveNote = async (content: string, source: 'voice' | 'text') => {
     cancelAutoSave();
     const textToSave = content.trim();
     if (!textToSave || isSavingRef.current) return;
     isSavingRef.current = true;
+    isRecordingRef.current = false;
+    setIsRecording(false);
+    voiceService.destroy(ownerTokenRef.current).catch(() => {});
     try {
       setSaving(true);
       setStatusMessage('Сохраняю в буфер...');
@@ -299,7 +402,9 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       setSavedSuccess(true);
       setStatusMessage('✅ Сохранено в буфер!');
 
-      setTimeout(async () => {
+      closeTimerRef.current = setTimeout(async () => {
+        closeTimerRef.current = null;
+        cleanupSessionResources();
         onClose();
         if (isFromWidget) {
           const moved = await NotificationService.moveTaskToBack();
@@ -315,18 +420,40 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
       isSavingRef.current = false;
     }
   };
+  saveNoteRef.current = saveNote;
 
   const handleManualSave = () => {
     cancelAutoSave();
     saveNote(text, activeMode);
   };
 
+  const handleMicPress = () => {
+    pendingForegroundStartRef.current = false;
+    if (isRecording) {
+      isRecordingRef.current = false;
+      setIsRecording(false);
+      setStatusMessage('Обрабатываю речь...');
+      voiceService.stop(ownerTokenRef.current).catch(() => {});
+    } else {
+      startVoiceSessionRef.current(0);
+    }
+  };
+
+  const handleReset = () => {
+    cleanupSessionResources();
+    sessionOpenRef.current = true;
+    modalGenRef.current += 1;
+    resetState();
+    if (activeMode === 'voice') {
+      startVoiceSessionRef.current(0);
+    }
+  };
+
   const switchToTextMode = () => {
     cancelAutoSave();
-    try {
-      Voice.stop();
-    } catch {}
+    isRecordingRef.current = false;
     setIsRecording(false);
+    voiceService.destroy(ownerTokenRef.current).catch(() => {});
     setActiveMode('text');
   };
 
@@ -346,10 +473,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
         <TouchableOpacity
           activeOpacity={1}
           style={StyleSheet.absoluteFill}
-          onPress={() => {
-            cancelAutoSave();
-            onClose();
-          }}
+          onPress={handleClose}
         />
         <View style={[styles.card, { backgroundColor: colors.headerBg, borderColor: colors.cardBorder }]}>
           {/* Заголовок */}
@@ -364,7 +488,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 {activeMode === 'voice' ? 'Голосовой ввод' : 'Быстрая запись'}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.inputBg }]}>
+            <TouchableOpacity onPress={handleClose} style={[styles.closeBtn, { backgroundColor: colors.inputBg }]}>
               <AppIcon name="cross" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -374,7 +498,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
             <View style={styles.voiceContainer}>
               <TouchableOpacity
                 style={[styles.bigMicBtn, { backgroundColor: colors.isDark ? '#1E293B' : '#EFF6FF', borderColor: '#3B82F6' }, isRecording && styles.bigMicActive]}
-                onPress={isRecording ? () => Voice.stop() : () => startVoiceSession()}
+                onPress={handleMicPress}
               >
                 <AppIcon
                   name="microphone"
@@ -422,7 +546,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
 
                     <TouchableOpacity
                       style={[styles.resetBtn, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder, borderWidth: 1 }]}
-                      onPress={resetState}
+                      onPress={handleReset}
                     >
                       <Text style={[styles.resetBtnText, { color: colors.textSecondary }]}>Сброс</Text>
                     </TouchableOpacity>
@@ -460,7 +584,7 @@ export function QuickCaptureModal({ visible, mode, onClose, isFromWidget = false
                 placeholderTextColor={colors.textMuted}
                 value={text}
                 onChangeText={(val) => {
-                  setText(val);
+                  setTextValue(val);
                   recognizedBaseTextRef.current = val;
                 }}
                 autoFocus={true}
