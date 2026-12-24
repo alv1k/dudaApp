@@ -67,8 +67,7 @@ export function QuickCaptureWidget(props: QuickCaptureWidgetProps = {}) {
 
         {/* 2-я ячейка: Голосовая запись */}
         <FlexWidget
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: 'duda://quick-voice' }}
+          clickAction="QUICK_VOICE"
           style={{
             flex: 1,
             height: 'match_parent',
