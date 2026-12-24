@@ -11,8 +11,9 @@ import {
   Platform,
   PermissionsAndroid,
   Alert,
+  AppState,
 } from 'react-native';
-import Voice from '@react-native-voice/voice';
+import { voiceService } from '../utils/voiceService';
 import { VOICE_RECOGNITION_OPTIONS } from '../utils/voiceConfig';
 import { InboxAPI, syncOfflineMutations, getServerStatus } from '../api/client';
 import { subscribeToInboxEvents } from '../api/inboxSocket';
@@ -41,6 +42,8 @@ export function InboxScreen() {
   const recognizedVoiceTextRef = React.useRef('');
   const isAddingTextRef = React.useRef(false);
   const sessionStartTimeRef = React.useRef(0);
+  const voiceOwnerRef = React.useRef(Symbol('inbox-voice'));
+  const voiceEndTimerRef = React.useRef<any>(null);
 
   useEffect(() => {
     loadInbox();
@@ -97,57 +100,28 @@ export function InboxScreen() {
       }
     });
 
-    Voice.onSpeechStart = () => {
-      setIsRecording(true);
-      isSavingVoiceRef.current = false;
-    };
-
-    Voice.onSpeechEnd = () => {
-      setIsRecording(false);
-      // Даем небольшую паузу для доставки финального onSpeechResults перед сохранением
-      setTimeout(() => {
-        if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
-          saveVoiceText(recognizedVoiceTextRef.current);
-        }
-      }, 800);
-    };
-
-    Voice.onSpeechPartialResults = (e: any) => {
-      if (e.value && e.value[0]) {
-        const partial = (e.value[0] || '').trim();
-        if (partial) {
-          recognizedVoiceTextRef.current = partial;
-        }
-      }
-    };
-
-    Voice.onSpeechResults = onSpeechResults;
-
-    Voice.onSpeechError = (e: any) => {
-      const code = String(e?.error?.code || '');
-      console.warn('Voice error in InboxScreen:', e);
-
-      // Игнорируем остаточные ошибки отмены при быстром старте
-      if (Date.now() - sessionStartTimeRef.current < 650 && (code === '5' || code === '8' || code === '11')) {
-        console.log('Stale cancel/client error ignored in InboxScreen');
-        return;
-      }
-
-      setIsRecording(false);
-      if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
-        saveVoiceText(recognizedVoiceTextRef.current);
-      } else {
-        Alert.alert(
-          'Голосовой ввод',
-          'Не удалось распознать речь. Попробуйте еще раз или используйте текстовый ввод.'
-        );
-      }
-    };
-
     return () => {
       unsubscribeWs();
-      Voice.destroy().then(Voice.removeAllListeners);
+      if (voiceEndTimerRef.current) {
+        clearTimeout(voiceEndTimerRef.current);
+        voiceEndTimerRef.current = null;
+      }
+      voiceService.destroy(voiceOwnerRef.current).catch(() => {});
     };
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        if (voiceEndTimerRef.current) {
+          clearTimeout(voiceEndTimerRef.current);
+          voiceEndTimerRef.current = null;
+        }
+        setIsRecording(false);
+        voiceService.cancel(voiceOwnerRef.current).catch(() => {});
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   const loadInbox = async () => {
@@ -182,6 +156,10 @@ export function InboxScreen() {
   const requestAudioPermission = async () => {
     if (Platform.OS === 'android') {
       try {
+        const alreadyGranted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
+        );
+        if (alreadyGranted) return true;
         const granted = await PermissionsAndroid.request(
           PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
           {
@@ -243,9 +221,14 @@ export function InboxScreen() {
   };
 
   const toggleRecording = async () => {
+    const owner = voiceOwnerRef.current;
     try {
       if (isRecording) {
-        await Voice.stop();
+        if (voiceEndTimerRef.current) {
+          clearTimeout(voiceEndTimerRef.current);
+          voiceEndTimerRef.current = null;
+        }
+        await voiceService.stop(owner);
         setIsRecording(false);
       } else {
         const hasPermission = await requestAudioPermission();
@@ -257,14 +240,57 @@ export function InboxScreen() {
           return;
         }
 
-        try {
-          await Voice.stop();
-        } catch {}
-
         sessionStartTimeRef.current = Date.now();
         recognizedVoiceTextRef.current = '';
+        isSavingVoiceRef.current = false;
         setIsRecording(true);
-        await Voice.start('ru-RU', VOICE_RECOGNITION_OPTIONS);
+        await voiceService.start(owner, 'ru-RU', VOICE_RECOGNITION_OPTIONS, {
+          onSpeechStart: () => {
+            setIsRecording(true);
+            isSavingVoiceRef.current = false;
+          },
+          onSpeechEnd: () => {
+            setIsRecording(false);
+            if (voiceEndTimerRef.current) clearTimeout(voiceEndTimerRef.current);
+            voiceEndTimerRef.current = setTimeout(() => {
+              voiceEndTimerRef.current = null;
+              if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
+                saveVoiceText(recognizedVoiceTextRef.current);
+              }
+            }, 800);
+          },
+          onSpeechPartialResults: (e: any) => {
+            if (e?.value && e.value[0]) {
+              const partial = (e.value[0] || '').trim();
+              if (partial) {
+                recognizedVoiceTextRef.current = partial;
+              }
+            }
+          },
+          onSpeechResults: (e: any) => {
+            if (voiceEndTimerRef.current) {
+              clearTimeout(voiceEndTimerRef.current);
+              voiceEndTimerRef.current = null;
+            }
+            onSpeechResults(e);
+          },
+          onSpeechError: (e: any) => {
+            console.warn('Voice error in InboxScreen:', e);
+            if (voiceEndTimerRef.current) {
+              clearTimeout(voiceEndTimerRef.current);
+              voiceEndTimerRef.current = null;
+            }
+            setIsRecording(false);
+            if (recognizedVoiceTextRef.current && !isSavingVoiceRef.current) {
+              saveVoiceText(recognizedVoiceTextRef.current);
+            } else if (!isSavingVoiceRef.current) {
+              Alert.alert(
+                'Голосовой ввод',
+                'Не удалось распознать речь. Попробуйте еще раз или используйте текстовый ввод.'
+              );
+            }
+          },
+        });
       }
     } catch (e) {
       console.warn('Voice start/stop error:', e);
