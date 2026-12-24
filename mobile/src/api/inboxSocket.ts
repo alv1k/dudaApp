@@ -1,5 +1,6 @@
 import { LocalStorage } from './storage';
 import { getBaseUrl } from './client';
+import { notifySessionExpired } from './sessionEvents';
 
 let inboxWs: any = null;
 const inboxListeners = new Set<(event: any) => void>();
@@ -15,6 +16,7 @@ export function connectInboxWebSocket() {
   }
 
   LocalStorage.getToken().then((token) => {
+    if (!token) return;
     try {
       const baseUrl = getBaseUrl();
       const wsUrl = baseUrl.replace(/^http/, 'ws') + '/inbox/ws' + (token ? `?token=${encodeURIComponent(token)}` : '');
@@ -34,8 +36,12 @@ export function connectInboxWebSocket() {
         } catch {}
       };
 
-      ws.onclose = () => {
+      ws.onclose = (e: any) => {
         inboxWs = null;
+        if (e?.code === 1008) {
+          notifySessionExpired();
+          return;
+        }
         reconnectTimer = setTimeout(connectInboxWebSocket, 4000);
       };
 

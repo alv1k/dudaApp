@@ -3,6 +3,21 @@ import { LocalStorage, NotificationSettings } from './storage';
 import { updateAppWidgets } from './widgetSync';
 import { disconnectInboxWebSocket, connectInboxWebSocket } from './inboxSocket';
 import { E2EEService } from '../utils/e2ee';
+import { registerSessionExpiredCleanup, notifySessionExpired, resetSessionExpired } from './sessionEvents';
+
+export class SessionExpiredError extends Error {
+  constructor(message = 'Сессия завершена, авторизуйтесь заново') {
+    super(message);
+    this.name = 'SessionExpiredError';
+  }
+}
+
+registerSessionExpiredCleanup(async () => {
+  await E2EEService.clearKey();
+  await LocalStorage.expireSession();
+  disconnectInboxWebSocket();
+  updateAppWidgets();
+});
 
 // Обфускация боевого эндпоинта для защиты от статического анализа строк при декомпиляции APK
 const _d = (s: string) => s.split('').map((c) => String.fromCharCode(c.charCodeAt(0) ^ 42)).join('');
@@ -65,6 +80,10 @@ async function request(endpoint: string, options: RequestInit = {}) {
       isServerReachable = true;
       return await res.json();
     }
+    if (res.status === 401 && !isAuthRequest && token) {
+      await notifySessionExpired();
+      throw new SessionExpiredError();
+    }
     const errBody = await res.json().catch(() => null);
     if (errBody && errBody.detail) {
       throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
@@ -74,6 +93,9 @@ async function request(endpoint: string, options: RequestInit = {}) {
     }
     throw new Error(`Ошибка сервера (${res.status})`);
   } catch (err: any) {
+    if (err instanceof SessionExpiredError) {
+      throw err;
+    }
     // Если это специфическая бизнес-ошибка (например "Неверный пароль" или "Пользователь уже существует"), пробрасываем сразу
     if (err && err.message &&
       !err.message.includes('fetch') &&
@@ -101,6 +123,10 @@ async function request(endpoint: string, options: RequestInit = {}) {
           isServerReachable = true;
           return await res.json();
         }
+        if (res.status === 401 && !isAuthRequest && token) {
+          await notifySessionExpired();
+          throw new SessionExpiredError();
+        }
         const errBody = await res.json().catch(() => null);
         if (errBody && errBody.detail) {
           throw new Error(typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail));
@@ -109,6 +135,9 @@ async function request(endpoint: string, options: RequestInit = {}) {
           throw new Error('Сервер обновляется: эндпоинт авторизации временно недоступен');
         }
       } catch (innerErr: any) {
+        if (innerErr instanceof SessionExpiredError) {
+          throw innerErr;
+        }
         if (innerErr && innerErr.message &&
           !innerErr.message.includes('fetch') &&
           !innerErr.message.includes('Превышено время') &&
@@ -137,13 +166,19 @@ export async function syncOfflineMutations() {
   if (queue.length === 0) return;
 
   const remaining = [];
-  for (const action of queue) {
+  for (let i = 0; i < queue.length; i++) {
+    const action = queue[i];
     try {
       await request(action.endpoint, {
         method: action.method,
         body: action.body ? JSON.stringify(action.body) : undefined,
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof SessionExpiredError) {
+        remaining.push(...queue.slice(i));
+        await LocalStorage.setQueue(remaining);
+        return;
+      }
       remaining.push(action);
     }
   }
@@ -1275,6 +1310,7 @@ export const AuthAPI = {
       body: JSON.stringify({ username, password: authPassword }),
     });
     if (data?.access_token) {
+      resetSessionExpired();
       await LocalStorage.setToken(data.access_token);
       await LocalStorage.setUser(data.user);
     }
@@ -1311,6 +1347,7 @@ export const AuthAPI = {
     }
 
     if (data?.access_token) {
+      resetSessionExpired();
       await LocalStorage.setToken(data.access_token);
       await LocalStorage.setUser(data.user);
       if (derivedDataKey) {
@@ -1328,13 +1365,7 @@ export const AuthAPI = {
       }
       return user;
     } catch (e: any) {
-      if (
-        e?.message?.includes('401') ||
-        e?.message?.includes('авторизац') ||
-        e?.message?.includes('токен') ||
-        e?.message?.includes('Пользователь не найден')
-      ) {
-        await LocalStorage.logout();
+      if (e instanceof SessionExpiredError) {
         return null;
       }
       return await LocalStorage.getUser();
