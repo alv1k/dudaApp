@@ -2,8 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine, Base
 from app.routers import inbox, tasks, pantry, shopping, recipes, auth
+from app.security_logging import install_token_redaction
 
 from sqlalchemy import text, inspect
+
+install_token_redaction()
 
 # Автоматически создаем таблицы в SQLite при старте
 Base.metadata.create_all(bind=engine)
@@ -159,6 +162,7 @@ async def tasks_websocket(
         except Exception:
             pass
     if not user_id:
+        await websocket.accept()
         await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
         return
 
