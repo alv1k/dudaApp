@@ -1642,9 +1642,25 @@
           }
           // Reconnect with exponential backoff (max 10s)
           if (authToken) {
-            const delay = Math.min(1000 * Math.pow(1.5, wsReconnectAttempts), 10000);
-            wsReconnectAttempts++;
-            setTimeout(connectWebSocket, delay);
+            const failedToken = authToken;
+            const scheduleReconnect = () => {
+              const delay = Math.min(1000 * Math.pow(1.5, wsReconnectAttempts), 10000);
+              wsReconnectAttempts++;
+              setTimeout(connectWebSocket, delay);
+            };
+            if (wsReconnectAttempts >= 3) {
+              fetch('/api/auth/me', {
+                headers: { 'Authorization': `Bearer ${failedToken}` }
+              }).then((res) => {
+                if (res.status === 401 && authToken === failedToken) {
+                  handleSessionExpired();
+                } else {
+                  scheduleReconnect();
+                }
+              }).catch(scheduleReconnect);
+              return;
+            }
+            scheduleReconnect();
           }
         };
 

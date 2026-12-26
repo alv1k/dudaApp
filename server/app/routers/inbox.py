@@ -17,6 +17,10 @@ from app.schemas.dto import (
 
 router = APIRouter(prefix="/inbox", tags=["Inbox"])
 
+async def _reject_websocket(websocket: WebSocket) -> None:
+    await websocket.accept()
+    await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+
 @router.websocket("/ws")
 async def inbox_websocket(
     websocket: WebSocket,
@@ -28,7 +32,7 @@ async def inbox_websocket(
     Требует валидный Bearer token в query-параметрах.
     """
     if not token:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        await _reject_websocket(websocket)
         return
 
     user_id = None
@@ -40,11 +44,11 @@ async def inbox_websocket(
             if user:
                 user_id = user.id
     except Exception:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        await _reject_websocket(websocket)
         return
 
     if not user_id:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        await _reject_websocket(websocket)
         return
 
     await inbox_buffer.connect(websocket, user_id)
