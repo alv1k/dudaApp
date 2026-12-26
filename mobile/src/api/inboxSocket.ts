@@ -5,6 +5,29 @@ import { notifySessionExpired } from './sessionEvents';
 let inboxWs: any = null;
 const inboxListeners = new Set<(event: any) => void>();
 let reconnectTimer: any = null;
+let wsReconnectAttempts = 0;
+
+async function handleWsReconnect(token: string) {
+  if (wsReconnectAttempts >= 3) {
+    let timer: any = null;
+    try {
+      const controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(`${getBaseUrl()}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      if (res.status === 401) {
+        await notifySessionExpired();
+        return;
+      }
+    } catch {
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  reconnectTimer = setTimeout(connectInboxWebSocket, wsReconnectAttempts >= 3 ? 10000 : 4000);
+}
 
 export function connectInboxWebSocket() {
   if (inboxWs && (inboxWs.readyState === 0 || inboxWs.readyState === 1)) {
@@ -36,13 +59,18 @@ export function connectInboxWebSocket() {
         } catch {}
       };
 
+      ws.onopen = () => {
+        wsReconnectAttempts = 0;
+      };
+
       ws.onclose = (e: any) => {
         inboxWs = null;
         if (e?.code === 1008) {
           notifySessionExpired();
           return;
         }
-        reconnectTimer = setTimeout(connectInboxWebSocket, 4000);
+        wsReconnectAttempts += 1;
+        handleWsReconnect(token);
       };
 
       ws.onerror = () => {
