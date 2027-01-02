@@ -17,8 +17,22 @@ AGY_INFERENCE_URL = os.getenv("AGY_INFERENCE_URL", "http://agy-inference:8799/v1
 AGY_MODEL_NAME = os.getenv("AGY_MODEL_NAME", "default")
 AGY_INTERNAL_KEY = os.getenv("AGY_INTERNAL_KEY", "")
 
-# Индекс активных задач по хэшу: pantry_hash -> task_id
+# Индекс активных задач по ключу "user_id:pantry_hash" -> task_id
 active_hash_tasks: Dict[str, str] = {}
+
+# Лимит фоновых (упреждающих) генераций на пользователя в час
+PREGEN_RATE_LIMIT_MAX = 20
+PREGEN_RATE_LIMIT_WINDOW_SEC = 3600
+
+
+def chef_task_key(user_id: Optional[int], pantry_hash: str) -> str:
+    """Единый ключ активной задачи генерации (пользователь + состав кладовой)."""
+    return f"{user_id}:{pantry_hash}"
+
+
+def _chef_cache_key(user_id: Optional[int], pantry_hash: str) -> str:
+    """Ключ L1 RAM-кэша, изолированный по пользователю."""
+    return f"chef_cache:{user_id}:{pantry_hash}"
 
 def compute_pantry_hash(pantry_items: list) -> str:
     """Вычисляет стабильный SHA256 хэш состава продуктов в кладовой."""
@@ -43,10 +57,10 @@ def get_cached_chef_advice(pantry_hash: str, db: Session, user_id: Optional[int]
     if not pantry_hash:
         return None
 
-    # Уровень 1: In-memory RAM кэш (Redis-подобный)
-    ram_cached = inbox_buffer.get(f"chef_cache:{pantry_hash}")
+    # Уровень 1: In-memory RAM кэш (Redis-подобный), изолированный по пользователю
+    ram_cached = inbox_buffer.get(_chef_cache_key(user_id, pantry_hash))
     if ram_cached:
-        return ram_cached
+        return ram_cached.model_copy(deep=True)
 
     # Уровень 2: SQLite персистентное хранилище
     try:
@@ -65,7 +79,7 @@ def get_cached_chef_advice(pantry_hash: str, db: Session, user_id: Optional[int]
             resp.progress = 100
             resp.is_fallback = False
             # Прогреваем L1 RAM-кэш
-            inbox_buffer.set(f"chef_cache:{pantry_hash}", resp, ttl_sec=86400)
+            inbox_buffer.set(_chef_cache_key(user_id, pantry_hash), resp, ttl_sec=86400)
             return resp
     except Exception as e:
         print(f"[CACHE] Error retrieving cache for {pantry_hash}: {e}")
@@ -77,7 +91,7 @@ def save_cached_chef_advice(pantry_hash: str, response: AIChefResponse, db: Sess
         return
 
     # Сохраняем в L1 RAM-кэш
-    inbox_buffer.set(f"chef_cache:{pantry_hash}", response, ttl_sec=86400)
+    inbox_buffer.set(_chef_cache_key(user_id, pantry_hash), response, ttl_sec=86400)
 
     # Сохраняем в L2 SQLite
     try:
@@ -111,6 +125,7 @@ async def run_chef_generation_task(task_id: str, pantry_items: list, pantry_hash
     try:
         initial_state = {
             "task_id": task_id,
+            "user_id": user_id,
             "status": "processing",
             "stage": "Анализ запасов вашей кладовой...",
             "progress": 25,
@@ -145,17 +160,19 @@ async def run_chef_generation_task(task_id: str, pantry_items: list, pantry_hash
         inbox_buffer.update_task(task_id, status="ready", stage="Готово (автономный режим)", progress=100, result=fallback, error=str(e))
         await inbox_buffer.broadcast_event(user_id, "CHEF_TASK_READY", {"task_id": task_id, "result": fallback.model_dump()})
     finally:
-        if pantry_hash and active_hash_tasks.get(pantry_hash) == task_id:
-            active_hash_tasks.pop(pantry_hash, None)
+        if pantry_hash:
+            task_key = chef_task_key(user_id, pantry_hash)
+            if active_hash_tasks.get(task_key) == task_id:
+                active_hash_tasks.pop(task_key, None)
 
-def trigger_pregenerate_chef_advice(user_id: Optional[int], pantry_items: list):
+async def trigger_pregenerate_chef_advice(user_id: Optional[int], pantry_items: list):
     """Упреждающая генерация рекомендаций в фоне при изменении продуктов в кладовой."""
     p_hash = compute_pantry_hash(pantry_items)
     if not p_hash:
         return
 
     # Быстрая проверка L1 RAM кэша
-    if inbox_buffer.get(f"chef_cache:{p_hash}"):
+    if inbox_buffer.get(_chef_cache_key(user_id, p_hash)):
         return
 
     from app.database import SessionLocal
@@ -164,12 +181,22 @@ def trigger_pregenerate_chef_advice(user_id: Optional[int], pantry_items: list):
         if cached:
             return  # Уже есть готовый кэш для текущего состава
 
+    task_key = chef_task_key(user_id, p_hash)
     # Если уже генерируется в данный момент — не дублируем
-    if p_hash in active_hash_tasks:
+    if task_key in active_hash_tasks:
+        return
+
+    # Защита инференса от перебора мутаций кладовой (фоновые генерации)
+    allowed, _ = inbox_buffer.check_rate_limit(
+        f"ai_chef_pregeneration:{user_id}",
+        PREGEN_RATE_LIMIT_MAX,
+        PREGEN_RATE_LIMIT_WINDOW_SEC,
+    )
+    if not allowed:
         return
 
     task_id = str(uuid.uuid4())
-    active_hash_tasks[p_hash] = task_id
+    active_hash_tasks[task_key] = task_id
     asyncio.create_task(run_chef_generation_task(task_id, pantry_items, p_hash, user_id))
 
 def get_endpoint_url(base: str) -> str:
