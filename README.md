@@ -95,7 +95,7 @@ cd server
 cp .env.example .env
 docker compose up -d --build
 ```
-Документация Swagger: `http://localhost:8000/docs` (или `http://<IP>:8020/docs`).
+Документация Swagger (dev): `http://localhost:8000/docs`; в production отключена по умолчанию (`ENABLE_DOCS=true`). Публичный HTTP :8020 закрыт — вход только через HTTPS `https://duda-tasks.tiinservice.online`.
 
 ### Веб-версия (десктоп)
 Откройте в браузере адрес бэкенда — веб-клиент отдаётся как статика FastAPI (`server/app/static/index.html`). Войдите под тем же аккаунтом, что и на телефоне, — задачи синхронизируются в реальном времени.

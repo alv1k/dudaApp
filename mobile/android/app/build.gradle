@@ -72,6 +72,10 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
 
+// Версия собираемого APK берётся из тега через -PversionName / -PversionCode
+def appVersionName = (findProperty('versionName') ?: '1.0') as String
+def appVersionCode = (findProperty('versionCode') ?: '1') as Integer
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -82,8 +86,8 @@ android {
         applicationId "com.testrn"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
     }
     signingConfigs {
         debug {
@@ -105,10 +109,14 @@ android {
                 keyPassword System.getenv("RELEASE_KEY_PASSWORD")
             } else if (file('release.keystore').exists()) {
                 storeFile file('release.keystore')
-                storePassword System.getenv("RELEASE_STORE_PASSWORD") ?: "android"
-                keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: "duda-release-key"
-                keyPassword System.getenv("RELEASE_KEY_PASSWORD") ?: "android"
+                storePassword System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
             } else {
+                def buildingRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+                if (buildingRelease) {
+                    throw new GradleException("Release keystore is not configured (RELEASE_STORE_FILE / RELEASE_KEYSTORE_BASE64)")
+                }
                 storeFile file('debug.keystore')
                 storePassword 'android'
                 keyAlias 'androiddebugkey'
