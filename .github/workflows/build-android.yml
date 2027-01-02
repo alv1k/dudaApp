@@ -59,23 +59,42 @@ jobs:
         working-directory: mobile/android/app
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::RELEASE_KEYSTORE_BASE64 is not set; refusing to build unsigned APK"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            if [ -z "$STORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+              echo "::error::RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD must be set"
+              exit 1
+            fi
+            {
+              echo "RELEASE_STORE_FILE=release.keystore"
+              echo "RELEASE_STORE_PASSWORD=$STORE_PASS"
+              echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=$KEY_PASS"
+            } >> "$GITHUB_ENV"
+            echo "Release keystore restored from secrets."
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not set; refusing to build unsigned release APK"
             exit 1
+          else
+            cp debug.keystore release.keystore
+            echo "::warning::RELEASE_KEYSTORE_BASE64 not set; non-tag validation build uses debug.keystore signing."
+            {
+              echo "RELEASE_STORE_FILE=release.keystore"
+              echo "RELEASE_STORE_PASSWORD=android"
+              echo "RELEASE_KEY_ALIAS=androiddebugkey"
+              echo "RELEASE_KEY_PASSWORD=android"
+            } >> "$GITHUB_ENV"
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-          echo "Release keystore restored from secrets."
 
       - name: Build Android Release APK
         id: build-apk
         working-directory: mobile/android
         env:
           GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
-          RELEASE_STORE_FILE: "release.keystore"
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           if [[ "$TAG" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
