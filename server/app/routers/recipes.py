@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -12,6 +13,61 @@ router = APIRouter(prefix="/recipes", tags=["Recipes"])
 # Каталог эталонных рецептов очищен по запросу пользователя
 CURATED_CATALOG = []
 
+# Коэффициенты пересчёта совместимых единиц измерения
+_UNIT_FACTORS = {
+    ("кг", "г"): 1000.0,
+    ("г", "кг"): 0.001,
+    ("л", "мл"): 1000.0,
+    ("мл", "л"): 0.001,
+    ("kg", "g"): 1000.0,
+    ("g", "kg"): 0.001,
+    ("l", "ml"): 1000.0,
+    ("ml", "l"): 0.001,
+}
+
+
+def _normalize_unit(unit: Optional[str]) -> str:
+    return (unit or "").strip().lower().replace("ё", "е")
+
+
+def _name_tokens(name: Optional[str]) -> set:
+    return {
+        token
+        for token in re.split(r"[^0-9a-zа-я]+", (name or "").strip().lower().replace("ё", "е"))
+        if len(token) >= 3 and not token.isdigit()
+    }
+
+
+def convert_quantity(quantity: float, from_unit: Optional[str], to_unit: Optional[str]) -> Optional[float]:
+    """Пересчитывает количество между совместимыми единицами; None — единицы несопоставимы."""
+    src = _normalize_unit(from_unit)
+    dst = _normalize_unit(to_unit)
+    if not src or not dst or src == dst:
+        return quantity
+    factor = _UNIT_FACTORS.get((src, dst))
+    if factor is None:
+        return None
+    return quantity * factor
+
+
+def find_pantry_match(pantry_items: List[PantryItem], ingredient_name: Optional[str]) -> Optional[PantryItem]:
+    """Ищет продукт кладовой для ингредиента: точное имя, затем пересечение слов (без подстрок)."""
+    ing_clean = (ingredient_name or "").strip().lower()
+    if not ing_clean:
+        return None
+    for p in pantry_items:
+        if p and p.name and p.name.strip().lower() == ing_clean:
+            return p
+    ing_tokens = _name_tokens(ing_clean)
+    if not ing_tokens:
+        return None
+    for p in pantry_items:
+        if not p or not p.name:
+            continue
+        if ing_tokens & _name_tokens(p.name):
+            return p
+    return None
+
 
 def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
     """Сопоставляет ингредиенты рецепта с наличием в кладовой."""
@@ -24,24 +80,21 @@ def evaluate_recipe(recipe: Recipe, pantry_items: List[PantryItem]) -> dict:
         if not ing:
             continue
         ing_name = ing.name or "Ингредиент"
-        ing_clean = ing_name.strip().lower()
         ing_unit = ing.unit or "шт"
-        matched_item = None
-        for p in pantry_items:
-            if not p or not p.name:
-                continue
-            p_clean = p.name.strip().lower()
-            if p_clean in ing_clean or ing_clean in p_clean:
-                matched_item = p
-                break
-
-        pantry_qty = matched_item.quantity if matched_item else None
         ing_qty = ing.quantity if ing.quantity is not None else 1.0
 
-        if matched_item and (pantry_qty is None or pantry_qty >= ing_qty):
-            available.append(f"{ing_name} ({ing_qty} {ing_unit})")
-        else:
-            missing.append(f"{ing_name} ({ing_qty} {ing_unit})")
+        matched_item = find_pantry_match(pantry_items, ing_name)
+        if matched_item:
+            pantry_qty = matched_item.quantity
+            if pantry_qty is None:
+                available.append(f"{ing_name} ({ing_qty} {ing_unit})")
+                continue
+            required_qty = convert_quantity(ing_qty, ing_unit, matched_item.unit)
+            if required_qty is not None and pantry_qty >= required_qty:
+                available.append(f"{ing_name} ({ing_qty} {ing_unit})")
+                continue
+
+        missing.append(f"{ing_name} ({ing_qty} {ing_unit})")
 
     can_cook = len(missing) == 0
     return {
@@ -206,21 +259,28 @@ def cook_recipe(
     pantry_items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
 
     deducted = []
+    skipped = []
     for ing in recipe.ingredients:
-        ing_clean = ing.name.strip().lower()
-        pantry_match = None
-        for p in pantry_items:
-            p_clean = p.name.strip().lower()
-            if p_clean in ing_clean or ing_clean in p_clean:
-                pantry_match = p
-                break
-
-        if pantry_match:
-            pantry_match.quantity = max(0.0, round(pantry_match.quantity - ing.quantity, 2))
-            deducted.append({"name": pantry_match.name, "new_quantity": pantry_match.quantity})
+        ing_qty = ing.quantity if ing.quantity is not None else 1.0
+        pantry_match = find_pantry_match(pantry_items, ing.name)
+        if not pantry_match:
+            skipped.append({"name": ing.name, "reason": "not_in_pantry"})
+            continue
+        if pantry_match.quantity is None:
+            skipped.append({"name": pantry_match.name, "reason": "unknown_quantity"})
+            continue
+        required_qty = convert_quantity(ing_qty, ing.unit, pantry_match.unit)
+        if required_qty is None:
+            skipped.append({"name": pantry_match.name, "reason": "unit_mismatch"})
+            continue
+        if pantry_match.quantity < required_qty:
+            skipped.append({"name": pantry_match.name, "reason": "not_enough"})
+            continue
+        pantry_match.quantity = max(0.0, round(pantry_match.quantity - required_qty, 2))
+        deducted.append({"name": pantry_match.name, "new_quantity": pantry_match.quantity})
 
     db.commit()
-    return {"status": "cooked", "deducted_ingredients": deducted}
+    return {"status": "cooked", "deducted_ingredients": deducted, "skipped_ingredients": skipped}
 
 @router.delete("/{recipe_id}")
 def delete_recipe(

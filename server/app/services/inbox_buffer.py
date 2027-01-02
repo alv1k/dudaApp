@@ -172,7 +172,7 @@ class InMemoryRedisStore:
                 event_type = event.get("type") if isinstance(event, dict) else None
                 if event_type == "PREGEN_CHEF":
                     from app.services.ai_chef import trigger_pregenerate_chef_advice
-                    trigger_pregenerate_chef_advice(event.get("user_id"), event.get("items", []))
+                    await trigger_pregenerate_chef_advice(event.get("user_id"), event.get("items", []))
                 self.event_queue.task_done()
             except asyncio.CancelledError:
                 break
