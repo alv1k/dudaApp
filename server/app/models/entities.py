@@ -1,6 +1,7 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, event
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.orm import relationship, Session
 from app.database import Base
 from sqlalchemy.types import TypeDecorator
 from app.services.crypto import encrypt_text, decrypt_text
@@ -56,6 +57,10 @@ class InboxItem(Base):
     source = Column(String, default="text")  # "voice" or "text"
     is_processed = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
+    client_uid = Column(String, nullable=True, index=True)
 
     user = relationship("User", back_populates="inbox_items")
 
@@ -74,6 +79,10 @@ class Task(Base):
     completion_candidate = Column(Boolean, default=False, nullable=True)
     category = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
+    client_uid = Column(String, nullable=True, index=True)
 
     user = relationship("User", back_populates="tasks")
 
@@ -88,6 +97,9 @@ class PantryItem(Base):
     unit = Column(String, default="шт")  # "кг", "мл", "шт"
     min_threshold = Column(Float, default=1.0)  # Порог, ниже которого подсвечивается как "заканчивается"
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
+    client_uid = Column(String, nullable=True, index=True)
 
     user = relationship("User", back_populates="pantry_items")
 
@@ -103,6 +115,10 @@ class ShoppingItem(Base):
     category = Column(String, default="Разное")
     from_pantry = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
+    client_uid = Column(String, nullable=True, index=True)
 
     user = relationship("User", back_populates="shopping_items")
 
@@ -118,6 +134,10 @@ class Recipe(Base):
     category = Column(String, default="main")  # "drinks", "soup", "main", "sauce", "dessert"
     is_favorite = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True, index=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
+    client_uid = Column(String, nullable=True, index=True)
 
     user = relationship("User", back_populates="recipes")
     ingredients = relationship("RecipeIngredient", back_populates="recipe", cascade="all, delete-orphan")
@@ -143,4 +163,35 @@ class AIChefCache(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User")
+
+
+SYNC_MODELS = (InboxItem, Task, PantryItem, ShoppingItem, Recipe)
+
+
+@event.listens_for(Session, "before_flush")
+def _stamp_sync_fields(session, flush_context, instances):
+    """Автоматически обновляет updated_at и version для синхронизируемых сущностей."""
+    now = datetime.utcnow()
+    for obj in session.new:
+        if isinstance(obj, SYNC_MODELS):
+            if obj.version is None:
+                obj.version = 1
+            if obj.updated_at is None:
+                obj.updated_at = now
+    for obj in session.dirty:
+        if not isinstance(obj, SYNC_MODELS):
+            continue
+        if not session.is_modified(obj, include_collections=False):
+            continue
+        state = sa_inspect(obj)
+        changed = False
+        for attr in state.attrs:
+            if attr.key in ("version", "updated_at"):
+                continue
+            if attr.history.has_changes():
+                changed = True
+                break
+        if changed:
+            obj.version = (obj.version or 1) + 1
+            obj.updated_at = now
 

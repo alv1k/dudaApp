@@ -1,5 +1,6 @@
 import uuid
 import asyncio
+from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status
 from sqlalchemy.orm import Session
@@ -42,7 +43,10 @@ def enrich_pantry_item(item: PantryItem) -> PantryItemResponse:
 def schedule_pantry_pregeneration(background_tasks: BackgroundTasks, db: Session, user_id: int):
     """Запускает упреждающую генерацию рецептов шефа в фоне при любых изменениях в кладовой пользователя."""
     try:
-        current_items = db.query(PantryItem).filter(PantryItem.user_id == user_id).all()
+        current_items = db.query(PantryItem).filter(
+            PantryItem.user_id == user_id,
+            PantryItem.deleted_at.is_(None),
+        ).all()
         # Преобразуем в простые словари, чтобы не зависеть от сессии SQLAlchemy в фоне
         serialized_items = [
             {"name": it.name, "category": it.category, "quantity": it.quantity, "unit": it.unit}
@@ -58,7 +62,10 @@ def get_pantry_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(PantryItem).filter(PantryItem.user_id == current_user.id)
+    query = db.query(PantryItem).filter(
+        PantryItem.user_id == current_user.id,
+        PantryItem.deleted_at.is_(None),
+    )
     if category:
         query = query.filter(PantryItem.category == category)
     items = query.order_by(PantryItem.category, PantryItem.name).all()
@@ -84,6 +91,7 @@ def create_pantry_item(
     clean_name = payload.name.strip().lower()
     existing = db.query(PantryItem).filter(
         PantryItem.user_id == current_user.id,
+        PantryItem.deleted_at.is_(None),
         func.lower(PantryItem.name) == clean_name
     ).first()
 
@@ -121,7 +129,10 @@ async def get_ai_chef_suggestions(
     if payload and payload.items is not None and len(payload.items) > 0:
         items = payload.items
     else:
-        items = db.query(PantryItem).filter(PantryItem.user_id == current_user.id).all()
+        items = db.query(PantryItem).filter(
+            PantryItem.user_id == current_user.id,
+            PantryItem.deleted_at.is_(None),
+        ).all()
 
     p_hash = compute_pantry_hash(items)
 
@@ -201,7 +212,8 @@ def update_pantry_item(
 ):
     item = db.query(PantryItem).filter(
         PantryItem.id == item_id,
-        PantryItem.user_id == current_user.id
+        PantryItem.user_id == current_user.id,
+        PantryItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Продукт не найден")
@@ -226,7 +238,8 @@ def adjust_pantry_quantity(
 ):
     item = db.query(PantryItem).filter(
         PantryItem.id == item_id,
-        PantryItem.user_id == current_user.id
+        PantryItem.user_id == current_user.id,
+        PantryItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Продукт не найден")
@@ -239,6 +252,7 @@ def adjust_pantry_quantity(
     if item.quantity > 0 and item.quantity <= threshold:
         existing_shopping = db.query(ShoppingItem).filter(
             ShoppingItem.user_id == current_user.id,
+            ShoppingItem.deleted_at.is_(None),
             ShoppingItem.name == item.name,
             ShoppingItem.is_bought == False
         ).first()
@@ -269,11 +283,12 @@ def delete_pantry_item(
 ):
     item = db.query(PantryItem).filter(
         PantryItem.id == item_id,
-        PantryItem.user_id == current_user.id
+        PantryItem.user_id == current_user.id,
+        PantryItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Продукт не найден")
-    db.delete(item)
+    item.deleted_at = datetime.utcnow()
     db.commit()
 
     schedule_pantry_pregeneration(background_tasks, db, current_user.id)
