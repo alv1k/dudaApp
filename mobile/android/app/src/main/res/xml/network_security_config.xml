@@ -7,11 +7,10 @@
         </trust-anchors>
     </base-config>
 
-    <!-- Разрешение HTTP только для локальной разработки и переходного периода IP VPS -->
+    <!-- Разрешение HTTP только для локальной разработки -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">10.0.2.2</domain>
         <domain includeSubdomains="true">127.0.0.1</domain>
         <domain includeSubdomains="true">localhost</domain>
-        <domain includeSubdomains="true">91.132.161.112</domain>
     </domain-config>
 </network-security-config>

@@ -25,6 +25,7 @@ from app.services.ai_chef import (
     run_chef_generation_task,
     trigger_pregenerate_chef_advice,
     active_hash_tasks,
+    chef_task_key,
 )
 
 router = APIRouter(prefix="/pantry", tags=["Pantry"])
@@ -117,9 +118,6 @@ async def get_ai_chef_suggestions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # Ограничение частоты вызовов нейросети: 10 генераций в час на пользователя
-    check_user_rate_limit(current_user.id, max_requests=10, window_sec=3600, key_prefix="ai_chef")
-
     if payload and payload.items is not None and len(payload.items) > 0:
         items = payload.items
     else:
@@ -135,7 +133,7 @@ async def get_ai_chef_suggestions(
         return cached
 
     # 2. Если уже выполняется задача для этого хэша кладовой
-    hash_key = f"{current_user.id}:{p_hash}"
+    hash_key = chef_task_key(current_user.id, p_hash)
     if hash_key in active_hash_tasks:
         existing_task_id = active_hash_tasks[hash_key]
         task_info = get_task_state(existing_task_id)
@@ -152,7 +150,11 @@ async def get_ai_chef_suggestions(
                 progress=task_info.get("progress", 30)
             )
 
-    # 3. Создаем новую асинхронную задачу в оперативной памяти
+    # 3. Ограничение частоты новых генераций нейросети: 10 в час на пользователя
+    # (ответы из кэша и уже запущенные задачи квоту не расходуют)
+    check_user_rate_limit(current_user.id, max_requests=10, window_sec=3600, key_prefix="ai_chef")
+
+    # 4. Создаем новую асинхронную задачу в оперативной памяти
     task_id = str(uuid.uuid4())
     active_hash_tasks[hash_key] = task_id
     asyncio.create_task(run_chef_generation_task(task_id, items, p_hash, current_user.id))
@@ -177,8 +179,7 @@ def get_ai_chef_task_status(
         raise HTTPException(status_code=404, detail="Задача не найдена или срок ее действия истек")
 
     # Проверяем, что задача принадлежит текущему пользователю
-    task_user_id = task_info.get("user_id")
-    if task_user_id is not None and task_user_id != current_user.id:
+    if task_info.get("user_id") != current_user.id:
         raise HTTPException(status_code=403, detail="Доступ к чужой задаче запрещен")
 
     return AIChefTaskStatusResponse(

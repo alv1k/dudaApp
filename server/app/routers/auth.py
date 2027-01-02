@@ -179,7 +179,10 @@ def sync_guest_data(
 
     # 5. Синхронизация избранных рецептов
     for r_id in payload.favorite_recipe_ids:
-        recipe = db.query(Recipe).filter(Recipe.id == r_id).first()
+        recipe = db.query(Recipe).filter(
+            Recipe.id == r_id,
+            Recipe.user_id == current_user.id
+        ).first()
         if recipe:
             recipe.is_favorite = True
             favorites_count += 1
