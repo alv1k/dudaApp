@@ -4,9 +4,15 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalStorage } from '../storage';
+import { kvStorage } from '../kvStore';
+
+const { __resetAllForTests } = jest.requireMock('@op-engineering/op-sqlite') as {
+  __resetAllForTests: () => void;
+};
 
 describe('LocalStorage sync queue', () => {
   beforeEach(async () => {
+    await kvStorage.clear();
     await AsyncStorage.clear();
   });
 
@@ -43,7 +49,12 @@ describe('LocalStorage sync queue', () => {
   });
 
   test('getQueue returns empty array for corrupted storage', async () => {
-    await AsyncStorage.setItem('@duda:sync_queue', '{not-json');
+    await kvStorage.setItem('@duda:sync_queue', '{not-json');
     await expect(LocalStorage.getQueue()).resolves.toEqual([]);
   });
+});
+
+// Гарантируем отсутствие утечки состояния мока между файлами
+afterAll(() => {
+  __resetAllForTests();
 });

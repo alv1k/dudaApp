@@ -124,7 +124,7 @@ jobs:
           path: mobile/android/app/build/outputs/apk/*/*.apk
 
       - name: Deploy APK to VPS
-        if: env.SSH_HOST != ''
+        if: startsWith(github.ref, 'refs/tags/') && env.SSH_HOST != ''
         continue-on-error: true
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}

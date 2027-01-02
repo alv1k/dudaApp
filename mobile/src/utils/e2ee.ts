@@ -1,5 +1,5 @@
 import { NativeModules } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { kvStorage } from '../api/kvStore';
 
 const { CustomCryptoModule } = NativeModules;
 
@@ -10,12 +10,12 @@ let inMemoryKey: string | null = null;
 
 export const E2EEService = {
   /**
-   * Получает текущий ключ шифрования (из RAM или AsyncStorage)
+   * Получает текущий ключ шифрования (из RAM или локального SQLite-хранилища)
    */
   getKey: async (): Promise<string | null> => {
     if (inMemoryKey) return inMemoryKey;
     try {
-      const stored = await AsyncStorage.getItem(E2EE_STORAGE_KEY);
+      const stored = await kvStorage.getItem(E2EE_STORAGE_KEY);
       if (stored) {
         inMemoryKey = stored;
       }
@@ -32,9 +32,9 @@ export const E2EEService = {
     inMemoryKey = key;
     try {
       if (key) {
-        await AsyncStorage.setItem(E2EE_STORAGE_KEY, key);
+        await kvStorage.setItem(E2EE_STORAGE_KEY, key);
       } else {
-        await AsyncStorage.removeItem(E2EE_STORAGE_KEY);
+        await kvStorage.removeItem(E2EE_STORAGE_KEY);
       }
     } catch (e) {
       console.warn('E2EEService.setKey error:', e);
@@ -47,7 +47,7 @@ export const E2EEService = {
   clearKey: async (): Promise<void> => {
     inMemoryKey = null;
     try {
-      await AsyncStorage.removeItem(E2EE_STORAGE_KEY);
+      await kvStorage.removeItem(E2EE_STORAGE_KEY);
     } catch (e) {
       console.warn('E2EEService.clearKey error:', e);
     }
