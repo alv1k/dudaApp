@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { kvStorage } from './kvStore';
 import { Appearance } from 'react-native';
 
 const KEYS = {
@@ -14,13 +14,13 @@ const KEYS = {
 };
 
 async function getItemWithFallback(key: string): Promise<string | null> {
-  const val = await AsyncStorage.getItem(key);
+  const val = await kvStorage.getItem(key);
   if (val !== null) return val;
   const legacyKey = key.replace('@duda:', '@lifepantry:');
   if (legacyKey !== key) {
-    const legacyVal = await AsyncStorage.getItem(legacyKey);
+    const legacyVal = await kvStorage.getItem(legacyKey);
     if (legacyVal !== null) {
-      await AsyncStorage.setItem(key, legacyVal);
+      await kvStorage.setItem(key, legacyVal);
       return legacyVal;
     }
   }
@@ -75,7 +75,7 @@ export const LocalStorage = {
       const raw = await getItemWithFallback(KEYS.TASKS);
       const isFiltered = timeframe && timeframe !== 'all';
       if (!raw) {
-        await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(INITIAL_TASKS));
+        await kvStorage.setItem(KEYS.TASKS, JSON.stringify(INITIAL_TASKS));
         return isFiltered ? INITIAL_TASKS.filter((t) => t.timeframe === timeframe) : INITIAL_TASKS;
       }
       const all = JSON.parse(raw);
@@ -102,7 +102,7 @@ export const LocalStorage = {
         }
         return true;
       });
-      await AsyncStorage.setItem(KEYS.TASKS, JSON.stringify(unique));
+      await kvStorage.setItem(KEYS.TASKS, JSON.stringify(unique));
     } catch (e) {
       console.warn('LocalStorage.setTasks error:', e);
     }
@@ -113,7 +113,7 @@ export const LocalStorage = {
     try {
       const raw = await getItemWithFallback(KEYS.SHOPPING);
       if (!raw) {
-        await AsyncStorage.setItem(KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING));
+        await kvStorage.setItem(KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING));
         return bought !== undefined ? INITIAL_SHOPPING.filter((s) => s.is_bought === bought) : INITIAL_SHOPPING;
       }
       const all = JSON.parse(raw);
@@ -125,7 +125,7 @@ export const LocalStorage = {
 
   async setShopping(items: any[]) {
     try {
-      await AsyncStorage.setItem(KEYS.SHOPPING, JSON.stringify(items));
+      await kvStorage.setItem(KEYS.SHOPPING, JSON.stringify(items));
     } catch (e) {
       console.warn('LocalStorage.setShopping error:', e);
     }
@@ -136,7 +136,7 @@ export const LocalStorage = {
     try {
       const raw = await getItemWithFallback(KEYS.INBOX);
       if (!raw) {
-        await AsyncStorage.setItem(KEYS.INBOX, JSON.stringify(INITIAL_INBOX));
+        await kvStorage.setItem(KEYS.INBOX, JSON.stringify(INITIAL_INBOX));
         return onlyPending
           ? INITIAL_INBOX.filter((i: any) => i.is_processed === false || (i.is_processed === undefined && i.status !== 'converted'))
           : INITIAL_INBOX;
@@ -152,7 +152,7 @@ export const LocalStorage = {
 
   async setInbox(items: any[]) {
     try {
-      await AsyncStorage.setItem(KEYS.INBOX, JSON.stringify(items));
+      await kvStorage.setItem(KEYS.INBOX, JSON.stringify(items));
     } catch (e) {
       console.warn('LocalStorage.setInbox error:', e);
     }
@@ -165,7 +165,7 @@ export const LocalStorage = {
       let all = raw ? JSON.parse(raw) : INITIAL_PANTRY;
       if (!raw || !Array.isArray(all) || all.length === 0) {
         all = [...INITIAL_PANTRY];
-        await AsyncStorage.setItem(KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY));
+        await kvStorage.setItem(KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY));
       }
       return category ? all.filter((p: any) => p.category === category) : all;
     } catch {
@@ -175,7 +175,7 @@ export const LocalStorage = {
 
   async setPantry(items: any[]) {
     try {
-      await AsyncStorage.setItem(KEYS.PANTRY, JSON.stringify(items));
+      await kvStorage.setItem(KEYS.PANTRY, JSON.stringify(items));
     } catch (e) {
       console.warn('LocalStorage.setPantry error:', e);
     }
@@ -188,7 +188,7 @@ export const LocalStorage = {
       let all = raw ? JSON.parse(raw) : [];
       if (!raw || !Array.isArray(all)) {
         all = [];
-        await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify([]));
+        await kvStorage.setItem(KEYS.RECIPES, JSON.stringify([]));
       }
 
       // Удаляем устаревшие дефолтные рецепты из локального кэша, если они там были
@@ -196,7 +196,7 @@ export const LocalStorage = {
       const filteredDefaults = all.filter((r: any) => !DEFAULT_RECIPE_IDS.has(r.id));
       if (filteredDefaults.length !== all.length) {
         all = filteredDefaults;
-        await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify(all));
+        await kvStorage.setItem(KEYS.RECIPES, JSON.stringify(all));
       }
 
       // Загружаем продукты кладовой для расчета наличия ингредиентов
@@ -260,7 +260,7 @@ export const LocalStorage = {
 
   async setRecipes(items: any[]) {
     try {
-      await AsyncStorage.setItem(KEYS.RECIPES, JSON.stringify(items));
+      await kvStorage.setItem(KEYS.RECIPES, JSON.stringify(items));
     } catch (e) {
       console.warn('LocalStorage.setRecipes error:', e);
     }
@@ -276,7 +276,7 @@ export const LocalStorage = {
         createdAt: Date.now(),
       };
       queue.push(newAction);
-      await AsyncStorage.setItem(KEYS.SYNC_QUEUE, JSON.stringify(queue));
+      await kvStorage.setItem(KEYS.SYNC_QUEUE, JSON.stringify(queue));
       return newAction;
     } catch (e) {
       console.warn('Enqueue action error:', e);
@@ -294,7 +294,7 @@ export const LocalStorage = {
 
   async clearQueue() {
     try {
-      await AsyncStorage.removeItem(KEYS.SYNC_QUEUE);
+      await kvStorage.removeItem(KEYS.SYNC_QUEUE);
     } catch (e) {
       console.warn('Clear queue error:', e);
     }
@@ -302,7 +302,7 @@ export const LocalStorage = {
 
   async setQueue(queue: QueuedAction[]) {
     try {
-      await AsyncStorage.setItem(KEYS.SYNC_QUEUE, JSON.stringify(queue));
+      await kvStorage.setItem(KEYS.SYNC_QUEUE, JSON.stringify(queue));
     } catch (e) {
       console.warn('Set queue error:', e);
     }
@@ -311,8 +311,8 @@ export const LocalStorage = {
   // 6. Активная вкладка комбинированного виджета
   async getWidgetTab(widgetName: string = 'default'): Promise<string> {
     try {
-      const val = (await AsyncStorage.getItem(`@duda:widget_tab_${widgetName}`))
-        || (await AsyncStorage.getItem(`@lifepantry:widget_tab_${widgetName}`));
+      const val = (await kvStorage.getItem(`@duda:widget_tab_${widgetName}`))
+        || (await kvStorage.getItem(`@lifepantry:widget_tab_${widgetName}`));
       return val || 'all';
     } catch {
       return 'all';
@@ -321,7 +321,7 @@ export const LocalStorage = {
 
   async setWidgetTab(tab: string, widgetName: string = 'default') {
     try {
-      await AsyncStorage.setItem(`@duda:widget_tab_${widgetName}`, tab);
+      await kvStorage.setItem(`@duda:widget_tab_${widgetName}`, tab);
     } catch (e) {
       console.warn('LocalStorage.setWidgetTab error:', e);
     }
@@ -330,9 +330,9 @@ export const LocalStorage = {
   // 7. Тема оформления приложения и виджетов ('system' | 'dark' | 'light')
   async getThemePreference(): Promise<'system' | 'dark' | 'light'> {
     try {
-      const val = (await AsyncStorage.getItem('@duda:app_theme'))
-        || (await AsyncStorage.getItem('@duda:widget_theme'))
-        || (await AsyncStorage.getItem('@lifepantry:widget_theme'));
+      const val = (await kvStorage.getItem('@duda:app_theme'))
+        || (await kvStorage.getItem('@duda:widget_theme'))
+        || (await kvStorage.getItem('@lifepantry:widget_theme'));
       if (val === 'dark' || val === 'light' || val === 'system') {
         return val;
       }
@@ -344,8 +344,8 @@ export const LocalStorage = {
 
   async setThemePreference(theme: 'system' | 'dark' | 'light') {
     try {
-      await AsyncStorage.setItem('@duda:app_theme', theme);
-      await AsyncStorage.setItem('@duda:widget_theme', theme);
+      await kvStorage.setItem('@duda:app_theme', theme);
+      await kvStorage.setItem('@duda:widget_theme', theme);
     } catch (e) {
       console.warn('LocalStorage.setThemePreference error:', e);
     }
@@ -379,9 +379,9 @@ export const LocalStorage = {
   async setToken(token: string | null) {
     try {
       if (token) {
-        await AsyncStorage.setItem(KEYS.TOKEN, token);
+        await kvStorage.setItem(KEYS.TOKEN, token);
       } else {
-        await AsyncStorage.removeItem(KEYS.TOKEN);
+        await kvStorage.removeItem(KEYS.TOKEN);
       }
     } catch (e) {
       console.warn('LocalStorage.setToken error:', e);
@@ -400,9 +400,9 @@ export const LocalStorage = {
   async setUser(user: any | null) {
     try {
       if (user) {
-        await AsyncStorage.setItem(KEYS.USER, JSON.stringify(user));
+        await kvStorage.setItem(KEYS.USER, JSON.stringify(user));
       } else {
-        await AsyncStorage.removeItem(KEYS.USER);
+        await kvStorage.removeItem(KEYS.USER);
       }
     } catch (e) {
       console.warn('LocalStorage.setUser error:', e);
@@ -411,7 +411,7 @@ export const LocalStorage = {
 
   async resetToGuest() {
     try {
-      await AsyncStorage.multiRemove([
+      await kvStorage.multiRemove([
         KEYS.TOKEN,
         KEYS.USER,
         KEYS.SYNC_QUEUE,
@@ -426,7 +426,7 @@ export const LocalStorage = {
         '@lifepantry:recipes',
         '@lifepantry:notifications',
       ]);
-      await AsyncStorage.multiSet([
+      await kvStorage.multiSet([
         [KEYS.TASKS, JSON.stringify(INITIAL_TASKS)],
         [KEYS.SHOPPING, JSON.stringify(INITIAL_SHOPPING)],
         [KEYS.PANTRY, JSON.stringify(INITIAL_PANTRY)],
@@ -441,7 +441,7 @@ export const LocalStorage = {
 
   async expireSession() {
     try {
-      await AsyncStorage.multiRemove([
+      await kvStorage.multiRemove([
         KEYS.TOKEN,
         KEYS.USER,
         '@duda:e2ee_key',
@@ -472,7 +472,7 @@ export const LocalStorage = {
 
   async setNotificationSettings(settings: NotificationSettings) {
     try {
-      await AsyncStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(settings));
+      await kvStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(settings));
     } catch (e) {
       console.warn('LocalStorage.setNotificationSettings error:', e);
     }
