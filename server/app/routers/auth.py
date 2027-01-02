@@ -192,7 +192,8 @@ def sync_guest_data(
     for r_id in payload.favorite_recipe_ids:
         recipe = db.query(Recipe).filter(
             Recipe.id == r_id,
-            Recipe.user_id == current_user.id
+            Recipe.user_id == current_user.id,
+            Recipe.deleted_at.is_(None),
         ).first()
         if recipe:
             recipe.is_favorite = True

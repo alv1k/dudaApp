@@ -66,7 +66,10 @@ def get_inbox_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(InboxItem).filter(InboxItem.user_id == current_user.id)
+    query = db.query(InboxItem).filter(
+        InboxItem.user_id == current_user.id,
+        InboxItem.deleted_at.is_(None),
+    )
     if only_pending:
         query = query.filter(InboxItem.is_processed == False)
     return query.order_by(InboxItem.created_at.desc()).all()
@@ -83,6 +86,7 @@ async def create_inbox_item(
     if inbox_buffer.is_duplicate(user_id, payload.raw_text, payload.source):
         recent_items = db.query(InboxItem).filter(
             InboxItem.user_id == user_id,
+            InboxItem.deleted_at.is_(None),
             InboxItem.source == payload.source,
             InboxItem.is_processed == False
         ).order_by(InboxItem.created_at.desc()).limit(10).all()
@@ -122,7 +126,8 @@ async def update_inbox_item(
 ):
     item = db.query(InboxItem).filter(
         InboxItem.id == item_id,
-        InboxItem.user_id == current_user.id
+        InboxItem.user_id == current_user.id,
+        InboxItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Заметка не найдена")
@@ -157,12 +162,13 @@ async def delete_inbox_item(
 ):
     item = db.query(InboxItem).filter(
         InboxItem.id == item_id,
-        InboxItem.user_id == current_user.id
+        InboxItem.user_id == current_user.id,
+        InboxItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Заметка не найдена")
 
-    db.delete(item)
+    item.deleted_at = datetime.utcnow()
     db.commit()
 
     await inbox_buffer.broadcast_event(current_user.id, "INBOX_ITEM_DELETED", {"id": item_id})
@@ -177,7 +183,8 @@ async def convert_inbox_item(
 ):
     item = db.query(InboxItem).filter(
         InboxItem.id == item_id,
-        InboxItem.user_id == current_user.id
+        InboxItem.user_id == current_user.id,
+        InboxItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Заметка не найдена")
@@ -199,6 +206,7 @@ async def convert_inbox_item(
         clean_name = target_title.strip().lower()
         existing = db.query(PantryItem).filter(
             PantryItem.user_id == user_id,
+            PantryItem.deleted_at.is_(None),
             func.lower(PantryItem.name) == clean_name
         ).first()
         if existing:
@@ -228,6 +236,7 @@ async def convert_inbox_item(
 
         existing = db.query(Recipe).filter(
             Recipe.user_id == user_id,
+            Recipe.deleted_at.is_(None),
             func.lower(Recipe.title) == clean_title.lower()
         ).first()
         if existing:
