@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 import unittest
@@ -65,6 +66,25 @@ class TestChefTaskLifecycle(unittest.IsolatedAsyncioTestCase):
         finally:
             ai_chef.active_hash_tasks.pop(key, None)
             inbox_buffer._tasks.pop(task_id, None)
+
+    async def test_pregeneration_debounces_burst(self):
+        first = [{"name": "рис", "quantity": 1}]
+        second = [{"name": "рис", "quantity": 2}]
+        try:
+            with patch.object(ai_chef, "PREGEN_DEBOUNCE_SEC", 0.05), \
+                    patch.object(ai_chef, "trigger_pregenerate_chef_advice", new=AsyncMock()) as trigger:
+                await ai_chef.schedule_pregenerate_chef_advice(91, first)
+                await ai_chef.schedule_pregenerate_chef_advice(91, second)
+                await asyncio.sleep(0.2)
+
+            trigger.assert_awaited_once_with(91, second)
+            self.assertNotIn(91, ai_chef._pending_pregen)
+            self.assertNotIn(91, ai_chef._pregen_timers)
+        finally:
+            pending = ai_chef._pregen_timers.pop(91, None)
+            if pending:
+                pending.cancel()
+            ai_chef._pending_pregen.pop(91, None)
 
     async def test_pregeneration_dedupes_user_scoped_task(self):
         items = [{"name": "рис", "quantity": 2, "unit": "кг"}]

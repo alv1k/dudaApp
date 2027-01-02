@@ -23,7 +23,7 @@ from app.services.ai_chef import (
     get_cached_chef_advice,
     get_task_state,
     run_chef_generation_task,
-    trigger_pregenerate_chef_advice,
+    schedule_pregenerate_chef_advice,
     active_hash_tasks,
     chef_task_key,
 )
@@ -48,7 +48,7 @@ def schedule_pantry_pregeneration(background_tasks: BackgroundTasks, db: Session
             {"name": it.name, "category": it.category, "quantity": it.quantity, "unit": it.unit}
             for it in current_items
         ]
-        background_tasks.add_task(trigger_pregenerate_chef_advice, user_id, serialized_items)
+        background_tasks.add_task(schedule_pregenerate_chef_advice, user_id, serialized_items)
     except Exception as e:
         print(f"[PREGEN] Failed to schedule pregeneration: {e}")
 

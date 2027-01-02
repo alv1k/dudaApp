@@ -7,7 +7,7 @@
 - Домены 344988.snk.wtf и tiinservice.online уже направлены на этот IP.
 - На них уже установлены действующие Let's Encrypt SSL-сертификаты (до конца декабря 2026 г.).
 - На основном домене работает проект TIIN, а его /api/ проксирует запросы на порт 8000.
-- Бэкенд Duda API запущен на порту 8020 (или 8022).
+- Бэкенд Duda API слушает 127.0.0.1:8022 (контейнер duda_api); публичный HTTP :8020 закрыт с 02.01.2027, рабочий вход — HTTPS duda-tasks.tiinservice.online.
 
 Чтобы не ломать проект TIIN, для Duda есть 2 быстрых решения:
 
@@ -51,7 +51,7 @@
     (или /etc/nginx/conf.d/...)
 - Внутри блока "server { listen 443 ssl ... }" добавить секцию:
     location /duda/ {
-        proxy_pass http://127.0.0.1:8020/;
+        proxy_pass http://127.0.0.1:8022/;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";

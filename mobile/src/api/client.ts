@@ -738,7 +738,6 @@ export const PantryAPI = {
 
     // 3. Умный локальный шеф-повар прямо на устройстве (работает всегда!)
     const names = cleanedItems.map((p: any) => p.name);
-    const namesStr = names.join(' ').toLowerCase();
 
     // Если в кладовой пока нет продуктов
     if (cleanedItems.length === 0) {

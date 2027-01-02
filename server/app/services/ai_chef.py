@@ -6,7 +6,7 @@ import uuid
 import hashlib
 import asyncio
 import httpx
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 from app.models.entities import PantryItem, AIChefCache
@@ -23,6 +23,12 @@ active_hash_tasks: Dict[str, str] = {}
 # Лимит фоновых (упреждающих) генераций на пользователя в час
 PREGEN_RATE_LIMIT_MAX = 20
 PREGEN_RATE_LIMIT_WINDOW_SEC = 3600
+
+# Пауза после последней мутации кладовой перед фоновой генерацией
+PREGEN_DEBOUNCE_SEC = float(os.getenv("CHEF_PREGEN_DEBOUNCE_SEC", "45"))
+AI_CHEF_CACHE_TTL_DAYS = 30
+_pending_pregen: Dict[int, list] = {}
+_pregen_timers: Dict[int, "asyncio.Task"] = {}
 
 
 def chef_task_key(user_id: Optional[int], pantry_hash: str) -> str:
@@ -111,6 +117,11 @@ def save_cached_chef_advice(pantry_hash: str, response: AIChefResponse, db: Sess
                 created_at=datetime.utcnow()
             )
             db.add(new_cache)
+        cutoff = datetime.utcnow() - timedelta(days=AI_CHEF_CACHE_TTL_DAYS)
+        db.query(AIChefCache).filter(
+            AIChefCache.user_id == user_id,
+            AIChefCache.created_at < cutoff
+        ).delete(synchronize_session=False)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -198,6 +209,31 @@ async def trigger_pregenerate_chef_advice(user_id: Optional[int], pantry_items: 
     task_id = str(uuid.uuid4())
     active_hash_tasks[task_key] = task_id
     asyncio.create_task(run_chef_generation_task(task_id, pantry_items, p_hash, user_id))
+
+
+async def schedule_pregenerate_chef_advice(user_id: Optional[int], pantry_items: list):
+    """Debounce: запускаем фоновую генерацию после паузы в изменениях кладовой."""
+    if user_id is None:
+        return
+    _pending_pregen[user_id] = pantry_items
+    existing = _pregen_timers.get(user_id)
+    if existing and not existing.done():
+        existing.cancel()
+    _pregen_timers[user_id] = asyncio.create_task(_debounced_pregenerate(user_id))
+
+
+async def _debounced_pregenerate(user_id: int):
+    current = asyncio.current_task()
+    try:
+        await asyncio.sleep(PREGEN_DEBOUNCE_SEC)
+        items = _pending_pregen.pop(user_id, None)
+        if items is not None:
+            await trigger_pregenerate_chef_advice(user_id, items)
+    except asyncio.CancelledError:
+        return
+    finally:
+        if _pregen_timers.get(user_id) is current:
+            _pregen_timers.pop(user_id, None)
 
 def get_endpoint_url(base: str) -> str:
     url = base.rstrip("/")

@@ -15,7 +15,6 @@ import {
 import { AuthAPI, SettingsAPI } from '../api/client';
 import { NotificationService } from '../api/notifications';
 import { LocalStorage } from '../api/storage';
-import { updateAppWidgets } from '../api/widgetSync';
 import { AppIcon } from './AppIcon';
 import { copyWithToast } from '../utils/clipboard';
 import { useTheme, ThemePreference } from '../theme/ThemeContext';

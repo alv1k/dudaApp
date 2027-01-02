@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import User, InboxItem, Task, PantryItem, ShoppingItem, Recipe, UserSettings
@@ -6,6 +7,7 @@ from app.schemas.auth_dto import UserRegister, UserLogin, UserResponse, TokenRes
 from app.schemas.dto import NotificationSettingsDTO
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 from app.services.rate_limiter import rate_limit
+from app.services.inbox_buffer import inbox_buffer
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -15,19 +17,19 @@ def register(
     db: Session = Depends(get_db),
     _limiter: bool = Depends(rate_limit(max_requests=5, window_sec=60, key_prefix="auth_register"))
 ):
-    clean_username = payload.username.strip()
+    clean_username = payload.username.strip().lower()
     if len(clean_username) < 3:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Имя пользователя должно содержать не менее 3 символов"
         )
-    if len(payload.password) < 4:
+    if len(payload.password) < 8:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Пароль должен содержать не менее 4 символов"
+            detail="Пароль должен содержать не менее 8 символов"
         )
 
-    existing = db.query(User).filter(User.username == clean_username).first()
+    existing = db.query(User).filter(func.lower(User.username) == clean_username).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -53,8 +55,17 @@ def login(
     db: Session = Depends(get_db),
     _limiter: bool = Depends(rate_limit(max_requests=5, window_sec=60, key_prefix="auth_login"))
 ):
-    clean_username = payload.username.strip()
-    user = db.query(User).filter(User.username == clean_username).first()
+    clean_username = payload.username.strip().lower()
+    # Дополнительный лимит по аккаунту (защита от распределённого брутфорса с разных IP)
+    allowed, retry_after = inbox_buffer.check_rate_limit(f"auth_login_acct:{clean_username}", 10, 300)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Слишком много попыток входа. Повторите через {retry_after} сек.",
+            headers={"Retry-After": str(retry_after)}
+        )
+
+    user = db.query(User).filter(func.lower(User.username) == clean_username).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

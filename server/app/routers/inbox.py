@@ -40,7 +40,7 @@ async def inbox_websocket(
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
         if username:
-            user = db.query(User).filter(User.username.ilike(username)).first()
+            user = db.query(User).filter(func.lower(User.username) == username.strip().lower()).first()
             if user:
                 user_id = user.id
     except Exception:
