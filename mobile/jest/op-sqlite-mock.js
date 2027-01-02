@@ -1,57 +1,78 @@
 const databases = new Map();
 
-class Storage {
-  constructor(options = {}) {
-    this.name = options.name || 'mock.db';
-    if (!databases.has(this.name)) {
-      databases.set(this.name, new Map());
-    }
-    this._store = databases.get(this.name);
+function getDatabase(name) {
+  if (!databases.has(name)) {
+    databases.set(name, new Map());
   }
+  return databases.get(name);
+}
 
-  async getItem(key) {
-    return this._store.has(key) ? this._store.get(key) : undefined;
+function normalizeSql(sql) {
+  return String(sql || '').replace(/\s+/g, ' ').trim();
+}
+
+function executeOn(name, sql, params = []) {
+  const store = getDatabase(name);
+  const query = normalizeSql(sql);
+
+  if (/^PRAGMA /i.test(query) || /^CREATE TABLE /i.test(query)) {
+    return { rows: [], rowsAffected: 0 };
   }
-
-  getItemSync(key) {
-    return this._store.has(key) ? this._store.get(key) : undefined;
+  if (/^(BEGIN|COMMIT|ROLLBACK)/i.test(query)) {
+    return { rows: [], rowsAffected: 0 };
   }
-
-  async setItem(key, value) {
-    this._store.set(key, String(value));
+  if (/^SELECT value FROM kv WHERE key = \?$/i.test(query)) {
+    const key = params[0];
+    return store.has(key)
+      ? { rows: [{ value: store.get(key) }], rowsAffected: 0 }
+      : { rows: [], rowsAffected: 0 };
   }
-
-  setItemSync(key, value) {
-    this._store.set(key, String(value));
+  if (/^SELECT key FROM kv$/i.test(query)) {
+    return { rows: Array.from(store.keys()).map(key => ({ key })), rowsAffected: 0 };
   }
-
-  async removeItem(key) {
-    this._store.delete(key);
+  if (/^INSERT OR REPLACE INTO kv /i.test(query)) {
+    store.set(params[0], String(params[1]));
+    return { rows: [], rowsAffected: 1 };
   }
-
-  removeItemSync(key) {
-    this._store.delete(key);
+  if (/^DELETE FROM kv WHERE key = \?$/i.test(query)) {
+    const existed = store.delete(params[0]);
+    return { rows: [], rowsAffected: existed ? 1 : 0 };
   }
-
-  async clear() {
-    this._store.clear();
+  if (/^DELETE FROM kv$/i.test(query)) {
+    const count = store.size;
+    store.clear();
+    return { rows: [], rowsAffected: count };
   }
+  throw new Error(`op-sqlite mock: unsupported SQL: ${query}`);
+}
 
-  clearSync() {
-    this._store.clear();
-  }
+function createDb(name) {
+  return {
+    name,
+    execute: async (sql, params) => executeOn(name, sql, params),
+    executeSync: (sql, params) => executeOn(name, sql, params),
+    transaction: async fn => {
+      let finalized = false;
+      await fn({
+        execute: async (sql, params) => executeOn(name, sql, params),
+        commit: async () => {
+          finalized = true;
+          return { rows: [], rowsAffected: 0 };
+        },
+        rollback: async () => {
+          finalized = true;
+          return { rows: [], rowsAffected: 0 };
+        },
+      });
+      return finalized;
+    },
+    close: () => {},
+    delete: () => getDatabase(name).clear(),
+  };
+}
 
-  getAllKeys() {
-    return Array.from(this._store.keys());
-  }
-
-  delete() {
-    this._store.clear();
-  }
-
-  async close() {}
-
-  closeSync() {}
+function open(params = {}) {
+  return createDb(params.name || 'default.db');
 }
 
 function __resetAllForTests() {
@@ -59,6 +80,6 @@ function __resetAllForTests() {
 }
 
 module.exports = {
-  Storage,
+  open,
   __resetAllForTests,
 };

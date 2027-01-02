@@ -3,7 +3,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Storage } from '@op-engineering/op-sqlite';
+import { open } from '@op-engineering/op-sqlite';
 import { kvStorage, __resetKvStoreForTests } from '../kvStore';
 
 const { __resetAllForTests } = jest.requireMock('@op-engineering/op-sqlite') as {
@@ -71,8 +71,11 @@ describe('kvStore (SQLite)', () => {
     await AsyncStorage.clear();
 
     // Значение уже есть в SQLite (например, миграция прервалась после копирования)
-    const db = new Storage({ name: 'duda.db' });
-    await db.setItem('@duda:tasks', 'fresh-sqlite-value');
+    const db = open({ name: 'duda.db' });
+    await db.execute('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [
+      '@duda:tasks',
+      'fresh-sqlite-value',
+    ]);
     await AsyncStorage.setItem('@duda:tasks', 'old-async-value');
 
     await expect(kvStorage.getItem('@duda:tasks')).resolves.toBe('fresh-sqlite-value');

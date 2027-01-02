@@ -1,23 +1,38 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Storage } from '@op-engineering/op-sqlite';
+import { open, type DB } from '@op-engineering/op-sqlite';
 
 const DB_NAME = 'duda.db';
 const MIGRATION_FLAG = '@duda:sqlite_migration_v1';
 const MIGRATE_PREFIXES = ['@duda:', '@lifepantry:'];
 
-let storage: Storage | null = null;
+let db: DB | null = null;
 let migrationDone = false;
 let initPromise: Promise<void> | null = null;
 
-function getStorage(): Storage {
-  if (!storage) {
-    storage = new Storage({ name: DB_NAME });
+function getDb(): DB {
+  if (!db) {
+    db = open({ name: DB_NAME });
+    db.executeSync('PRAGMA journal_mode=WAL;');
+    db.executeSync('PRAGMA busy_timeout=5000;');
+    db.executeSync(
+      'CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);',
+    );
   }
-  return storage;
+  return db;
 }
 
-async function migrateFromAsyncStorage(db: Storage): Promise<void> {
-  if (await db.getItem(MIGRATION_FLAG)) {
+async function readValue(instance: DB, key: string): Promise<string | null> {
+  const result = await instance.execute('SELECT value FROM kv WHERE key = ?', [key]);
+  const value = result.rows?.[0]?.value;
+  return typeof value === 'string' ? value : null;
+}
+
+async function writeValue(instance: DB, key: string, value: string): Promise<void> {
+  await instance.execute('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [key, String(value)]);
+}
+
+async function migrateFromAsyncStorage(instance: DB): Promise<void> {
+  if ((await readValue(instance, MIGRATION_FLAG)) !== null) {
     return;
   }
 
@@ -32,14 +47,14 @@ async function migrateFromAsyncStorage(db: Storage): Promise<void> {
       if (value === null || value === undefined) {
         continue;
       }
-      const existing = await db.getItem(key);
-      if (existing === undefined || existing === null) {
-        await db.setItem(key, value);
+      const existing = await readValue(instance, key);
+      if (existing === null) {
+        await writeValue(instance, key, value);
       }
     }
   }
 
-  await db.setItem(MIGRATION_FLAG, String(Date.now()));
+  await writeValue(instance, MIGRATION_FLAG, String(Date.now()));
 
   // После успешного переноса чистим старые ключи, чтобы не хранить данные дважды
   if (keys.length > 0) {
@@ -51,11 +66,11 @@ async function migrateFromAsyncStorage(db: Storage): Promise<void> {
   }
 }
 
-async function ensureReady(): Promise<Storage> {
-  const db = getStorage();
+async function ensureReady(): Promise<DB> {
+  const instance = getDb();
   if (!migrationDone) {
     if (!initPromise) {
-      initPromise = migrateFromAsyncStorage(db)
+      initPromise = migrateFromAsyncStorage(instance)
         .then(() => {
           migrationDone = true;
         })
@@ -68,63 +83,62 @@ async function ensureReady(): Promise<Storage> {
     }
     await initPromise;
   }
-  return db;
+  return instance;
 }
 
 export const kvStorage = {
   async getItem(key: string): Promise<string | null> {
-    const db = await ensureReady();
-    const value = await db.getItem(key);
-    return value ?? null;
+    return readValue(await ensureReady(), key);
   },
 
   async setItem(key: string, value: string): Promise<void> {
-    const db = await ensureReady();
-    await db.setItem(key, String(value));
+    await writeValue(await ensureReady(), key, value);
   },
 
   async removeItem(key: string): Promise<void> {
-    const db = await ensureReady();
-    await db.removeItem(key);
+    const instance = await ensureReady();
+    await instance.execute('DELETE FROM kv WHERE key = ?', [key]);
   },
 
   async multiGet(keys: string[]): Promise<[string, string | null][]> {
-    const db = await ensureReady();
+    const instance = await ensureReady();
     const result: [string, string | null][] = [];
     for (const key of keys) {
-      const value = await db.getItem(key);
-      result.push([key, value ?? null]);
+      result.push([key, await readValue(instance, key)]);
     }
     return result;
   },
 
   async multiSet(pairs: [string, string][]): Promise<void> {
-    const db = await ensureReady();
+    const instance = await ensureReady();
     for (const [key, value] of pairs) {
-      await db.setItem(key, String(value));
+      await writeValue(instance, key, value);
     }
   },
 
   async multiRemove(keys: string[]): Promise<void> {
-    const db = await ensureReady();
+    const instance = await ensureReady();
     for (const key of keys) {
-      await db.removeItem(key);
+      await instance.execute('DELETE FROM kv WHERE key = ?', [key]);
     }
   },
 
   async clear(): Promise<void> {
-    const db = await ensureReady();
-    await db.clear();
+    const instance = await ensureReady();
+    await instance.execute('DELETE FROM kv');
   },
 
   async getAllKeys(): Promise<string[]> {
-    const db = await ensureReady();
-    return db.getAllKeys();
+    const instance = await ensureReady();
+    const result = await instance.execute('SELECT key FROM kv');
+    return (result.rows || [])
+      .map(row => row.key)
+      .filter((key): key is string => typeof key === 'string');
   },
 };
 
 export function __resetKvStoreForTests(): void {
-  storage = null;
+  db = null;
   migrationDone = false;
   initPromise = null;
 }
