@@ -109,6 +109,7 @@ jobs:
 
       - name: Rename APK
         run: |
+          SAFE_REF="${GITHUB_REF_NAME//\//-}"
           APK_DIR="mobile/android/app/build/outputs/apk/release"
           if [ ! -d "$APK_DIR" ]; then
             echo "::error::Release APK output directory not found"
@@ -116,15 +117,15 @@ jobs:
           fi
           cd "$APK_DIR"
           if [ -f app-universal-release.apk ]; then
-            cp app-universal-release.apk $GITHUB_WORKSPACE/Duda-${{ github.ref_name }}.apk
+            cp app-universal-release.apk "$GITHUB_WORKSPACE/Duda-${SAFE_REF}.apk"
           elif [ -f app-release.apk ]; then
-            cp app-release.apk $GITHUB_WORKSPACE/Duda-${{ github.ref_name }}.apk
+            cp app-release.apk "$GITHUB_WORKSPACE/Duda-${SAFE_REF}.apk"
           else
             echo "::error::Release APK not found in $APK_DIR"
             exit 1
           fi
           if [ -f app-arm64-v8a-release.apk ]; then
-            cp app-arm64-v8a-release.apk $GITHUB_WORKSPACE/Duda-${{ github.ref_name }}-arm64.apk
+            cp app-arm64-v8a-release.apk "$GITHUB_WORKSPACE/Duda-${SAFE_REF}-arm64.apk"
           fi
 
       - name: Publish Release with APK
