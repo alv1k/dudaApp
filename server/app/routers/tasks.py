@@ -19,7 +19,10 @@ def get_tasks(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Task).filter(Task.user_id == current_user.id)
+    query = db.query(Task).filter(
+        Task.user_id == current_user.id,
+        Task.deleted_at.is_(None),
+    )
 
     # Исключаем удаленные по умолчанию (removed == 1 не показывать)
     if not include_removed:
@@ -63,6 +66,7 @@ async def create_task(
     # Защита от дублирования: если такое же незавершенное и неудаленное дело уже существует у пользователя
     active_candidates = db.query(Task).filter(
         Task.user_id == current_user.id,
+        Task.deleted_at.is_(None),
         (Task.removed == False) | (Task.removed.is_(None)),
         (Task.done == False) | (Task.done.is_(None)),
         (Task.is_completed == False) | (Task.is_completed.is_(None)),
@@ -98,7 +102,11 @@ async def update_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
+    task = db.query(Task).filter(
+        Task.id == task_id,
+        Task.user_id == current_user.id,
+        Task.deleted_at.is_(None),
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
 
@@ -127,7 +135,11 @@ async def toggle_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
+    task = db.query(Task).filter(
+        Task.id == task_id,
+        Task.user_id == current_user.id,
+        Task.deleted_at.is_(None),
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
 
@@ -152,11 +164,16 @@ async def delete_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
+    task = db.query(Task).filter(
+        Task.id == task_id,
+        Task.user_id == current_user.id,
+        Task.deleted_at.is_(None),
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
 
     task.removed = True
+    task.deleted_at = datetime.utcnow()
     db.commit()
 
     await inbox_buffer.broadcast_event(

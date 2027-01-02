@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -14,7 +15,10 @@ def get_shopping_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(ShoppingItem).filter(ShoppingItem.user_id == current_user.id)
+    query = db.query(ShoppingItem).filter(
+        ShoppingItem.user_id == current_user.id,
+        ShoppingItem.deleted_at.is_(None),
+    )
     if bought is not None:
         query = query.filter(ShoppingItem.is_bought == bought)
     return query.order_by(ShoppingItem.is_bought.asc(), ShoppingItem.created_at.desc()).all()
@@ -42,7 +46,8 @@ def update_shopping_item(
 ):
     item = db.query(ShoppingItem).filter(
         ShoppingItem.id == item_id,
-        ShoppingItem.user_id == current_user.id
+        ShoppingItem.user_id == current_user.id,
+        ShoppingItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Товар не найден")
@@ -63,7 +68,8 @@ def toggle_shopping_item(
 ):
     item = db.query(ShoppingItem).filter(
         ShoppingItem.id == item_id,
-        ShoppingItem.user_id == current_user.id
+        ShoppingItem.user_id == current_user.id,
+        ShoppingItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Товар не найден")
@@ -81,11 +87,12 @@ def delete_shopping_item(
 ):
     item = db.query(ShoppingItem).filter(
         ShoppingItem.id == item_id,
-        ShoppingItem.user_id == current_user.id
+        ShoppingItem.user_id == current_user.id,
+        ShoppingItem.deleted_at.is_(None),
     ).first()
     if not item:
         raise HTTPException(status_code=404, detail="Товар не найден")
-    db.delete(item)
+    item.deleted_at = datetime.utcnow()
     db.commit()
     return {"status": "deleted"}
 
@@ -94,9 +101,13 @@ def clear_bought_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    db.query(ShoppingItem).filter(
+    items = db.query(ShoppingItem).filter(
         ShoppingItem.user_id == current_user.id,
-        ShoppingItem.is_bought == True
-    ).delete(synchronize_session=False)
+        ShoppingItem.is_bought == True,
+        ShoppingItem.deleted_at.is_(None),
+    ).all()
+    now = datetime.utcnow()
+    for item in items:
+        item.deleted_at = now
     db.commit()
     return {"status": "cleared"}

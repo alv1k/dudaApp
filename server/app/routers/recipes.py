@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -122,7 +123,10 @@ def get_recipes(
     db: Session = Depends(get_db)
 ):
     # Рецепты строго привязаны к текущему пользователю
-    query = db.query(Recipe).filter(Recipe.user_id == current_user.id)
+    query = db.query(Recipe).filter(
+        Recipe.user_id == current_user.id,
+        Recipe.deleted_at.is_(None),
+    )
 
     if category and category != "all":
         query = query.filter(Recipe.category == category)
@@ -175,7 +179,11 @@ def toggle_favorite(
     db: Session = Depends(get_db)
 ):
     """Добавить рецепт в Избранное или убрать из Избранного."""
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
+    recipe = db.query(Recipe).filter(
+        Recipe.id == recipe_id,
+        Recipe.user_id == current_user.id,
+        Recipe.deleted_at.is_(None),
+    ).first()
     if not recipe:
         raise HTTPException(status_code=404, detail="Рецепт не найден")
 
@@ -205,6 +213,7 @@ def create_recipe(
     # Проверка на существование рецепта с таким же названием у данного пользователя
     existing = db.query(Recipe).filter(
         Recipe.user_id == current_user.id,
+        Recipe.deleted_at.is_(None),
         func.lower(Recipe.title) == clean_title.lower()
     ).first()
     if existing:
@@ -252,7 +261,11 @@ def cook_recipe(
     db: Session = Depends(get_db)
 ):
     """Списывает количество ингредиентов из кладовой текущего пользователя."""
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
+    recipe = db.query(Recipe).filter(
+        Recipe.id == recipe_id,
+        Recipe.user_id == current_user.id,
+        Recipe.deleted_at.is_(None),
+    ).first()
     if not recipe:
         raise HTTPException(status_code=404, detail="Рецепт не найден")
 
@@ -288,9 +301,13 @@ def delete_recipe(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == current_user.id).first()
+    recipe = db.query(Recipe).filter(
+        Recipe.id == recipe_id,
+        Recipe.user_id == current_user.id,
+        Recipe.deleted_at.is_(None),
+    ).first()
     if not recipe:
         raise HTTPException(status_code=404, detail="Рецепт не найден")
-    db.delete(recipe)
+    recipe.deleted_at = datetime.utcnow()
     db.commit()
     return {"status": "deleted"}
