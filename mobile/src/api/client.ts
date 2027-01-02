@@ -58,7 +58,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const isAuthRequest = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
 
-  // Гостевой режим: данные хранятся строго локально в AsyncStorage, запросы к защищенному бэкенду без токена не отправляются
+  // Гостевой режим: данные хранятся строго локально (SQLite kvStore), запросы к защищенному бэкенду без токена не отправляются
   if (!token && !isAuthRequest) {
     throw new Error('Guest mode: offline storage only');
   }
