@@ -59,7 +59,7 @@ export function copyWithToast(text: string | null | undefined, label: string = '
   }
 
   const preview = clean.length > 35 ? clean.slice(0, 32) + '...' : clean;
-  const message = `Скопировано: "${preview}"`;
+  const message = `Скопировано (${label}): "${preview}"`;
 
   if (Platform.OS === 'android') {
     try {

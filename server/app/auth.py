@@ -5,6 +5,7 @@ import jwt
 import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import User
@@ -68,12 +69,11 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    user = db.query(User).filter(User.username == username).first()
+    user = db.query(User).filter(func.lower(User.username) == username.strip().lower()).first()
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Пользователь не найден",
-            headers={"WWW-Authenticate": "Bearer"},
         )
     return user
 
@@ -88,7 +88,7 @@ def get_optional_current_user(
         username: str = payload.get("sub")
         if not username:
             return None
-        return db.query(User).filter(User.username.ilike(username)).first()
+        return db.query(User).filter(func.lower(User.username) == username.strip().lower()).first()
     except Exception:
         return None
 

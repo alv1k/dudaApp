@@ -4,17 +4,19 @@ import hashlib
 from typing import Optional
 from cryptography.fernet import Fernet
 
-# Ключ шифрования заметок: из NOTES_ENCRYPTION_KEY либо детерминированный из JWT_SECRET
+# Ключ шифрования заметок: из NOTES_ENCRYPTION_KEY либо детерминированный из JWT_SECRET.
+# В production без ключа сервис не стартует (никаких dev-фолбэков).
+_IS_PRODUCTION = os.getenv("ENV", "development").lower() in ("prod", "production")
 _raw_key = os.getenv("NOTES_ENCRYPTION_KEY") or os.getenv("JWT_SECRET")
-if _raw_key:
-    try:
-        _fernet = Fernet(_raw_key.encode("utf-8") if isinstance(_raw_key, str) else _raw_key)
-    except Exception:
-        derived = base64.urlsafe_b64encode(hashlib.sha256(_raw_key.encode("utf-8")).digest())
-        _fernet = Fernet(derived)
-else:
-    fallback_secret = "duda-dev-fallback-key-strictly-for-local-testing"
-    derived = base64.urlsafe_b64encode(hashlib.sha256(fallback_secret.encode("utf-8")).digest())
+if not _raw_key:
+    if _IS_PRODUCTION:
+        raise RuntimeError("CRITICAL SECURITY ERROR: NOTES_ENCRYPTION_KEY or JWT_SECRET must be set in production!")
+    _raw_key = "duda-dev-fallback-key-strictly-for-local-testing"
+
+try:
+    _fernet = Fernet(_raw_key.encode("utf-8") if isinstance(_raw_key, str) else _raw_key)
+except Exception:
+    derived = base64.urlsafe_b64encode(hashlib.sha256(_raw_key.encode("utf-8")).digest())
     _fernet = Fernet(derived)
 
 def is_encrypted(text: Optional[str]) -> bool:

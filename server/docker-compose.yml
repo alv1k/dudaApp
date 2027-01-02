@@ -19,6 +19,14 @@ services:
       - AGY_INFERENCE_URL=${AGY_INFERENCE_URL:-http://agy-inference:8799/v1}
       - AGY_INTERNAL_KEY=${AGY_INTERNAL_KEY:?set_AGY_INTERNAL_KEY_in_server/.env}
       - AGY_MODEL_NAME=${AGY_MODEL_NAME:-default}
+      - ENABLE_DOCS=${ENABLE_DOCS:-0}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://duda-tasks.tiinservice.online}
+      - CHEF_PREGEN_DEBOUNCE_SEC=${CHEF_PREGEN_DEBOUNCE_SEC:-45}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - default
       - agy_net

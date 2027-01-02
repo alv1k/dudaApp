@@ -1,4 +1,10 @@
-from fastapi import FastAPI
+import json
+import logging
+import os
+import time
+import uuid
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine, Base
 from app.routers import inbox, tasks, pantry, shopping, recipes, auth
@@ -7,6 +13,22 @@ from app.security_logging import install_token_redaction
 from sqlalchemy import text, inspect
 
 install_token_redaction()
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
+access_logger = logging.getLogger("duda.access")
+
+ENV_NAME = os.getenv("ENV", "development").lower()
+IS_PRODUCTION = ENV_NAME in ("prod", "production")
+ENABLE_DOCS = os.getenv("ENABLE_DOCS", "0" if IS_PRODUCTION else "1").lower() in ("1", "true", "yes")
+
+
+def _allowed_origins():
+    raw = os.getenv("ALLOWED_ORIGINS", "")
+    origins = [o.strip() for o in raw.split(",") if o.strip()]
+    if origins:
+        return origins
+    if IS_PRODUCTION:
+        return ["https://duda-tasks.tiinservice.online"]
+    return ["*"]
 
 # Автоматически создаем таблицы в SQLite при старте
 Base.metadata.create_all(bind=engine)
@@ -67,6 +89,44 @@ try:
         except Exception as e_pantry:
             print(f"Pantry deduplication note: {e_pantry}")
 
+        # Дедупликация и нормализация username к нижнему регистру
+        try:
+            if "users" in tables:
+                u_rows = conn.execute(text("SELECT id, username FROM users")).fetchall()
+                seen_usernames = {}
+                for uid, uname in u_rows:
+                    clean = (uname or "").strip()
+                    if not clean:
+                        continue
+                    low = clean.lower()
+                    if low in seen_usernames and seen_usernames[low] != uid:
+                        print(f"Username normalization collision: id={uid} vs id={seen_usernames[low]}")
+                        continue
+                    seen_usernames[low] = uid
+                    if clean != low:
+                        conn.execute(
+                            text("UPDATE users SET username = :low WHERE id = :id"),
+                            {"low": low, "id": uid}
+                        )
+                conn.commit()
+        except Exception as e_users:
+            print(f"Username normalization note: {e_users}")
+
+        # Дедупликация AI-кэша и уникальный индекс (user_id, pantry_hash)
+        try:
+            if "ai_chef_cache" in tables:
+                conn.execute(text(
+                    "DELETE FROM ai_chef_cache WHERE id NOT IN ("
+                    "SELECT MAX(id) FROM ai_chef_cache GROUP BY COALESCE(user_id, -1), pantry_hash)"
+                ))
+                conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_ai_chef_cache_user_pantry "
+                    "ON ai_chef_cache (user_id, pantry_hash)"
+                ))
+                conn.commit()
+        except Exception as e_cache:
+            print(f"AI cache dedup note: {e_cache}")
+
         # Автоматическое шифрование существующих незашифрованных заметок и задач
         from app.services.crypto import encrypt_text, is_encrypted
         try:
@@ -104,6 +164,9 @@ app = FastAPI(
     title="Duda API",
     description="Бэкенд для задач, буфера входящих, кладовой, рецептов и списка покупок с поддержкой виджетов",
     version="1.0.0",
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
 
 @app.on_event("startup")
@@ -114,11 +177,30 @@ async def on_startup():
 # Разрешаем запросы от мобильного приложения (React Native) и локальных клиентов
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
+    response.headers["X-Request-ID"] = request_id
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    access_logger.info(json.dumps({
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status": response.status_code,
+        "duration_ms": elapsed_ms,
+        "client": request.headers.get("x-real-ip") or (request.client.host if request.client else None),
+    }, ensure_ascii=False))
+    return response
 
 import sys
 import traceback
@@ -214,6 +296,16 @@ def status():
         "tasks_web": "/tasks",
         "download_apk": "/download/app.apk"
     }
+
+@app.get("/healthz")
+def healthz():
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok"}
+    except Exception:
+        raise HTTPException(status_code=503, detail="unavailable")
+
 
 @app.get("/tasks")
 def tasks_web_page():
